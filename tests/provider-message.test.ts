@@ -51,11 +51,11 @@ test("OpenCode message uses deny-all session, validates answer scope and deletes
 
 test("OpenCode CLI messages use native run, explicit deny agent, positional prompt and complete JSON events", async () => {
   for (const mode of ["ok", "error", "incomplete"]) {
-    const pending = sendProviderMessage({ provider: "opencode", transport: "exec", model: "opencode/space-bunny-free", message: "--not-a-flag" }, undefined, {
+    const pending = sendProviderMessage({ provider: "opencode", transport: "exec", model: "opencode/deepseek-v4.1-flash-free", message: "--not-a-flag" }, undefined, {
       cliRunner: async (spec) => {
         assert.equal(spec.args[0], "run");
         assert.deepEqual(spec.args.slice(-2), ["--", "--not-a-flag"]);
-        assert.ok(spec.args.includes("opencode/space-bunny-free"));
+        assert.ok(spec.args.includes("opencode/deepseek-v4.1-flash-free"));
         const config = JSON.parse(spec.env!.OPENCODE_CONFIG_CONTENT!);
         assert.deepEqual(config.permission, { "*": "deny" });
         assert.deepEqual(config.agent["agentmesh-message-test"].permission, { "*": "deny" });

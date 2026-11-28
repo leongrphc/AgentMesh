@@ -23,6 +23,7 @@ import { listCodexProfiles } from "../adapters/codex-profiles.js";
 import { CodexAppServerAdapter } from "../adapters/codex-app-server.js";
 import { HeadlessCliAdapter } from "../adapters/headless-cli.js";
 import { CopilotSdkAdapter } from "../adapters/copilot-sdk.js";
+import { listProviderModels, type ModelOption } from "../adapters/model-catalog.js";
 import { buildPlanPrompt, parsePlan, projectOverview } from "./planner.js";
 import { describeEvent, describeOutput, eventTaskId } from "./event-text.js";
 import { DEFAULT_ALLOWED_PATHS, folderConfig, hasUncommittedChanges, readRecent, rememberRecent, prepareRepository, repositoryKey } from "./folder-project.js";
@@ -40,6 +41,12 @@ export class DesktopService {
       this.providerTerminalRoots.set(info.id, root);
       return info;
     } catch (error) { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); throw error; }
+  }
+
+  async listModels(provider: AgentConfig["provider"], codexHome?: string): Promise<ModelOption[]> {
+    if (this.running) throw new Error("Model listesini almak için önce çalışmayı durdurun");
+    if (codexHome !== undefined && (provider !== "codex" || typeof codexHome !== "string")) throw new Error("Geçersiz model listesi isteği");
+    return listProviderModels(provider, { cwd: this.config?.repoPath ?? process.cwd(), codexHome });
   }
 
   async closeTerminal(id: string) {

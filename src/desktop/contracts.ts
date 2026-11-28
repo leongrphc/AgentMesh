@@ -7,6 +7,7 @@ import type { ProviderHealth } from "../adapters/provider-health.js";
 import type { TerminalInfo, TerminalOutput } from "./terminals.js";
 import type { ProviderMessageInput, ProviderMessageResult } from "../adapters/provider-message.js";
 import type { AgentConfig } from "../core/config.js";
+import type { ModelOption } from "../adapters/model-catalog.js";
 import type { RecentProject } from "./folder-project.js";
 
 export type TaskDraft = Omit<AgentTask, "projectId">;
@@ -61,6 +62,8 @@ export interface DesktopAPI {
   resolveContext(conflictId: string, revision: number, choice: ContextChoice, value?: string): Promise<void>;
   sendMessage(message: MessageDraft): Promise<string>;
   openProviderTerminal(model?: string): Promise<TerminalInfo>;
+  /** Models the provider can currently run, discovered from its own CLI/SDK. */
+  listModels(provider: AgentConfig["provider"], codexHome?: string): Promise<ModelOption[]>;
   testProvider(input: ProviderMessageInput): Promise<ProviderMessageResult>;
   cancelProviderTest(): Promise<void>;
   terminalOpen(taskId: string, cols: number, rows: number): Promise<TerminalInfo>;

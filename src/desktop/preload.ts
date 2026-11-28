@@ -9,6 +9,7 @@ const api: DesktopAPI = {
   resolvedContext: (projectId, workspaceRoot, before) => ipcRenderer.invoke("mesh:resolved-context", projectId, workspaceRoot, before),
   contextPackages: (projectId, workspaceRoot, taskId, before) => ipcRenderer.invoke("mesh:context-packages", projectId, workspaceRoot, taskId, before),
   openProviderTerminal: (model) => ipcRenderer.invoke("mesh:provider-terminal", model),
+  listModels: (provider, codexHome) => ipcRenderer.invoke("mesh:list-models", provider, codexHome),
   testProvider: (input) => ipcRenderer.invoke("mesh:test-provider", input),
   cancelProviderTest: () => ipcRenderer.invoke("mesh:cancel-provider-test"),
   terminalOpen: (taskId, cols, rows) => ipcRenderer.invoke("mesh:terminal-open", taskId, cols, rows),

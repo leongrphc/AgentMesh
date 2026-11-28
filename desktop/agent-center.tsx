@@ -4,6 +4,8 @@ import type { ProviderMessageInput, ProviderMessageResult } from "../src/adapter
 import type { TerminalInfo } from "../src/desktop/terminals.js";
 import { AgentSettings } from "./agent-settings.js";
 import { ProjectSettings } from "./project-settings.js";
+import { ModelPicker } from "./model-picker.js";
+import { DEFAULT_FREE_OPENCODE_MODEL } from "../src/core/model-defaults.js";
 const NativeTerminal = lazy(() => import("./terminal.js").then((module) => ({ default: module.TerminalView })));
 
 export function AgentCenter({ state, api, onClose }: { state: DesktopState; api: DesktopAPI; onClose: () => void }) {
@@ -51,8 +53,10 @@ export function AgentCenter({ state, api, onClose }: { state: DesktopState; api:
           }
           catch (e) { setError(String(e)); } finally { setSending(false); }
         }}>
-          <div className="provider-test-fields"><label>Sağlayıcı<select aria-label="Test sağlayıcısı" value={provider} disabled={sending || !!native} onChange={(e) => { setProvider(e.target.value as ProviderMessageInput["provider"]); setModel(e.target.value === "opencode" ? "opencode/space-bunny-free" : ""); }}><option value="codex">Codex · App Server</option><option value="opencode">OpenCode</option><option value="antigravity">Antigravity · CLI</option><option value="claude">Claude · API anahtarı</option><option value="copilot">GitHub Copilot · Native SDK</option></select></label>
-          <label>Model (isteğe bağlı)<input aria-label="Test modeli" value={model} disabled={sending || !!native} maxLength={200} placeholder={provider === "opencode" ? "provider/model veya varsayılan" : "Sağlayıcı varsayılanı"} onChange={(e) => setModel(e.target.value)} /></label></div>
+          <div className="provider-test-fields"><label>Sağlayıcı<select aria-label="Test sağlayıcısı" value={provider} disabled={sending || !!native} onChange={(e) => { setProvider(e.target.value as ProviderMessageInput["provider"]); setModel(e.target.value === "opencode" ? DEFAULT_FREE_OPENCODE_MODEL : ""); }}><option value="codex">Codex · App Server</option><option value="opencode">OpenCode</option><option value="antigravity">Antigravity · CLI</option><option value="claude">Claude · API anahtarı</option><option value="copilot">GitHub Copilot · Native SDK</option></select></label>
+          <ModelPicker api={api} provider={provider} value={model} onChange={setModel} disabled={sending || !!native}
+            label="Model (isteğe bağlı)" ariaLabel="Test modeli"
+            placeholder={provider === "opencode" ? "provider/model veya varsayılan" : "Sağlayıcı varsayılanı"} /></div>
           {provider === "opencode" && <label>Bağlantı<select aria-label="OpenCode test bağlantısı" value={transport} disabled={sending || !!native} onChange={(e) => setTransport(e.target.value as typeof transport)}><option value="terminal">Etkileşimli terminal · Free modeller için</option><option value="exec">CLI run · tek mesaj</option><option value="server">HTTP Server · tek mesaj</option></select></label>}
           {provider === "opencode" && transport !== "terminal" && <p className="terminal-note">Bazı Free modeller tek mesaj bağlantısını reddedebilir. Böyle bir hatada Etkileşimli terminal seçeneğini kullanın.</p>}
           {provider === "opencode" && transport === "terminal" ? <p className="terminal-note">OpenCode’un kendi ekranı açılır. Terminale tıkla, Selam yaz ve Enter’a bas. Yerel CLI hesabın ve OpenCode izin ekranları kullanılır. Bu oturum proje dışında açılır; kapatana kadar devam eder.</p> : <label>Mesaj<textarea aria-label="Test mesajı" maxLength={2000} rows={3} value={message} disabled={sending} onChange={(e) => setMessage(e.target.value)} /></label>}

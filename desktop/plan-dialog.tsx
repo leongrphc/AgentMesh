@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DesktopAPI, DesktopState, TaskDraft } from "../src/desktop/contracts.js";
 import { laneStyle } from "./lanes.js";
+import { ModelPicker } from "./model-picker.js";
 
 /**
  * Goal → plan → tasks. Normal mode lets the user review the drafts before adding them.
@@ -77,9 +78,11 @@ export function PlanDialog({ state, api, onClose, onCreated }: {
             <button type="button" className="icon-button" aria-label={`${draft.title} görevini plandan çıkar`} disabled={busy}
               onClick={() => setDrafts((list) => list?.filter((_, i) => i !== index))}>×</button>
           </div>
-          <label>Görev modeli (isteğe bağlı)<input aria-label={`${draft.title} görev modeli`} maxLength={200} disabled={busy}
-            value={draft.model ?? ""} placeholder={state.agents.find((agent) => agent.id === draft.agentId)?.model ?? "Sağlayıcı varsayılanı"}
-            onChange={(event) => update(index, { model: event.target.value.trim() || undefined })} /></label>
+          <ModelPicker api={api} provider={state.agents.find((agent) => agent.id === draft.agentId)?.provider ?? "codex"}
+            codexHome={state.agents.find((agent) => agent.id === draft.agentId)?.codexHome}
+            label="Görev modeli (isteğe bağlı)" ariaLabel={`${draft.title} görev modeli`}
+            value={draft.model ?? ""} onChange={(model) => update(index, { model: model.trim() || undefined })} disabled={busy}
+            placeholder={state.agents.find((agent) => agent.id === draft.agentId)?.model ?? "Sağlayıcı varsayılanı"} />
           <textarea aria-label="Talimat" rows={3} maxLength={16000} value={draft.instruction} disabled={busy} onChange={(event) => update(index, { instruction: event.target.value })} />
           <small>{draft.dependsOn.length ? `Önce: ${draft.dependsOn.map(titleOf).join(", ")}` : "Bağımsız; diğerleriyle aynı anda çalışabilir"} · Dosyalar: <code>{draft.allowedPaths.join(" ")}</code></small>
         </li>)}

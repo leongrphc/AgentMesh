@@ -96,7 +96,7 @@ test("desktop message tests serialize, cancel before model access and do not per
     assert.throws(() => service.testProvider({ provider: "codex", message: "duplicate" }), /aktif işlemi/);
     assert.throws(() => service.openDemo(), /mesaj testini/);
     assert.throws(() => service.start(), /mesaj testini/);
-    await assert.rejects(service.openProviderTerminal("opencode/space-bunny-free"), /aktif işlemi/);
+    await assert.rejects(service.openProviderTerminal("opencode/deepseek-v4.1-flash-free"), /aktif işlemi/);
     service.cancelProviderTest();
     await assert.rejects(pending, /iptal/);
     assert.equal(service.state().testingProvider, undefined);

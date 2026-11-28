@@ -18,6 +18,7 @@ export interface CopilotClientHandle {
   createSession(config: SessionConfig): Promise<CopilotSessionHandle>;
   resumeSession(id: string, config: SessionConfig): Promise<CopilotSessionHandle>;
   listSessions(): Promise<SessionMetadata[]>;
+  listModels?(): Promise<Array<{ id: string; name: string }>>;
   getAuthStatus(): Promise<{ isAuthenticated: boolean }>;
   getStatus(): Promise<{ version: string }>;
 }

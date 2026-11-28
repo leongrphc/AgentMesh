@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { AgentConfig } from "../src/core/config.js";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
+import { ModelPicker } from "./model-picker.js";
 
 export function AgentSettings({ state, api }: { state: DesktopState; api: DesktopAPI }) {
   const [selected, setSelected] = useState("");
@@ -50,8 +51,9 @@ export function AgentSettings({ state, api }: { state: DesktopState; api: Deskto
             <option value="exec">{draft.provider === "copilot" ? "Native CLI / Official SDK" : "CLI / exec"}</option>{draft.provider === "codex" && <option value="app-server">CLI / App Server</option>}
             {draft.provider === "opencode" && <option value="server">CLI / HTTP Server</option>}
           </select></label>
-          <label>Model (isteğe bağlı)<input name="agentModel" maxLength={200} placeholder={draft.provider === "opencode" ? "provider/model" : "Sağlayıcı varsayılanı"}
-            value={draft.model ?? ""} onChange={(event) => setDraft({ ...draft, model: event.target.value })} /></label>
+          <ModelPicker api={api} provider={draft.provider} codexHome={draft.codexHome} name="agentModel"
+            value={draft.model ?? ""} onChange={(model) => setDraft({ ...draft, model })} disabled={busy || locked}
+            placeholder={draft.provider === "opencode" ? "provider/model" : "Sağlayıcı varsayılanı"} />
         </div>
         {draft.provider === "copilot" && <p className="form-help">Resmî SDK, sürümle eşleşen native Copilot CLI ve yerel GitHub girişini kullanır. Dosya araçları görev kapsamıyla sınırlı ve tek istek izinlidir; shell, MCP ve ağ araçları kapalıdır. Testleri proje test komutuyla çalıştırın.</p>}
         {draft.provider === "codex" && <label>Codex hesabı / profili

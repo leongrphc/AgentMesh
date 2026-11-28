@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { AgentTask } from "../src/core/contracts.js";
-import type { DesktopState, TaskDraft } from "../src/desktop/contracts.js";
+import type { DesktopAPI, DesktopState, TaskDraft } from "../src/desktop/contracts.js";
+import { ModelPicker } from "./model-picker.js";
 
 /** Readable, unique task id derived from the title, e.g. "giris-ekrani-k3f9". */
 function taskId(title: string, taken: Set<string>): string {
@@ -13,8 +14,8 @@ function taskId(title: string, taken: Set<string>): string {
 
 const lines = (value: FormDataEntryValue | null) => String(value ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 
-export function TaskForm({ state, onClose, onCreate }: {
-  state: DesktopState; onClose: () => void; onCreate: (task: TaskDraft) => Promise<void>;
+export function TaskForm({ state, api, onClose, onCreate }: {
+  state: DesktopState; api: DesktopAPI; onClose: () => void; onCreate: (task: TaskDraft) => Promise<void>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
@@ -63,14 +64,11 @@ export function TaskForm({ state, onClose, onCreate }: {
           placeholder="Ne yapılmalı, hangi dosyalar etkilenir, iş ne zaman bitmiş sayılır? Kabul kriterlerini yazın." /></label>
         <label>Ajan<select name="agentId" required value={agentId} onChange={(event) => { setAgentId(event.target.value); setModel(""); }}>{state.agents.map((agent) => <option key={agent.id} value={agent.id}>
           {[agent.id, state.demo ? "demo" : agent.provider === agent.id ? undefined : agent.provider, agent.model].filter(Boolean).join(" · ")}</option>)}</select></label>
-        <label>Görev modeli (isteğe bağlı)<input name="model" value={model} maxLength={200} list="task-model-options"
-          placeholder={agent?.model ? `Ajan varsayılanı: ${agent.model}` : agent?.provider === "opencode" ? "provider/model" : "Sağlayıcı varsayılanı"}
-          onChange={(event) => setModel(event.target.value)} /></label>
-        <datalist id="task-model-options">{[...new Set([
-          ...state.agents.filter((item) => item.provider === agent?.provider).map((item) => item.model),
-          ...tasks.filter((task) => state.agents.find((item) => item.id === task.agentId)?.provider === agent?.provider).map((task) => task.model),
-        ].filter((value): value is string => !!value))].map((value) => <option key={value} value={value} />)}</datalist>
-        <p className="form-help">Model kimliğini girin. Boş bırakırsanız ajanın veya sağlayıcının varsayılanı kullanılır. Bu seçim yalnızca bu görevi etkiler; modelin hesabınızda kullanılabilir olması gerekir.</p>
+        <ModelPicker api={api} provider={agent?.provider ?? "codex"} codexHome={agent?.codexHome}
+          name="model" label="Görev modeli (isteğe bağlı)" ariaLabel="Görev modeli"
+          value={model} onChange={setModel}
+          placeholder={agent?.model ? `Ajan varsayılanı: ${agent.model}` : agent?.provider === "opencode" ? "provider/model" : "Sağlayıcı varsayılanı"} />
+        <p className="form-help">Listeden seçin veya özel model kimliği girin. Boş bırakırsanız ajanın veya sağlayıcının varsayılanı kullanılır. Bu seçim yalnızca bu görevi etkiler; modelin hesabınızda kullanılabilir olması gerekir.</p>
 
         {!!tasks.length && <fieldset>
           <legend>Önce bitmesi gereken görevler</legend>

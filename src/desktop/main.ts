@@ -9,6 +9,7 @@ import type { AgentConfig } from "../core/config.js";
 import type { ProviderMessageInput } from "../adapters/provider-message.js";
 import type { MessageDraft } from "../core/contracts.js";
 import { mergeSmoke } from "./merge-smoke.js";
+import { DEFAULT_FREE_OPENCODE_MODEL } from "../core/model-defaults.js";
 
 protocol.registerSchemesAsPrivileged([{ scheme: "agentmesh", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 const origin = "agentmesh://desktop";
@@ -315,7 +316,13 @@ async function createWindow() {
           field.dispatchEvent(new Event('input', { bubbles: true }));
         };
         set('agentId', 'smoke-agent', HTMLInputElement.prototype);
-        set('agentModel', 'demo-model', HTMLInputElement.prototype);
+        const modelSelect = form.querySelector('[name="agentModel"]');
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(modelSelect, '__custom__');
+        modelSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        await new Promise(r => setTimeout(r, 100));
+        const modelInput = form.querySelector('[aria-label="Model özel"]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(modelInput, 'demo-model');
+        modelInput.dispatchEvent(new Event('input', { bubbles: true }));
         set('agentRole', 'Test kapsamını incele', HTMLTextAreaElement.prototype);
         await new Promise(r => setTimeout(r, 100));
         form.requestSubmit();
@@ -346,13 +353,13 @@ async function createWindow() {
           const select = document.querySelector('[aria-label="Test sağlayıcısı"]');
           select.value = 'opencode'; select.dispatchEvent(new Event('change', {bubbles:true}));
           await new Promise(r => setTimeout(r, 100));
-          if (document.querySelector('[aria-label="Test modeli"]').value !== 'opencode/space-bunny-free') throw new Error('Free model varsayılanı yanlış');
+          if (document.querySelector('[aria-label="Test modeli"]').value !== ${JSON.stringify(DEFAULT_FREE_OPENCODE_MODEL)}) throw new Error('Free model varsayılanı yanlış');
           document.querySelector('[data-testid="send-provider-message"]').click();
           for (let i = 0; i < 600; i++) {
             const terminal = document.querySelector('[data-native-terminal-id]');
             if (terminal && document.querySelector('.provider-tui .xterm')) {
               const output = await window.agentmesh.terminalRead(terminal.dataset.nativeTerminalId, 0);
-              if (output.data.includes('Space Bunny Free') && Number(terminal.querySelector('.terminal-screen').dataset.outputOffset) >= output.data.indexOf('Space Bunny Free') + 16) {
+              if (/free/i.test(output.data) && Number(terminal.querySelector('.terminal-screen').dataset.outputOffset) >= output.data.search(/free/i) + 4) {
                 terminal.scrollIntoView(); await new Promise(r => setTimeout(r, 600)); return;
               }
             }
@@ -411,6 +418,8 @@ app.whenReady().then(async () => {
   }
   handle("mesh:state", () => service.currentState());
   handle("mesh:provider-terminal", (model) => service.openProviderTerminal(model as string | undefined));
+  handle("mesh:list-models", (provider, codexHome) => smoke ? []
+    : service.listModels(provider as import("../core/config.js").AgentConfig["provider"], codexHome as string | undefined));
   handle("mesh:test-provider", (input) => {
     if (smoke) throw new Error("Smoke testinde gerçek model çağrısı kapalı");
     return service.testProvider(input as ProviderMessageInput);

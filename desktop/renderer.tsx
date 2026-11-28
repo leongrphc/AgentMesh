@@ -226,7 +226,7 @@ function App() {
         try { if (await api.approve(review.taskId, review.inspection.digest)) setReview(undefined); }
         catch (approveError) { setReview(await api.review(review.taskId)); throw approveError; }
       })} />}
-    {creating && <TaskForm state={state} onClose={() => setCreating(false)}
+    {creating && <TaskForm state={state} api={api} onClose={() => setCreating(false)}
       onCreate={async (draft) => { await api.createTask(draft); setState(await api.state()); setSelected(draft.id); }} />}
     {planning && <PlanDialog state={state} api={api} onClose={() => setPlanning(false)}
       onCreated={async (id) => { setPlanning(false); setState(await api.state()); setSelected(id); }} />}
