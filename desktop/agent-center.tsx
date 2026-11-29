@@ -6,6 +6,7 @@ import { AgentSettings } from "./agent-settings.js";
 import { ProjectSettings } from "./project-settings.js";
 import { ModelPicker } from "./model-picker.js";
 import { DEFAULT_FREE_OPENCODE_MODEL } from "../src/core/model-defaults.js";
+import "./dialogs.css";
 const NativeTerminal = lazy(() => import("./terminal.js").then((module) => ({ default: module.TerminalView })));
 
 export function AgentCenter({ state, api, onClose }: { state: DesktopState; api: DesktopAPI; onClose: () => void }) {

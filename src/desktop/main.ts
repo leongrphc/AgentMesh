@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, protocol } from "electron";
 import { resolve, relative, isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -26,6 +26,7 @@ if (smoke) {
 let window: BrowserWindow | undefined;
 let service: DesktopService;
 let quitting = false;
+let notificationsEnabled = true;
 const smokeAssetRequests = new Set<string>();
 /** Per-run smoke data. scripts/run-desktop.mjs removes it after a successful run; failures keep it for debugging. */
 const smokeDataRoot = resolve(".agentmesh", "desktop-smoke", String(process.pid));
@@ -45,8 +46,13 @@ async function createWindow() {
   });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   const themed = window;
-  const syncTitleBar = () => { if (!themed.isDestroyed() && process.platform !== "darwin") themed.setTitleBarOverlay(titleBarOverlay()); };
+  const syncTitleBar = () => {
+    if (themed.isDestroyed()) return;
+    themed.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#09090b" : "#e9e6de");
+    if (process.platform !== "darwin") themed.setTitleBarOverlay(titleBarOverlay());
+  };
   nativeTheme.on("updated", syncTitleBar);
+  themed.on("focus", () => { if (!themed.isDestroyed()) themed.flashFrame(false); });
   themed.once("closed", () => nativeTheme.off("updated", syncTitleBar));
   window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   window.webContents.session.setPermissionCheckHandler(() => false);
@@ -552,12 +558,67 @@ app.whenReady().then(async () => {
     if (!request) throw new Error("İzin isteği artık geçerli değil");
     service.decidePermission(requestId as string, executionId as string, digest as string, decision as "allow_once" | "deny");
   });
+  handle("mesh:set-theme", (theme) => {
+    if (theme !== "system" && theme !== "dark" && theme !== "light") throw new Error("Geçersiz tema");
+    nativeTheme.themeSource = theme;
+    if (window && !window.isDestroyed()) {
+      window.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#09090b" : "#e9e6de");
+      if (process.platform !== "darwin") window.setTitleBarOverlay(titleBarOverlay());
+    }
+  });
+  handle("mesh:set-notifications", (enabled) => {
+    if (typeof enabled !== "boolean") throw new Error("Geçersiz bildirim tercihi");
+    notificationsEnabled = enabled;
+  });
+  let lastProjectId: string | undefined;
+  const seenPermissions = new Set<string>();
+  const seenTaskStatus = new Map<string, string>();
+  const pushDesktopAlert = (title: string, body: string) => {
+    if (smoke || !notificationsEnabled || !window || window.isDestroyed() || window.isFocused()) return;
+    window.flashFrame(true);
+    if (!Notification.isSupported()) return;
+    const notice = new Notification({ title, body });
+    notice.on("click", () => {
+      if (!window || window.isDestroyed()) return;
+      if (window.isMinimized()) window.restore();
+      window.focus();
+    });
+    notice.show();
+  };
   let updateTimer: ReturnType<typeof setTimeout> | undefined;
   service.subscribe(() => {
     if (updateTimer) return;
     updateTimer = setTimeout(() => {
       updateTimer = undefined;
-      if (window && !window.isDestroyed()) window.webContents.send("mesh:changed", service.state());
+      const current = service.currentState();
+      if (current) {
+        const pid = current.snapshot.project.id;
+        if (pid !== lastProjectId) {
+          lastProjectId = pid;
+          seenPermissions.clear();
+          seenTaskStatus.clear();
+          for (const req of current.permissions) seenPermissions.add(req.id);
+          for (const task of current.snapshot.tasks) seenTaskStatus.set(task.id, task.status);
+        } else {
+          const activePermIds = new Set(current.permissions.map((req) => req.id));
+          for (const id of [...seenPermissions]) if (!activePermIds.has(id)) seenPermissions.delete(id);
+          for (const req of current.permissions) {
+            if (!seenPermissions.has(req.id)) {
+              seenPermissions.add(req.id);
+              pushDesktopAlert("AgentMesh · İzin bekleniyor", `${req.taskId} (${req.kind})`);
+            }
+          }
+          for (const task of current.snapshot.tasks) {
+            const prev = seenTaskStatus.get(task.id);
+            seenTaskStatus.set(task.id, task.status);
+            if (prev && prev !== task.status) {
+              if (task.status === "pending_review") pushDesktopAlert("AgentMesh · İnceleme hazır", task.title);
+              else if (task.status === "failed") pushDesktopAlert("AgentMesh · Görev başarısız", task.title);
+            }
+          }
+        }
+      }
+      if (window && !window.isDestroyed()) window.webContents.send("mesh:changed", current ?? service.state());
     }, 50);
   });
   await createWindow();

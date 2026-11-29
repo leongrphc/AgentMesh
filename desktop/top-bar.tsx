@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
 import { ActivityBar } from "./ide-chrome.js";
-
-const SOURCE_LABEL: Record<DesktopState["source"], string> = { demo: "Demo", folder: "Git projesi", config: "Config projesi" };
+import type { LocalePreference } from "./preferences.js";
+import { t } from "./i18n.js";
 
 function Mark() {
   return <svg className="brand-mark" viewBox="0 0 16 16" aria-hidden>
@@ -63,7 +63,7 @@ function ProjectMenu({ state, api, disabled, guard, act }: {
   </details>;
 }
 
-export function TopBar({ state, api, pending, ready, blocked, guard, act, onStart, sidebar, panel, onSidebar, onPanel, onAgents, agentsNeedAttention }: {
+export function TopBar({ state, api, pending, ready, blocked, guard, act, onStart, sidebar, panel, onSidebar, onPanel, onAgents, onPrefs, agentsNeedAttention, locale = "tr" }: {
   state: DesktopState;
   api: DesktopAPI;
   pending: boolean;
@@ -77,20 +77,23 @@ export function TopBar({ state, api, pending, ready, blocked, guard, act, onStar
   onSidebar: () => void;
   onPanel: () => void;
   onAgents: () => void;
+  onPrefs: () => void;
   agentsNeedAttention: boolean;
+  locale?: LocalePreference;
 }) {
   const running = state.snapshot.tasks.filter((task) => task.status === "running").length;
+  const sourceLabel = t(locale, `source.${state.source}` as const);
   return <header className="topbar">
     <div className="brand"><Mark /><span>agentmesh</span><span className="brand-version">v2.0</span></div>
     <span className="topbar-slash" aria-hidden>/</span>
     <ProjectMenu state={state} api={api} disabled={state.busy || pending} guard={guard} act={act} />
-    <span className={`mode-tag ${state.source}`}>{SOURCE_LABEL[state.source]}</span>
+    <span className={`mode-tag ${state.source}`}>{sourceLabel}</span>
     <ActivityBar sidebar={sidebar} panel={panel} onSidebar={onSidebar} onPanel={onPanel}
-      onAgents={onAgents} agentsNeedAttention={agentsNeedAttention} agentCount={state.agents.length} />
+      onAgents={onAgents} onPrefs={onPrefs} agentsNeedAttention={agentsNeedAttention} agentCount={state.agents.length} locale={locale} />
     <span className="topbar-divider" aria-hidden />
     <div className={`topbar-status ${state.busy ? "live" : ""}`} role="status">
       <span className="status-light" />
-      {state.busy ? `${running} ajan çalışıyor` : "Boşta"}
+      {state.busy ? `${running} ${t(locale, "status.runningSuffix")}` : t(locale, "status.idle")}
     </div>
     <div className="run-actions">
       <button type="button" className={state.snapshot.project.settings?.fullMode ? "primary" : ""}
@@ -99,11 +102,11 @@ export function TopBar({ state, api, pending, ready, blocked, guard, act, onStar
         title="Full Mode: araç izinleri, değişiklik onayı ve projeye uygulama otomatik. Çakışma ve başarısız testte durur."
         onClick={() => act(() => api.updateSettings({ ...state.snapshot.project.settings, fullMode: !state.snapshot.project.settings?.fullMode }))}>
         <span className="mode-dot" aria-hidden />
-        {state.snapshot.project.settings?.fullMode ? "Full Mode açık" : "Full Mode kapalı"}
+        {state.snapshot.project.settings?.fullMode ? t(locale, "run.fullModeOn") : t(locale, "run.fullModeOff")}
       </button>
-      {state.busy && <button disabled={pending} onClick={() => act(() => api.cancel())}>Durdur</button>}
+      {state.busy && <button disabled={pending} onClick={() => act(() => api.cancel())}>{t(locale, "run.stop")}</button>}
       <button className="primary" data-testid="start" disabled={state.busy || !ready || pending || blocked} onClick={onStart}>
-        {state.busy ? "Çalışıyor…" : "▶ Ajanları başlat"}
+        {state.busy ? t(locale, "run.running") : t(locale, "run.start")}
       </button>
     </div>
   </header>;

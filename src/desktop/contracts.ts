@@ -101,5 +101,7 @@ export interface DesktopAPI {
   setParallelism(value: number): Promise<void>;
   decidePermission(requestId: string, executionId: string, digest: string, decision: PermissionDecision): Promise<void>;
   checkAgents(): Promise<void>;
+  setTheme(theme: "system" | "dark" | "light"): Promise<void>;
+  setNotifications(enabled: boolean): Promise<void>;
   subscribe(listener: (state: DesktopState) => void): () => void;
 }

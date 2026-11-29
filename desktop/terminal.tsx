@@ -3,6 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import type { DesktopAPI } from "../src/desktop/contracts.js";
 import type { TerminalInfo } from "../src/desktop/terminals.js";
+import { clampFontSize, isLightThemeActive } from "./preferences.js";
 import "@xterm/xterm/css/xterm.css";
 
 const DARK_TERM_THEME = {
@@ -59,18 +60,27 @@ export function TerminalView({ info, api, visible, autoFocus = false }: { info: 
   const [error, setError] = useState("");
   useEffect(() => {
     const lightMedia = window.matchMedia("(prefers-color-scheme: light)");
+    const termFontSize = () => clampFontSize(Number.parseInt(document.documentElement.style.getPropertyValue("--editor-font-size"), 10) || 13);
     const terminal = new Terminal({
       fontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
-      fontSize: 12.5,
+      fontSize: termFontSize(),
       lineHeight: 1.35,
       cursorStyle: "bar",
       scrollback: 2000,
-      theme: lightMedia.matches ? LIGHT_TERM_THEME : DARK_TERM_THEME,
+      theme: isLightThemeActive() ? LIGHT_TERM_THEME : DARK_TERM_THEME,
       allowProposedApi: false,
     });
-    const onThemeChange = () => { terminal.options.theme = lightMedia.matches ? LIGHT_TERM_THEME : DARK_TERM_THEME; };
-    lightMedia.addEventListener("change", onThemeChange);
     const fit = new FitAddon(); fitRef.current = fit;
+    const onPrefsChange = () => {
+      terminal.options.theme = isLightThemeActive() ? LIGHT_TERM_THEME : DARK_TERM_THEME;
+      const nextSize = termFontSize();
+      if (terminal.options.fontSize !== nextSize) {
+        terminal.options.fontSize = nextSize;
+        if (host.current?.clientWidth) fit.fit();
+      }
+    };
+    lightMedia.addEventListener("change", onPrefsChange);
+    window.addEventListener("agentmesh:prefs-changed", onPrefsChange);
     terminal.loadAddon(fit); terminal.open(host.current!);
     if (autoFocus) terminal.focus();
     let live = true, offset = 0;
@@ -102,7 +112,7 @@ export function TerminalView({ info, api, visible, autoFocus = false }: { info: 
       } catch (e) { fail(e); }
     }
     void poll();
-    return () => { live = false; clearTimeout(timer); lightMedia.removeEventListener("change", onThemeChange); observer.disconnect(); input.dispose(); resize.dispose(); terminal.dispose(); fitRef.current = undefined; };
+    return () => { live = false; clearTimeout(timer); lightMedia.removeEventListener("change", onPrefsChange); window.removeEventListener("agentmesh:prefs-changed", onPrefsChange); observer.disconnect(); input.dispose(); resize.dispose(); terminal.dispose(); fitRef.current = undefined; };
   }, [api, info.id, autoFocus]);
   useEffect(() => { if (visible) fitRef.current?.fit(); }, [visible]);
   return <div hidden={!visible}><div className="terminal-screen" ref={host} />{error && <p role="alert" className="task-error">{error}</p>}</div>;

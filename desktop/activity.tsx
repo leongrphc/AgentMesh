@@ -3,23 +3,26 @@ import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
 import { ContextPanel } from "./context-panel.js";
 import { taskLaneStyle } from "./lanes.js";
 import { Messages } from "./messages.js";
+import type { LocalePreference } from "./preferences.js";
+import { t } from "./i18n.js";
 
 type Tab = "events" | "context" | "messages";
 
-export function Activity({ state, api, taskId, tab, onTab }: {
+export function Activity({ state, api, taskId, tab, onTab, locale = "tr" }: {
   state: DesktopState;
   api: DesktopAPI;
   taskId?: string;
   tab: Tab;
   onTab: (tab: Tab) => void;
+  locale?: LocalePreference;
 }) {
   const [selectedOnly, setSelectedOnly] = useState(false);
   const { project, context } = state.snapshot;
   const events = [...state.events].reverse().filter((event) => !selectedOnly || event.taskId === taskId);
   const tabs: Array<[Tab, string, number]> = [
-    ["events", "Akış", state.events.length],
-    ["context", "Ortak bilgi", Object.keys(context).length],
-    ["messages", "Mesajlar", state.historyCounts.messages],
+    ["events", t(locale, "activity.events"), state.events.length],
+    ["context", t(locale, "activity.context"), Object.keys(context).length],
+    ["messages", t(locale, "activity.messages"), state.historyCounts.messages],
   ];
 
   return <section className="activity pane" aria-label="Proje etkinliği">
@@ -29,17 +32,17 @@ export function Activity({ state, api, taskId, tab, onTab }: {
           aria-controls={`panel-${id}`} onClick={() => onTab(id)}>{label}<span>{count}</span></button>)}
       </div>
       <label className="history-filter" title="Yalnızca seçili görevin kayıtlarını göster">
-        <input type="checkbox" checked={selectedOnly} onChange={(event) => setSelectedOnly(event.target.checked)} />Seçili görev
+        <input type="checkbox" checked={selectedOnly} onChange={(event) => setSelectedOnly(event.target.checked)} />{t(locale, "activity.selectedOnly")}
       </label>
     </div>
     <div className="activity-body" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
       {tab === "events" && (events.length
         ? <ol className="event-list">{events.map((event, index) => <li className="event" key={`${event.at}-${index}`} style={taskLaneStyle(state, event.taskId)}>
-          <time>{new Date(event.at).toLocaleTimeString("tr-TR")}</time>
-          <span className="event-task">{event.taskId ?? "proje"}</span>
+          <time>{new Date(event.at).toLocaleTimeString(locale === "en" ? "en-US" : "tr-TR")}</time>
+          <span className="event-task">{event.taskId ?? (locale === "en" ? "project" : "proje")}</span>
           <p>{event.text}</p>
         </li>)}</ol>
-        : <div className="empty"><b>Akış boş.</b><p>Ajanlar çalışırken okudukları, değiştirdikleri ve bildirdikleri burada sırayla görünür.</p></div>)}
+        : <div className="empty"><b>{t(locale, "activity.emptyTitle")}</b><p>{t(locale, "activity.emptyBody")}</p></div>)}
       {tab === "context" && <ContextPanel key={project.id + project.workspaceRoot} state={state} api={api} />}
       {tab === "messages" && <Messages key={project.id + project.workspaceRoot} state={state} api={api} taskId={taskId} selectedOnly={selectedOnly} />}
     </div>

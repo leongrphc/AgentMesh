@@ -3,6 +3,7 @@ import type { DesktopAPI, DesktopReview } from "../src/desktop/contracts.js";
 import { DiffViewer } from "./diff-viewer.js";
 import { MergeResolution } from "./merge-resolution.js";
 import { TestReports } from "./test-reports.js";
+import "./dialogs.css";
 
 export function ReviewDialog({ review, api, integrationBranch, onReview, onDirty, onClose, onRefresh, onApprove, onRequestChanges, feedback, pending, error }: {
   review: DesktopReview;

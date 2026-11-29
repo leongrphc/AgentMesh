@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { DesktopAPI, DesktopState, TaskDraft } from "../src/desktop/contracts.js";
 import { laneStyle } from "./lanes.js";
 import { ModelPicker } from "./model-picker.js";
+import "./dialogs.css";
 
 /**
  * Goal → plan → tasks. Normal mode lets the user review the drafts before adding them.
