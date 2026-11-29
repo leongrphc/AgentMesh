@@ -11,7 +11,11 @@ function language(path: string) {
 
 type Tab = { file: WorkspaceFile; model: monaco.editor.ITextModel; view?: monaco.editor.ICodeEditorViewState | null; changed: boolean; missing: boolean };
 
-export function FileEditor({ taskId, scope, api, busy, onDirty }: { taskId: string; scope: string; api: DesktopAPI; busy: boolean; onDirty: (dirty: boolean) => void }) {
+export type EditorOpenTarget = { path: string; line?: number; column?: number; seq: number };
+
+export function FileEditor({ taskId, scope, api, busy, onDirty, openTarget }: {
+  taskId: string; scope: string; api: DesktopAPI; busy: boolean; onDirty: (dirty: boolean) => void; openTarget?: EditorOpenTarget;
+}) {
   const [directory, setDirectory] = useState("");
   const [root, setRoot] = useState("");
   const [entries, setEntries] = useState<WorkspaceEntry[]>([]);
@@ -41,6 +45,7 @@ export function FileEditor({ taskId, scope, api, busy, onDirty }: { taskId: stri
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<monaco.editor.IStandaloneCodeEditor | undefined>(undefined);
   const request = useRef(0);
+  const lastTargetSeq = useRef(0);
   useEffect(() => () => { request.current++; onDirty(false); }, [onDirty]);
 
   async function ensureEditor() {
@@ -171,24 +176,37 @@ export function FileEditor({ taskId, scope, api, busy, onDirty }: { taskId: stri
     return () => { live = false; clearTimeout(timer); };
   }, [api, taskId, busy, directory]);
 
-  async function openFile(path: string, reload = false) {
-    if (saving || creating || recovering) return;
+  useEffect(() => {
+    if (!openTarget || recovering || openTarget.seq === lastTargetSeq.current) return;
+    lastTargetSeq.current = openTarget.seq;
+    const { path, line, column } = openTarget;
+    void openFile(path).then((opened) => {
+      if (!opened || disposed.current || !editor.current || line === undefined) return;
+      editor.current.revealLineInCenter(line);
+      editor.current.setPosition({ lineNumber: line, column: column ?? 1 });
+      editor.current.focus();
+    });
+  }, [openTarget, recovering]);
+
+  async function openFile(path: string, reload = false): Promise<boolean> {
+    if (saving || creating || recovering) return false;
     const existing = tabs.current.get(path);
-    if (existing && !reload) { selectTab(path); return; }
-    if (existing && existing.model.getValue() !== existing.file.content && !window.confirm("Bu dosyanın taslağı silinip disk sürümü açılsın mı?")) return;
-    if (!existing && tabs.current.size >= maxEditorTabs) { setError("En fazla 20 dosya açılabilir; önce bir sekmeyi kapatın."); return; }
+    if (existing && !reload) { selectTab(path); return true; }
+    if (existing && existing.model.getValue() !== existing.file.content && !window.confirm("Bu dosyanın taslağı silinip disk sürümü açılsın mı?")) return false;
+    if (!existing && tabs.current.size >= maxEditorTabs) { setError("En fazla 20 dosya açılabilir; önce bir sekmeyi kapatın."); return false; }
     const id = ++request.current;
     setError("");
     try {
       const value = await api.readFile(taskId, path);
-      if (id !== request.current) return;
+      if (id !== request.current) return false;
       await ensureEditor();
-      if (id !== request.current || disposed.current) return;
+      if (id !== request.current || disposed.current) return false;
       if (existing) { existing.file = value; existing.changed = false; existing.missing = false; existing.model.setValue(value.content); }
       else addTab(value);
       selectTab(path); persistDrafts();
+      return true;
     }
-    catch (e) { if (id === request.current) setError(String(e)); }
+    catch (e) { if (id === request.current) setError(String(e)); return false; }
   }
 
   function closeTab(path: string) {

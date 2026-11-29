@@ -63,7 +63,7 @@ function ProjectMenu({ state, api, disabled, guard, act }: {
   </details>;
 }
 
-export function TopBar({ state, api, pending, ready, blocked, guard, act, onStart, sidebar, panel, onSidebar, onPanel, onAgents, onPrefs, agentsNeedAttention, locale = "tr" }: {
+export function TopBar({ state, api, pending, ready, blocked, guard, act, onStart, sidebar, panel, onSidebar, onPanel, onAgents, onPrefs, onSearch, onPalette, canSearch, agentsNeedAttention, locale = "tr" }: {
   state: DesktopState;
   api: DesktopAPI;
   pending: boolean;
@@ -78,6 +78,9 @@ export function TopBar({ state, api, pending, ready, blocked, guard, act, onStar
   onPanel: () => void;
   onAgents: () => void;
   onPrefs: () => void;
+  onSearch: () => void;
+  onPalette: () => void;
+  canSearch: boolean;
   agentsNeedAttention: boolean;
   locale?: LocalePreference;
 }) {
@@ -89,7 +92,8 @@ export function TopBar({ state, api, pending, ready, blocked, guard, act, onStar
     <ProjectMenu state={state} api={api} disabled={state.busy || pending} guard={guard} act={act} />
     <span className={`mode-tag ${state.source}`}>{sourceLabel}</span>
     <ActivityBar sidebar={sidebar} panel={panel} onSidebar={onSidebar} onPanel={onPanel}
-      onAgents={onAgents} onPrefs={onPrefs} agentsNeedAttention={agentsNeedAttention} agentCount={state.agents.length} locale={locale} />
+      onAgents={onAgents} onPrefs={onPrefs} onSearch={onSearch} onPalette={onPalette} canSearch={canSearch}
+      agentsNeedAttention={agentsNeedAttention} agentCount={state.agents.length} locale={locale} />
     <span className="topbar-divider" aria-hidden />
     <div className={`topbar-status ${state.busy ? "live" : ""}`} role="status">
       <span className="status-light" />

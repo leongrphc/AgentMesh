@@ -1,6 +1,6 @@
 import type { ProjectSnapshot } from "../core/orchestrator.js";
 import type { WorktreeInspection } from "../core/worktrees.js";
-import type { ConflictFile, WorkspaceEntry, WorkspaceFile } from "../core/workspace-files.js";
+import type { ConflictFile, WorkspaceEntry, WorkspaceFile, WorkspaceSearchResult } from "../core/workspace-files.js";
 import type { AgentTask, TestReport, MessageDraft, ContextChoice } from "../core/contracts.js";
 import type { PermissionRequest, PermissionDecision } from "../core/permissions.js";
 import type { ProviderHealth } from "../adapters/provider-health.js";
@@ -93,6 +93,8 @@ export interface DesktopAPI {
   resolveConflict(taskId: string, path: string, content: string | null, digest: string | null, keepCurrent?: boolean): Promise<DesktopReview>;
   approve(taskId: string, digest: string): Promise<boolean>;
   files(taskId: string, path?: string): Promise<{ root: string; writable: boolean; entries: WorkspaceEntry[] }>;
+  listAllFiles(taskId: string): Promise<string[]>;
+  searchFiles(taskId: string, query: string, options?: { regex?: boolean; caseSensitive?: boolean }): Promise<WorkspaceSearchResult>;
   createEntry(taskId: string, path: string, directory: boolean): Promise<WorkspaceEntry>;
   readFile(taskId: string, path: string): Promise<WorkspaceFile>;
   saveFile(taskId: string, path: string, content: string, digest: string): Promise<WorkspaceFile>;

@@ -512,6 +512,18 @@ app.whenReady().then(async () => {
     if (typeof taskId !== "string" || typeof path !== "string") throw new Error("Geçersiz dosya isteği");
     return service.files(taskId, path);
   });
+  handle("mesh:list-all-files", (taskId) => {
+    if (typeof taskId !== "string") throw new Error("Geçersiz dosya listesi isteği");
+    return service.listAllFiles(taskId);
+  });
+  handle("mesh:search-files", (taskId, query, options) => {
+    if (typeof taskId !== "string" || typeof query !== "string") throw new Error("Geçersiz arama isteği");
+    if (options !== undefined && (typeof options !== "object" || options === null || Array.isArray(options))) throw new Error("Geçersiz arama seçeneği");
+    const opts = options as { regex?: unknown; caseSensitive?: unknown } | undefined;
+    if (opts?.regex !== undefined && typeof opts.regex !== "boolean") throw new Error("Geçersiz arama seçeneği");
+    if (opts?.caseSensitive !== undefined && typeof opts.caseSensitive !== "boolean") throw new Error("Geçersiz arama seçeneği");
+    return service.searchFiles(taskId, query, opts as { regex?: boolean; caseSensitive?: boolean } | undefined);
+  });
   handle("mesh:read-file", (taskId, path) => {
     if (typeof taskId !== "string" || typeof path !== "string") throw new Error("Geçersiz dosya isteği");
     return service.readFile(taskId, path);

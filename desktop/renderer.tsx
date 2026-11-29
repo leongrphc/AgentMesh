@@ -20,6 +20,8 @@ const PlanDialog = lazy(() => import("./plan-dialog.js").then((module) => ({ def
 const ReviewDialog = lazy(() => import("./review-dialog.js").then((module) => ({ default: module.ReviewDialog })));
 const TaskForm = lazy(() => import("./task-form.js").then((module) => ({ default: module.TaskForm })));
 const PreferencesDialog = lazy(() => import("./preferences-dialog.js").then((module) => ({ default: module.PreferencesDialog })));
+const CommandPalette = lazy(() => import("./command-palette.js").then((module) => ({ default: module.CommandPalette })));
+const SearchPanel = lazy(() => import("./search-panel.js").then((module) => ({ default: module.SearchPanel })));
 
 declare global { interface Window { agentmesh: DesktopAPI } }
 
@@ -83,6 +85,9 @@ function App() {
   const [agentCenter, setAgentCenter] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [paletteMode, setPaletteMode] = useState<"commands" | "files">();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [openTarget, setOpenTarget] = useState<{ taskId: string; path: string; line?: number; column?: number; seq: number }>();
   const [prefs, setPrefs] = useState<UiPreferences>(() => readPreferences());
   const [sidebar, setSidebar] = useState(() => readLayout("sidebar", true));
   const [panel, setPanel] = useState(() => readLayout("panel", true));
@@ -96,12 +101,16 @@ function App() {
   const updatePrefs = (next: UiPreferences) => { writePreferences(next); setPrefs(next); };
   const locale = prefs.locale;
 
-  // IDE shortcuts: Ctrl+B toggles the task sidebar, Ctrl+J the terminal/activity panel.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
-      if (event.key.toLowerCase() === "b") { event.preventDefault(); setSidebar((value) => !value); }
-      if (event.key.toLowerCase() === "j") { event.preventDefault(); setPanel((value) => !value); }
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (event.shiftKey && key === "f") { event.preventDefault(); setSearchOpen(true); return; }
+      if (event.shiftKey) return;
+      if (key === "b") { event.preventDefault(); setSidebar((value) => !value); }
+      else if (key === "j") { event.preventDefault(); setPanel((value) => !value); }
+      else if (key === "k") { event.preventDefault(); setPaletteMode("commands"); }
+      else if (key === "p") { event.preventDefault(); setPaletteMode("files"); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -204,7 +213,8 @@ function App() {
     <TopBar state={state} api={api} pending={pending} ready={ready} blocked={!!contextPending} guard={canLeaveFile}
       act={(action) => void act(action)} onStart={start}
       sidebar={sidebar} panel={panel} onSidebar={() => setSidebar((value) => !value)} onPanel={() => setPanel((value) => !value)}
-      onAgents={() => setAgentCenter(true)} onPrefs={() => setPrefsOpen(true)} locale={locale}
+      onAgents={() => setAgentCenter(true)} onPrefs={() => setPrefsOpen(true)}
+      onSearch={() => setSearchOpen(true)} onPalette={() => setPaletteMode("commands")} canSearch={!!task} locale={locale}
       agentsNeedAttention={!state.demo && state.agents.some((agent) => !state.health[agent.id])} />
 
     <div className={`workbench ${sidebar ? "" : "no-sidebar"}`}>
@@ -218,7 +228,8 @@ function App() {
             : <Suspense fallback={<p className="empty">Editör hazırlanıyor…</p>}>
               <FileEditor key={`${project.id}:${project.workspaceRoot}:${task.id}:${task.worktree?.path ?? "repo"}`} taskId={task.id}
                 scope={JSON.stringify([project.id, project.workspaceRoot, task.id, task.worktree?.path ?? "repo"])}
-                api={api} busy={state.busy} onDirty={setEditorDirty} />
+                api={api} busy={state.busy} onDirty={setEditorDirty}
+                openTarget={openTarget?.taskId === task.id ? openTarget : undefined} />
             </Suspense>}
         </main>
 
@@ -278,6 +289,25 @@ function App() {
         onCreated={async (id) => { setPlanning(false); setState(await api.state()); setSelected(id); }} />}
       {agentCenter && <AgentCenter state={state} api={api} onClose={() => setAgentCenter(false)} />}
       {prefsOpen && <PreferencesDialog prefs={prefs} onChange={updatePrefs} onClose={() => setPrefsOpen(false)} />}
+      {paletteMode && <CommandPalette state={state} api={api} taskId={task?.id} initialMode={paletteMode}
+        onClose={() => setPaletteMode(undefined)}
+        onSelectTask={select}
+        onOpenFile={(path) => { if (task) setOpenTarget({ taskId: task.id, path, seq: (openTarget?.seq ?? 0) + 1 }); }}
+        actions={[
+          { id: "new-task", label: "Yeni görev oluştur", disabled: state.busy || pending, run: () => setCreating(true) },
+          { id: "plan", label: "Hedefi ajanlara planlat", disabled: state.busy || pending, run: () => setPlanning(true) },
+          { id: "start", label: "Ajanları başlat", disabled: state.busy || !ready || pending || !!contextPending, run: start },
+          { id: "stop", label: "Çalışan ajanları durdur", disabled: !state.busy || pending, run: () => void act(() => api.cancel()) },
+          { id: "review", label: "Seçili görevi incele", disabled: !task?.worktree || task.status === "running",
+            run: () => { if (task) void act(async () => setReview(await api.review(task.id))); } },
+          { id: "search", label: "Çalışma alanında ara", shortcut: "^⇧F", disabled: !task, run: () => setSearchOpen(true) },
+          { id: "agents", label: "Ajan merkezi ve bağlantılar", run: () => setAgentCenter(true) },
+          { id: "prefs", label: "Tema, yazı boyutu ve dil tercihleri", run: () => setPrefsOpen(true) },
+          { id: "toggle-sidebar", label: "Görev kuyruğunu aç/kapat", shortcut: "^B", run: () => setSidebar((v) => !v) },
+          { id: "toggle-panel", label: "Terminal panelini aç/kapat", shortcut: "^J", run: () => setPanel((v) => !v) },
+        ]} />}
+      {searchOpen && task && <SearchPanel api={api} taskId={task.id} onClose={() => setSearchOpen(false)}
+        onOpenMatch={(path, line, column) => setOpenTarget({ taskId: task.id, path, line, column, seq: (openTarget?.seq ?? 0) + 1 })} />}
     </Suspense>
   </div>;
 }

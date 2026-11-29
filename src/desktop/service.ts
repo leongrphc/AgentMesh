@@ -13,7 +13,7 @@ import { configuredAdapter } from "../adapters/registry.js";
 import type { PermissionDecision } from "../core/permissions.js";
 import { probeCodex, probeOpenCode, probeOpenCodeServer, probeHeadlessProvider, probeCopilot, type ProviderHealth } from "../adapters/provider-health.js";
 import { safeLog } from "../core/safe-log.js";
-import { createWorkspaceEntry, listWorkspace, readWorkspaceFile, saveWorkspaceFile, readConflictFile, writeConflictResolution } from "../core/workspace-files.js";
+import { createWorkspaceEntry, listWorkspace, listAllWorkspaceFiles, readWorkspaceFile, saveWorkspaceFile, searchWorkspace, readConflictFile, writeConflictResolution } from "../core/workspace-files.js";
 import type { DesktopState, DesktopReview, TaskDraft } from "./contracts.js";
 import { Terminals } from "./terminals.js";
 import { sendProviderMessage, validateProviderMessage, type ProviderMessageInput, type ProviderMessageResult } from "../adapters/provider-message.js";
@@ -569,6 +569,16 @@ export class DesktopService {
   files(taskId: string, path = "") {
     const { root, writable } = this.workspace(taskId);
     return { root, writable, entries: listWorkspace(root, path) };
+  }
+
+  listAllFiles(taskId: string) {
+    const { root } = this.workspace(taskId);
+    return listAllWorkspaceFiles(root);
+  }
+
+  searchFiles(taskId: string, query: string, options?: { regex?: boolean; caseSensitive?: boolean }) {
+    const { root } = this.workspace(taskId);
+    return searchWorkspace(root, query, options);
   }
 
   createEntry(taskId: string, path: string, directory: boolean) {
