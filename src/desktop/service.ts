@@ -1,5 +1,5 @@
 import { configJournalPath } from "../core/journal-location.js";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve, join, matchesGlob } from "node:path";
@@ -18,7 +18,7 @@ import { createWorkspaceEntry, listWorkspace, listAllWorkspaceFiles, readWorkspa
 import type { DesktopState, DesktopReview, StorageStats, StorageWorktreeInfo, TaskDraft } from "./contracts.js";
 import { Terminals } from "./terminals.js";
 import { sendProviderMessage, validateProviderMessage, type ProviderMessageInput, type ProviderMessageResult } from "../adapters/provider-message.js";
-import type { MessageDraft } from "../core/contracts.js";
+import type { CrossReviewRecord, MessageDraft } from "../core/contracts.js";
 import { maintainJournal } from "../core/journal-maintenance.js";
 import { listCodexProfiles } from "../adapters/codex-profiles.js";
 import { CodexAppServerAdapter } from "../adapters/codex-app-server.js";
@@ -26,7 +26,7 @@ import { HeadlessCliAdapter } from "../adapters/headless-cli.js";
 import { CopilotSdkAdapter } from "../adapters/copilot-sdk.js";
 import { listProviderModels, type ModelOption } from "../adapters/model-catalog.js";
 import { buildPlanPrompt, parsePlan, projectOverview } from "./planner.js";
-import { describeEvent, describeOutput, eventTaskId } from "./event-text.js";
+import { describeEventEntry, describeOutputEntry, eventTaskId, type StructuredActivity } from "./event-text.js";
 import { DEFAULT_ALLOWED_PATHS, folderConfig, hasUncommittedChanges, readRecent, rememberRecent, prepareRepository, repositoryKey } from "./folder-project.js";
 
 export class DesktopService {
@@ -86,6 +86,7 @@ export class DesktopService {
   private messageAbort?: AbortController;
   private messageRun?: Promise<ProviderMessageResult>;
   private testingProvider?: string;
+  private crossReviewingTask?: string;
   private readonly listeners = new Set<(state: DesktopState) => void>();
 
   constructor(private readonly dataRoot: string) {}
@@ -109,6 +110,7 @@ export class DesktopService {
         interactivePermissions: this.demo || agent.provider === "copilot" || (agent.provider === "codex" && agent.transport === "app-server") || (agent.provider === "opencode" && agent.transport === "server") })),
       permissions: this.engine.pendingPermissions(this.config.projectId), events: this.events,
       health: this.health, checkingAgents: !!this.healthAbort, testingProvider: this.testingProvider,
+      crossReviewing: this.crossReviewingTask,
       maxParallel: snapshot.project.maxParallel ?? this.config.maxParallel ?? 2 });
   }
 
@@ -225,13 +227,14 @@ export class DesktopService {
       catch { this.integration = undefined; }
       this.codexProfiles = listCodexProfiles();
       this.refreshIntegration();
-      this.events = journal.recent(config.projectId).map((event) => ({ at: event.at, text: describeEvent(event.payload),
-          taskId: eventTaskId(event.payload) }));
+      this.events = journal.recent(config.projectId).map((event) => {
+        const entry = describeEventEntry(event.payload);
+        return sanitizeActivity(new Date(event.at).toISOString(), eventTaskId(event.payload), entry);
+      });
       engine.subscribe((notice) => {
-        const text = notice.kind === "event" ? describeEvent(notice.event.payload) : describeOutput(notice.output);
-        if (text === undefined) return;
-        this.events.push({ at: new Date().toISOString(), text: safeLog(text),
-          taskId: notice.kind === "output" ? notice.taskId : eventTaskId(notice.event.payload) });
+        const entry = notice.kind === "event" ? describeEventEntry(notice.event.payload) : describeOutputEntry(notice.output);
+        if (!entry) return;
+        this.events.push(sanitizeActivity(new Date().toISOString(), notice.kind === "output" ? notice.taskId : eventTaskId(notice.event.payload), entry));
         this.events = this.events.slice(-200);
         this.publish();
       });
@@ -263,7 +266,23 @@ export class DesktopService {
           && snapshot.tasks.every((task) => task.status === "completed")
           && !snapshot.contextConflicts.some((conflict) => conflict.status === "pending")) {
           try { this.applyIntegration(); }
-          catch (error) { this.events.push({ at: new Date().toISOString(), text: safeLog(`Full Mode durdu: ${String(error)}`) }); }
+          catch (error) { this.events.push({ at: new Date().toISOString(), kind: "error", tool: "ERR", text: safeLog(`Full Mode durdu: ${String(error)}`) }); }
+        } else if (!cancelled && !this.demo && snapshot.project.settings?.autoReviewAgentId && !snapshot.project.settings?.fullMode) {
+          const reviewerId = snapshot.project.settings.autoReviewAgentId;
+          const queue = snapshot.tasks.filter((task) => task.status === "pending_review" && task.review && task.crossReview?.digest !== task.review.digest);
+          if (queue.length) {
+            void (async () => {
+              for (const pendingTask of queue) {
+                if (this.running || this.planAbort || !this.engine || !this.config) break;
+                try { await this.runCrossReview(pendingTask.id, reviewerId); }
+                catch (err) {
+                  this.events.push({ at: new Date().toISOString(), taskId: pendingTask.id, kind: "error", tool: "ERR", text: safeLog(`Otomatik çapraz inceleme atlandı: ${String(err)}`) });
+                  this.events = this.events.slice(-200);
+                  this.publish();
+                }
+              }
+            })();
+          }
         }
         this.publish();
       });
@@ -551,6 +570,79 @@ export class DesktopService {
     this.autoContinue();
   }
 
+  async runCrossReview(taskId: string, reviewerAgentId?: string): Promise<CrossReviewRecord> {
+    if (!this.config || !this.engine) throw new Error("Önce proje açın");
+    if (this.running || this.planAbort || this.crossReviewingTask) throw new Error("Önce aktif işlemin bitmesini bekleyin");
+    const task = this.state().snapshot.tasks.find((item) => item.id === this.requireTask(taskId))!;
+    const settings = this.state().snapshot.project.settings;
+    const chosenId = reviewerAgentId ?? settings?.autoReviewAgentId
+      ?? this.config.agents.find((a) => a.id !== task.agentId)?.id
+      ?? this.config.agents[0]?.id;
+    const reviewer = this.config.agents.find((a) => a.id === chosenId);
+    if (!reviewer) throw new Error(`Bu projede böyle bir inceleme ajanı yok: ${chosenId}`);
+
+    this.crossReviewingTask = taskId;
+    this.publish();
+    try {
+      if (this.demo) {
+        const digest = task.review?.digest ?? createHash("sha256").update(`${task.id}:${task.summary ?? ""}`).digest("hex");
+        const review: CrossReviewRecord = {
+          reviewerAgentId: reviewer.id,
+          digest,
+          at: new Date().toISOString(),
+          summary: `@${reviewer.id} çapraz inceleme (demo): "${task.title}" çıktısı ve \`${task.allowedPaths.join(", ")}\` kapsamı doğrulandı.\n- Kritik risk veya regresyon tespit edilmedi.`,
+        };
+        this.engine.recordCrossReview(taskId, review);
+        this.publish();
+        return review;
+      }
+      if (!task.worktree) throw new Error("İncelenecek çalışma alanı yok");
+      const manager = new WorktreeManager();
+      const lease = manager.reopen(this.config.repoPath, task.worktree);
+      const inspection = manager.inspectTask(this.config.repoPath, lease, task.allowedPaths);
+      if (!inspection.changedPaths.length) throw new Error("İncelenecek dosya değişikliği yok");
+
+      const adapter = reviewer.provider === "codex"
+        ? new CodexAppServerAdapter(reviewer.id, { model: reviewer.model, codexHome: reviewer.codexHome, conversationOnly: true })
+        : reviewer.provider === "copilot"
+          ? new CopilotSdkAdapter(reviewer.id, { model: reviewer.model, conversationOnly: true, readOnlyTools: true })
+          : reviewer.provider === "claude" || reviewer.provider === "antigravity"
+            ? new HeadlessCliAdapter(reviewer.id, reviewer.provider, { model: reviewer.model, conversationOnly: true, readOnlyTools: true })
+            : undefined;
+      if (!adapter) throw new Error("Çapraz inceleme Claude, Codex, Copilot ve Antigravity ajanlarıyla yapılabilir.");
+
+      const prompt = [
+        "Yalnızca okuma amaçlı kod incelemesi yap. Hiçbir dosyayı düzenleme.",
+        `Görev: ${task.title} (${task.id}, ajan: ${task.agentId})`,
+        `Talimat:\n${task.instruction.slice(0, 4000)}`,
+        `Değişen dosyalar:\n${inspection.changedPaths.join("\n")}`,
+        inspection.trackedDiff ? `Diff:\n${inspection.trackedDiff.slice(0, 24000)}` : "",
+        inspection.untrackedPreviews.map((u) => `Yeni dosya ${u.path}:\n${u.preview.slice(0, 4000)}`).join("\n\n"),
+        "Kısa Türkçe maddeler halinde olası bug, kenar durum, güvenlik veya regresyon risklerini ve genel kararı (Sorunsuz / Uyarı / Kritik) yaz.",
+      ].filter(Boolean).join("\n\n");
+
+      const result = await adapter.execute({
+        workspaceRoot: this.config.repoPath,
+        context: {},
+        inbox: [],
+        signal: AbortSignal.timeout(2 * 60 * 1000),
+        task: { id: `${task.id}-cross-review`, projectId: this.config.projectId, agentId: reviewer.id, title: "Çapraz inceleme", instruction: prompt, dependsOn: [], allowedPaths: [] },
+      });
+      const review: CrossReviewRecord = {
+        reviewerAgentId: reviewer.id,
+        summary: safeLog(result.summary || "İnceleme notu üretilmedi.").slice(0, 8000),
+        digest: inspection.digest,
+        at: new Date().toISOString(),
+      };
+      this.engine.recordCrossReview(taskId, review);
+      this.publish();
+      return review;
+    } finally {
+      this.crossReviewingTask = undefined;
+      this.publish();
+    }
+  }
+
   /** Approved commits waiting on the integration branch; kept as a cached count for the UI. */
   private refreshIntegration() {
     if (this.demo || !this.config) { this.integrationPending = 0; return; }
@@ -765,6 +857,18 @@ function fileSize(path: string): number {
     const stat = lstatSync(path);
     return !stat.isSymbolicLink() && stat.isFile() ? stat.size : 0;
   } catch { return 0; }
+}
+
+function sanitizeActivity(at: string, taskId: string | undefined, entry: StructuredActivity) {
+  return {
+    at,
+    ...(taskId ? { taskId } : {}),
+    text: safeLog(entry.text),
+    ...(entry.kind ? { kind: entry.kind } : {}),
+    ...(entry.tool ? { tool: entry.tool } : {}),
+    ...(entry.target ? { target: safeLog(entry.target) } : {}),
+    ...(entry.detail ? { detail: safeLog(entry.detail) } : {}),
+  };
 }
 
 function dirSize(path: string): number {

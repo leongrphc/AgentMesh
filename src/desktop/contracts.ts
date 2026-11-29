@@ -1,7 +1,8 @@
 import type { ProjectSnapshot } from "../core/orchestrator.js";
 import type { IntegrationCommit, WorktreeInspection } from "../core/worktrees.js";
 import type { ConflictFile, WorkspaceEntry, WorkspaceFile, WorkspaceSearchResult } from "../core/workspace-files.js";
-import type { AgentTask, TestReport, MessageDraft, ContextChoice } from "../core/contracts.js";
+import type { AgentTask, CrossReviewRecord, TestReport, MessageDraft, ContextChoice } from "../core/contracts.js";
+import type { StructuredActivity } from "./event-text.js";
 import type { PermissionRequest, PermissionDecision } from "../core/permissions.js";
 import type { ProviderHealth } from "../adapters/provider-health.js";
 import type { TerminalInfo, TerminalOutput } from "./terminals.js";
@@ -11,6 +12,11 @@ import type { ModelOption } from "../adapters/model-catalog.js";
 import type { RecentProject } from "./folder-project.js";
 
 export type TaskDraft = Omit<AgentTask, "projectId">;
+
+export interface ActivityEvent extends StructuredActivity {
+  at: string;
+  taskId?: string;
+}
 
 export interface StorageWorktreeInfo {
   name: string;
@@ -70,7 +76,8 @@ export interface DesktopState {
   checkingAgents: boolean;
   testingProvider?: string;
   maxParallel: number;
-  events: Array<{ at: string; taskId?: string; text: string }>;
+  crossReviewing?: string;
+  events: ActivityEvent[];
 }
 
 export interface DesktopAPI {
@@ -115,6 +122,7 @@ export interface DesktopAPI {
   conflictFile(taskId: string, path: string): Promise<ConflictFile>;
   resolveConflict(taskId: string, path: string, content: string | null, digest: string | null, keepCurrent?: boolean): Promise<DesktopReview>;
   approve(taskId: string, digest: string): Promise<boolean>;
+  runCrossReview(taskId: string, reviewerAgentId?: string): Promise<CrossReviewRecord>;
   files(taskId: string, path?: string): Promise<{ root: string; writable: boolean; entries: WorkspaceEntry[] }>;
   listAllFiles(taskId: string): Promise<string[]>;
   searchFiles(taskId: string, query: string, options?: { regex?: boolean; caseSensitive?: boolean }): Promise<WorkspaceSearchResult>;

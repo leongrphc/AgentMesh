@@ -25,6 +25,7 @@ const SearchPanel = lazy(() => import("./search-panel.js").then((module) => ({ d
 const WorkflowPresets = lazy(() => import("./workflow-presets.js").then((module) => ({ default: module.WorkflowPresets })));
 const IntegrationPanel = lazy(() => import("./integration-panel.js").then((module) => ({ default: module.IntegrationPanel })));
 const StoragePanel = lazy(() => import("./storage-panel.js").then((module) => ({ default: module.StoragePanel })));
+const DagView = lazy(() => import("./dag-view.js").then((module) => ({ default: module.DagView })));
 
 declare global { interface Window { agentmesh: DesktopAPI } }
 
@@ -89,6 +90,7 @@ function App() {
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [integrationOpen, setIntegrationOpen] = useState(false);
   const [storageOpen, setStorageOpen] = useState(false);
+  const [dagOpen, setDagOpen] = useState(false);
   const [agentCenter, setAgentCenter] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
@@ -281,7 +283,10 @@ function App() {
               onDelete={(taskId) => void act(async () => { await api.deleteTask(taskId); if (selected === taskId) setSelected(""); })} />
               : <div className="inspector-empty"><b>{t(locale, "inspector.emptyTitle")}</b><p>{t(locale, "inspector.emptyBody")}</p></div>}
             {tasks.length > 1 && <details className="graph-panel">
-              <summary>{t(locale, "inspector.dag")}</summary>
+              <summary>
+                <span>{t(locale, "inspector.dag")}</span>
+                <button type="button" className="small" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDagOpen(true); }}>Tam ekran</button>
+              </summary>
               <TaskGraph tasks={tasks} selected={task?.id} onSelect={select} />
             </details>}
           </div>
@@ -294,6 +299,9 @@ function App() {
 
     <Suspense fallback={null}>
       {review && <ReviewDialog review={review} api={api} integrationBranch={state.integrationBranch} onReview={setReview}
+        crossReview={tasks.find((item) => item.id === review.taskId)?.crossReview}
+        crossReviewing={state.crossReviewing === review.taskId}
+        onRunCrossReview={() => void act(() => api.runCrossReview(review.taskId))}
         onDirty={setMergeDirty} pending={pending} error={error}
         onClose={() => { setMergeDirty(false); setReview(undefined); }}
         onRefresh={() => void act(async () => setReview(await api.review(review.taskId, true)))}
@@ -320,6 +328,7 @@ function App() {
         onChanged={async () => setState(await api.state())} onClose={() => setIntegrationOpen(false)} />}
       {storageOpen && <StoragePanel state={state} api={api}
         onChanged={async () => setState(await api.state())} onClose={() => setStorageOpen(false)} />}
+      {dagOpen && <DagView state={state} selectedId={task?.id} onSelect={select} onClose={() => setDagOpen(false)} />}
       {prefsOpen && <PreferencesDialog prefs={prefs} onChange={updatePrefs} onClose={() => setPrefsOpen(false)} />}
       {paletteMode && <CommandPalette state={state} api={api} taskId={task?.id} initialMode={paletteMode}
         onClose={() => setPaletteMode(undefined)}
@@ -334,6 +343,7 @@ function App() {
           { id: "review", label: "Seçili görevi incele", disabled: !task?.worktree || task.status === "running",
             run: () => { if (task) void act(async () => setReview(await api.review(task.id))); } },
           { id: "integration-pr", label: "Entegrasyon geçmişi ve PR özeti", run: () => setIntegrationOpen(true) },
+          { id: "dag-view", label: "Bağımlılık haritası (DAG)", disabled: !tasks.length, run: () => setDagOpen(true) },
           { id: "storage", label: "Depolama ve bakım tanısı", run: () => setStorageOpen(true) },
           { id: "search", label: "Çalışma alanında ara", shortcut: "^⇧F", disabled: !task, run: () => setSearchOpen(true) },
           { id: "agents", label: "Ajan merkezi ve bağlantılar", run: () => setAgentCenter(true) },

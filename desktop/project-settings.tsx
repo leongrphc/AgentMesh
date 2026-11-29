@@ -12,6 +12,7 @@ export function ProjectSettings({ state, api }: { state: DesktopState; api: Desk
   const [maxCostUsd, setMaxCostUsd] = useState(current.maxCostUsd !== undefined ? String(current.maxCostUsd) : "");
   const [maxTokens, setMaxTokens] = useState(current.maxTokens !== undefined ? String(current.maxTokens) : "");
   const [taskTimeoutSec, setTaskTimeoutSec] = useState(current.taskTimeoutSec !== undefined ? String(current.taskTimeoutSec) : "");
+  const [autoReviewAgentId, setAutoReviewAgentId] = useState(current.autoReviewAgentId ?? "");
   const [rules, setRules] = useState<PermissionRule[]>(() => current.permissionRules ?? []);
   const [ruleKind, setRuleKind] = useState<PermissionRule["kind"]>("command");
   const [ruleAction, setRuleAction] = useState<PermissionRuleAction>("allow");
@@ -28,6 +29,7 @@ export function ProjectSettings({ state, api }: { state: DesktopState; api: Desk
     || parsedCost !== current.maxCostUsd
     || parsedTokens !== current.maxTokens
     || parsedTimeout !== current.taskTimeoutSec
+    || (autoReviewAgentId || undefined) !== current.autoReviewAgentId
     || JSON.stringify(rules) !== JSON.stringify(current.permissionRules ?? []);
 
   function addRule() {
@@ -49,6 +51,7 @@ export function ProjectSettings({ state, api }: { state: DesktopState; api: Desk
           maxCostUsd: parsedCost,
           maxTokens: parsedTokens,
           taskTimeoutSec: parsedTimeout,
+          autoReviewAgentId: autoReviewAgentId || undefined,
           permissionRules: rules.length ? rules : undefined,
         });
         setMessage("Kaydedildi.");
@@ -107,6 +110,15 @@ export function ProjectSettings({ state, api }: { state: DesktopState; api: Desk
           <button type="button" className="small" disabled={state.busy || saving || !rulePattern.trim()} onClick={addRule}>Kural ekle</button>
         </div>
       </fieldset>
+
+      <label>Otomatik çapraz inceleme ajanı
+        <select aria-label="Otomatik çapraz inceleme ajanı" value={autoReviewAgentId} disabled={state.busy || saving}
+          onChange={(e) => setAutoReviewAgentId(e.target.value)}>
+          <option value="">Kapalı (yalnızca elle tetiklenir)</option>
+          {state.agents.map((agent) => <option key={agent.id} value={agent.id}>@{agent.id} ({agent.provider})</option>)}
+        </select>
+        <span className="form-help">Seçilirse incelemeye düşen görevler ikinci ajan tarafından salt okunur incelenir (Full Mode kapalıyken).</span>
+      </label>
 
       <label className="check-row">
         <input type="checkbox" checked={autoContinue} disabled={state.busy || saving} onChange={(event) => setAutoContinue(event.target.checked)} />

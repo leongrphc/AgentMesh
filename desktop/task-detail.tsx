@@ -4,6 +4,7 @@ import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
 import { ContextPackages } from "./context-packages.js";
 import { laneStyle } from "./lanes.js";
 import { formatCost, formatDuration, formatTokens } from "../src/desktop/event-text.js";
+import { SafeMarkdown } from "./markdown.js";
 import { STATUS_LABEL } from "./task-rail.js";
 import { TestReports } from "./test-reports.js";
 
@@ -56,6 +57,8 @@ export function TaskDetail({ task, state, api, pending, act, onReview, onEdit, o
   const waitsFor = task.dependsOn.map((id) => tasks.find((other) => other.id === id)?.title ?? id);
   const editablePending = task.status === "pending" && !task.worktree && !task.usage;
   const hasDependents = tasks.some((other) => other.id !== task.id && other.dependsOn.includes(task.id));
+  const canCrossReview = !state.busy && !state.crossReviewing && !pending
+    && ((!!task.worktree && task.status !== "running") || (state.demo && task.status === "completed"));
 
   return <section className="task-detail" aria-label="Seçili görev" style={laneStyle(state, task.agentId)}>
     <div className="detail-head">
@@ -75,6 +78,9 @@ export function TaskDetail({ task, state, api, pending, act, onReview, onEdit, o
     {hint && <p className={`next-step ${task.status}`}>{hint}</p>}
     <div className="detail-actions">
       {task.worktree && task.status !== "running" && <button className={task.status === "pending_review" ? "primary" : ""} disabled={pending} onClick={onReview}>Değişiklikleri incele</button>}
+      {canCrossReview && <button disabled={pending} onClick={() => act(() => api.runCrossReview(task.id))}>
+        {state.crossReviewing === task.id ? "Çapraz inceleniyor…" : "Başka ajanla incelet"}
+      </button>}
       {editablePending && onEdit && <button disabled={state.busy || pending} onClick={() => onEdit(task)}>Düzenle</button>}
       {onDuplicate && <button disabled={state.busy || pending} onClick={() => onDuplicate(task)}>Çoğalt</button>}
       {editablePending && onDelete && <button disabled={state.busy || pending || hasDependents}
@@ -89,6 +95,14 @@ export function TaskDetail({ task, state, api, pending, act, onReview, onEdit, o
 
     {task.error && <pre className="task-error">{task.error}</pre>}
     {task.summary && <div className="result"><h4>Ajanın raporu</h4><p>{task.summary}</p></div>}
+    {task.crossReview && <div className="cross-review-card">
+      <div className="cross-review-head">
+        <h4>Çapraz inceleme · @{task.crossReview.reviewerAgentId}</h4>
+        <small>{new Date(task.crossReview.at).toLocaleTimeString("tr-TR")}</small>
+      </div>
+      {task.review && task.crossReview.digest !== task.review.digest && <small className="cross-stale">Diff değişti; yeniden inceletebilirsiniz.</small>}
+      <div className="cross-review-body"><SafeMarkdown text={task.crossReview.summary} /></div>
+    </div>}
 
     <div className="instruction"><h4>Talimat</h4><p>{task.instruction}</p></div>
     <dl>

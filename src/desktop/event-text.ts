@@ -1,5 +1,15 @@
 import type { AgentOutput, DomainEvent } from "../core/contracts.js";
 
+export type ActivityKind = "event" | "tool" | "command" | "file" | "text" | "error";
+
+export interface StructuredActivity {
+  text: string;
+  kind?: ActivityKind;
+  tool?: string;
+  target?: string;
+  detail?: string;
+}
+
 const DOMAIN_LABELS: Partial<Record<DomainEvent["type"], string>> = {
   "project.created": "Proje oluşturuldu",
   "project.agents.configured": "Ajan ayarları kaydedildi",
@@ -15,6 +25,7 @@ const DOMAIN_LABELS: Partial<Record<DomainEvent["type"], string>> = {
   "task.session.saved": "Ajan oturumu kaydedildi",
   "task.review.requested": "Değişiklikler incelemenizi bekliyor",
   "task.review.approved": "Değişiklikler onaylandı ve birleştirildi",
+  "task.cross_review.recorded": "Çapraz ajan incelemesi tamamlandı",
   "task.merge.conflicted": "Birleştirmede çakışma çıktı",
   "task.merge.prepared": "Çakışma çözümü hazırlandı",
   "task.completed": "Görev tamamlandı",
@@ -92,106 +103,166 @@ function parseLine(text: string): Record<string, unknown> | undefined {
  * Turns raw provider output into one readable activity line, or undefined for protocol noise
  * (MCP startup, hooks, streaming deltas, account notices) that only clutters the activity feed.
  */
-export function describeOutput(output: AgentOutput): string | undefined {
-  if (output.channel === "stderr") return clip(String(output.data));
-  const data = record(output.data);
-  if (!data) return clip(JSON.stringify(output.data));
-  if (typeof data.text === "string") {
-    const parsed = parseLine(data.text);
-    return parsed ? describeMessage(parsed) : clip(data.text);
+export function describeEventEntry(event: DomainEvent): StructuredActivity {
+  const text = describeEvent(event);
+  if (event.type === "task.failed") {
+    return { text, kind: "error", tool: "ERR", ...(event.error.length > 140 ? { detail: event.error.slice(0, 1200) } : {}) };
   }
-  return describeMessage(data);
+  if (event.type === "task.merge.conflicted") {
+    return { text, kind: "error", tool: "ERR", detail: event.conflict.paths.join("\n") };
+  }
+  if (event.type === "task.cross_review.recorded") {
+    return { text, kind: "event", tool: "CR", target: event.review.reviewerAgentId };
+  }
+  if (event.type === "permission.resolved" && event.decision === "deny") {
+    return { text, kind: "error", tool: "DENY", ...(event.reason ? { detail: event.reason } : {}) };
+  }
+  return { text, kind: "event" };
 }
 
-function describeMessage(data: Record<string, unknown>): string | undefined {
-  if (typeof data.method === "string") return describeRpc(data.method, record(data.params) ?? {});
-  if (typeof data.type === "string") return describeJsonl(data);
+export function describeOutput(output: AgentOutput): string | undefined {
+  return describeOutputEntry(output)?.text;
+}
+
+export function describeOutputEntry(output: AgentOutput): StructuredActivity | undefined {
+  if (output.channel === "stderr") {
+    const raw = String(output.data);
+    return { text: clip(raw), kind: "error", tool: "ERR", ...(raw.length > 160 ? { detail: raw.slice(0, 1200) } : {}) };
+  }
+  const data = record(output.data);
+  if (!data) return { text: clip(JSON.stringify(output.data)), kind: "text" };
+  if (typeof data.text === "string") {
+    const parsed = parseLine(data.text);
+    return parsed ? describeMessageEntry(parsed) : { text: clip(data.text), kind: "text" };
+  }
+  return describeMessageEntry(data);
+}
+
+function describeMessageEntry(data: Record<string, unknown>): StructuredActivity | undefined {
+  if (typeof data.method === "string") return describeRpcEntry(data.method, record(data.params) ?? {});
+  if (typeof data.type === "string") return describeJsonlEntry(data);
   return undefined;
 }
 
-/** Codex App Server JSON-RPC notifications. */
-function describeRpc(method: string, params: Record<string, unknown>): string | undefined {
+function describeRpcEntry(method: string, params: Record<string, unknown>): StructuredActivity | undefined {
   switch (method) {
-    case "turn/started": return "Model turu başladı";
-    case "turn/completed": return "Model turu bitti";
-    case "warning": return typeof params.message === "string" ? `Uyarı: ${clip(params.message, 240)}` : undefined;
+    case "turn/started": return { text: "Model turu başladı", kind: "event" };
+    case "turn/completed": return { text: "Model turu bitti", kind: "event" };
+    case "warning": return typeof params.message === "string"
+      ? { text: `Uyarı: ${clip(params.message, 240)}`, kind: "error", tool: "WARN" }
+      : undefined;
     case "error": {
       const error = record(params.error);
       const message = typeof error?.message === "string" ? error.message : "Bilinmeyen hata";
       const details = typeof error?.additionalDetails === "string" ? error.additionalDetails : "";
-      return `Sağlayıcı hatası: ${clip(details ? `${message} — ${details}` : message, 300)}${/10061|ECONNREFUSED/.test(details) ? REFUSED_HINT : ""}`;
+      const full = details ? `${message} — ${details}` : message;
+      return {
+        text: `Sağlayıcı hatası: ${clip(full, 300)}${/10061|ECONNREFUSED/.test(details) ? REFUSED_HINT : ""}`,
+        kind: "error",
+        tool: "ERR",
+        ...(full.length > 200 ? { detail: full.slice(0, 1200) } : {}),
+      };
     }
-    case "item/completed": return describeItem(record(params.item));
+    case "item/completed": return describeItemEntry(record(params.item));
     default: return undefined;
   }
 }
 
-/** Last two path segments: enough to recognise a file without the long worktree prefix. */
 function shortPath(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
 }
 
-/**
- * Agent text may be one of AgentMesh's own JSON envelopes: the final result (shown as the task
- * result instead, so skipped here) or a live message to other agents (shown by its body).
- */
-function describeAgentText(text: string): string | undefined {
-  // Models sometimes wrap the envelope in a ```json fence.
+function describeAgentTextEntry(text: string): StructuredActivity | undefined {
   const envelope = parseLine(text.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, "$1"));
   if (envelope && "agentmeshVersion" in envelope) return undefined;
   if (envelope && "agentmeshMessageVersion" in envelope && typeof envelope.body === "string") {
     const to = typeof envelope.to === "string" && envelope.to !== "*" ? ` → ${envelope.to}` : "";
-    return `Ajan mesajı${to}: ${clip(envelope.body, 300)}`;
+    return {
+      text: `Ajan mesajı${to}: ${clip(envelope.body, 300)}`,
+      kind: "text",
+      tool: "MSG",
+      ...(envelope.body.length > 180 ? { detail: envelope.body.slice(0, 1200) } : {}),
+    };
   }
-  return `Ajan: ${clip(text)}`;
+  return {
+    text: `Ajan: ${clip(text)}`,
+    kind: "text",
+    ...(text.length > 180 ? { detail: text.slice(0, 1600) } : {}),
+  };
 }
 
-function describeItem(item: Record<string, unknown> | undefined): string | undefined {
+function describeItemEntry(item: Record<string, unknown> | undefined): StructuredActivity | undefined {
   if (!item) return undefined;
   const text = typeof item.text === "string" ? item.text : undefined;
-  if ((item.type === "agentMessage" || item.type === "agent_message") && text) return describeAgentText(text);
+  if ((item.type === "agentMessage" || item.type === "agent_message") && text) return describeAgentTextEntry(text);
   const command = typeof item.command === "string" ? item.command : undefined;
-  if ((item.type === "commandExecution" || item.type === "command_execution") && command) return `Komut çalıştı: ${clip(command, 200)}`;
+  if ((item.type === "commandExecution" || item.type === "command_execution") && command) {
+    return {
+      text: `Komut çalıştı: ${clip(command, 200)}`,
+      kind: "command",
+      tool: "CMD",
+      target: clip(command, 80),
+      ...(command.length > 80 ? { detail: command.slice(0, 1200) } : {}),
+    };
+  }
   if (item.type === "fileChange" || item.type === "file_change") {
-    const changes = Array.isArray(item.changes) ? item.changes.map((change) => record(change)?.path)
-      .filter((path): path is string => typeof path === "string").map(shortPath) : [];
-    return changes.length ? `Dosya değişti: ${clip(changes.join(", "), 240)}` : "Dosya değişikliği yapıldı";
+    const rawPaths = Array.isArray(item.changes) ? item.changes.map((change) => record(change)?.path)
+      .filter((path): path is string => typeof path === "string") : [];
+    const changes = rawPaths.map(shortPath);
+    return changes.length
+      ? { text: `Dosya değişti: ${clip(changes.join(", "), 240)}`, kind: "file", tool: "FILE", target: changes[0], ...(changes.length > 1 ? { detail: changes.join("\n") } : {}) }
+      : { text: "Dosya değişikliği yapıldı", kind: "file", tool: "FILE" };
   }
   return undefined;
 }
 
 const TOOL_LABEL: Record<string, string> = { Read: "Okuyor", Edit: "Düzenliyor", Write: "Yazıyor", Glob: "Dosya arıyor", Grep: "İçerik arıyor", Bash: "Komut" };
+const TOOL_BADGE: Record<string, string> = { Read: "READ", Edit: "EDIT", Write: "WRITE", Glob: "GLOB", Grep: "GREP", Bash: "CMD" };
 
-/** Claude Code stream-json assistant turn: tool calls and final text. */
-function describeClaudeTurn(data: Record<string, unknown>): string | undefined {
+function describeClaudeTurnEntry(data: Record<string, unknown>): StructuredActivity | undefined {
   const content = record(data.message)?.content;
   if (!Array.isArray(content)) return undefined;
   const lines: string[] = [];
+  const details: string[] = [];
+  let kind: ActivityKind = "text";
+  let tool: string | undefined;
+  let target: string | undefined;
   for (const block of content.map(record)) {
     if (block?.type === "text" && typeof block.text === "string" && block.text.trim()) {
-      const line = describeAgentText(block.text);
-      if (line) lines.push(line);
+      const entry = describeAgentTextEntry(block.text);
+      if (entry) {
+        lines.push(entry.text);
+        if (entry.detail) details.push(entry.detail);
+      }
     } else if (block?.type === "tool_use" && typeof block.name === "string") {
       const input = record(block.input) ?? {};
-      // File targets are shortened to their last segments; commands are shown as written.
       const file = [input.file_path, input.path].find((value): value is string => typeof value === "string");
       const other = [input.pattern, input.command].find((value): value is string => typeof value === "string");
       const shortTarget = file ? shortPath(file) : other;
       lines.push(`${TOOL_LABEL[block.name] ?? block.name}${shortTarget ? `: ${clip(shortTarget, 160)}` : ""}`);
+      tool = TOOL_BADGE[block.name] ?? block.name.toUpperCase().slice(0, 8);
+      kind = block.name === "Bash" ? "command" : block.name === "Edit" || block.name === "Write" ? "file" : "tool";
+      if (shortTarget) target = clip(shortTarget, 80);
+      const rawTarget = file ?? other;
+      if (rawTarget && rawTarget.length > 80) details.push(rawTarget.slice(0, 800));
     }
   }
-  return lines.length ? lines.join(" · ") : undefined;
+  return lines.length ? { text: lines.join(" · "), kind, ...(tool ? { tool } : {}), ...(target ? { target } : {}), ...(details.length ? { detail: details.join("\n") } : {}) } : undefined;
 }
 
-/** Headless CLI JSONL events (codex exec, opencode run, claude stream-json and similar). */
-function describeJsonl(data: Record<string, unknown>): string | undefined {
+function describeJsonlEntry(data: Record<string, unknown>): StructuredActivity | undefined {
   switch (data.type) {
-    case "assistant": return describeClaudeTurn(data);
-    case "item.completed": return describeItem(record(data.item));
+    case "assistant": return describeClaudeTurnEntry(data);
+    case "item.completed": return describeItemEntry(record(data.item));
     case "turn.failed": case "error": {
       const error = record(data.error);
       const message = typeof data.message === "string" ? data.message : typeof error?.message === "string" ? error.message : "Bilinmeyen hata";
-      return `Sağlayıcı hatası: ${clip(message, 300)}${/10061|ECONNREFUSED/.test(message) ? REFUSED_HINT : ""}`;
+      return {
+        text: `Sağlayıcı hatası: ${clip(message, 300)}${/10061|ECONNREFUSED/.test(message) ? REFUSED_HINT : ""}`,
+        kind: "error",
+        tool: "ERR",
+        ...(message.length > 200 ? { detail: message.slice(0, 1200) } : {}),
+      };
     }
     default: return undefined;
   }

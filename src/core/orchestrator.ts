@@ -18,6 +18,7 @@ import type {
   MessageDelivery,
   ContextConflict,
   ContextChoice,
+  CrossReviewRecord,
 } from "./contracts.js";
 import type { EventStore } from "./journal.js";
 import type { WorktreeManager } from "./worktrees.js";
@@ -297,6 +298,13 @@ export class Orchestrator {
     if (settings.taskTimeoutSec !== undefined && (!Number.isInteger(settings.taskTimeoutSec) || settings.taskTimeoutSec < 10 || settings.taskTimeoutSec > 86400)) {
       throw new Error("Görev zaman aşımı 10 ile 86400 saniye arasında olmalı");
     }
+    const autoReviewAgentId = typeof settings.autoReviewAgentId === "string" ? settings.autoReviewAgentId.trim() : undefined;
+    if (settings.autoReviewAgentId !== undefined && typeof settings.autoReviewAgentId !== "string") {
+      throw new Error("Çapraz inceleme ajanı kimliği metin olmalı");
+    }
+    if (autoReviewAgentId && (autoReviewAgentId.length > 200 || /[\0\r\n]/.test(autoReviewAgentId))) {
+      throw new Error("Geçersiz çapraz inceleme ajanı kimliği");
+    }
     this.emit({ type: "project.settings.updated", projectId, settings: {
       ...(testCommand ? { testCommand } : {}), ...(settings.autoContinue ? { autoContinue: true } : {}),
       ...(settings.fullMode ? { fullMode: true } : {}),
@@ -304,7 +312,19 @@ export class Orchestrator {
       ...(settings.maxCostUsd !== undefined ? { maxCostUsd: settings.maxCostUsd } : {}),
       ...(settings.maxTokens !== undefined ? { maxTokens: settings.maxTokens } : {}),
       ...(settings.taskTimeoutSec !== undefined ? { taskTimeoutSec: settings.taskTimeoutSec } : {}),
+      ...(autoReviewAgentId ? { autoReviewAgentId } : {}),
     } });
+  }
+
+  recordCrossReview(taskId: string, review: CrossReviewRecord): void {
+    const task = this.requireTask(taskId);
+    if (!review || typeof review.reviewerAgentId !== "string" || !review.reviewerAgentId.trim() || review.reviewerAgentId.length > 200
+      || typeof review.summary !== "string" || !review.summary.trim() || review.summary.length > 8000
+      || typeof review.digest !== "string" || !/^[a-f0-9]{64}$/.test(review.digest)
+      || typeof review.at !== "string" || !review.at) {
+      throw new Error("Geçersiz çapraz inceleme kaydı");
+    }
+    this.emit({ type: "task.cross_review.recorded", projectId: task.projectId, taskId, review: structuredClone(review) });
   }
 
   private budgetExceeded(projectId: string): string | undefined {
@@ -1035,6 +1055,7 @@ export class Orchestrator {
         task.error = undefined;
         task.summary = undefined;
         task.review = undefined;
+        task.crossReview = undefined;
         task.tests = undefined;
         task.testDigest = undefined;
         break;
@@ -1061,6 +1082,7 @@ export class Orchestrator {
         task.status = "pending";
         task.feedback = { text: event.feedback, at: event.at, round: (task.feedback?.round ?? 0) + 1, addressed: false };
         task.review = undefined;
+        task.crossReview = undefined;
         task.summary = undefined;
         task.tests = undefined;
         task.testDigest = undefined;
@@ -1078,6 +1100,7 @@ export class Orchestrator {
         task.error = undefined;
         task.summary = undefined;
         task.review = undefined;
+        task.crossReview = undefined;
         task.tests = undefined;
         task.testDigest = undefined;
         break;
@@ -1103,6 +1126,9 @@ export class Orchestrator {
       }
       case "task.review.approved":
         this.requireTask(event.taskId).integratedCommit = event.commit;
+        break;
+      case "task.cross_review.recorded":
+        this.requireTask(event.taskId).crossReview = structuredClone(event.review);
         break;
       case "context.updated": {
         const facts = this.facts.get(event.projectId) ?? new Map<string, Fact>();

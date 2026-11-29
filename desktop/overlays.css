@@ -85,3 +85,18 @@
 .storage-card span { font-size: 11px; color: var(--m); }
 .storage-card strong { font: 600 15px var(--fm); color: var(--a); }
 @media (max-width: 720px) { .storage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.dag-dialog { width: min(1140px, 95vw); }
+.dag-zoom { display: inline-flex; gap: 4px; margin-right: 6px; }
+.dag-canvas { overflow: auto; background: var(--w); }
+.dag-svg { display: block; }
+.dag-edge { fill: none; stroke: var(--b2); stroke-width: 1.6; }
+.dag-edge.hot { stroke: var(--a); stroke-width: 2.4; }
+.dag-node { cursor: pointer; }
+.dag-node rect { fill: var(--c); stroke-width: 1.5; }
+.dag-node.selected rect { fill: var(--h); stroke-width: 2.5; }
+.dag-node.linked rect { fill: var(--p); }
+.dag-title { fill: var(--t); font: 600 12px var(--f); }
+.dag-sub { fill: var(--m); font: 10.5px var(--fm); }
+.dag-pulse { animation: pulse-line 1.2s ease infinite; }
+.dag-foot { gap: 9px; flex-wrap: wrap; }

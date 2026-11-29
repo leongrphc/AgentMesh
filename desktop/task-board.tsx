@@ -1,6 +1,10 @@
-import type { AgentTask } from "../src/core/contracts.js";
+import type { AgentTask, TaskStatus } from "../src/core/contracts.js";
 
-export function TaskGraph({ tasks, selected, onSelect }: { tasks: AgentTask[]; selected?: string; onSelect: (id: string) => void }) {
+export function TaskGraph({ tasks, selected, onSelect }: {
+  tasks: Array<AgentTask & { status?: TaskStatus }>;
+  selected?: string;
+  onSelect: (id: string) => void;
+}) {
   if (!tasks.length || tasks.length > 100) return null;
   const known = new Map(tasks.map((task) => [task.id, task]));
   const ranks = new Map<string, number>();
@@ -29,8 +33,12 @@ export function TaskGraph({ tasks, selected, onSelect }: { tasks: AgentTask[]; s
     }))}
     {tasks.map((task) => {
       const point = positions.get(task.id)!;
+      const cls = [
+        selected === task.id ? "graph-selected" : "",
+        task.status ? `status-${task.status}` : "",
+      ].filter(Boolean).join(" ");
       return <g key={task.id} transform={`translate(${point.x},${point.y})`} tabIndex={0} role="button" aria-label={`${task.title}, önce: ${task.dependsOn.join(", ") || "bağımsız"}`} onClick={() => onSelect(task.id)} onKeyDown={(event) => { if (["Enter", " "].includes(event.key)) { event.preventDefault(); onSelect(task.id); } }}>
-        <title>{task.title}</title><rect width={170} height={43} rx={5} className={selected === task.id ? "graph-selected" : ""} /><text x={12} y={18}>{task.title.length > 23 ? task.title.slice(0, 21) + "…" : task.title}</text><text className="graph-agent" x={12} y={32}>{task.agentId}</text>
+        <title>{task.title}</title><rect width={170} height={43} rx={5} className={cls} /><text x={12} y={18}>{task.title.length > 23 ? task.title.slice(0, 21) + "…" : task.title}</text><text className="graph-agent" x={12} y={32}>{task.agentId}</text>
       </g>;
     })}
   </svg></div>;

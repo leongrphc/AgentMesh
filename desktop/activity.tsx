@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
 import { ContextPanel } from "./context-panel.js";
 import { taskLaneStyle } from "./lanes.js";
+import { SafeMarkdown } from "./markdown.js";
 import { Messages } from "./messages.js";
 import type { LocalePreference } from "./preferences.js";
 import { t } from "./i18n.js";
@@ -37,10 +38,19 @@ export function Activity({ state, api, taskId, tab, onTab, locale = "tr" }: {
     </div>
     <div className="activity-body" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
       {tab === "events" && (events.length
-        ? <ol className="event-list">{events.map((event, index) => <li className="event" key={`${event.at}-${index}`} style={taskLaneStyle(state, event.taskId)}>
+        ? <ol className="event-list">{events.map((event, index) => <li className={`event${event.kind ? ` kind-${event.kind}` : ""}`} key={`${event.at}-${index}`} style={taskLaneStyle(state, event.taskId)}>
           <time>{new Date(event.at).toLocaleTimeString(locale === "en" ? "en-US" : "tr-TR")}</time>
-          <span className="event-task">{event.taskId ?? (locale === "en" ? "project" : "proje")}</span>
-          <p>{event.text}</p>
+          <span className="event-head">
+            <span className="event-task">{event.taskId ?? (locale === "en" ? "project" : "proje")}</span>
+            {event.tool && <span className={`ev-badge kind-${event.kind ?? "event"}`}>{event.tool}</span>}
+          </span>
+          <div className="event-msg">
+            <p><SafeMarkdown text={event.text} /></p>
+            {event.detail && <details className="ev-detail">
+              <summary>{locale === "en" ? "Details" : "Ayrıntı"}</summary>
+              <pre>{event.detail}</pre>
+            </details>}
+          </div>
         </li>)}</ol>
         : <div className="empty"><b>{t(locale, "activity.emptyTitle")}</b><p>{t(locale, "activity.emptyBody")}</p></div>)}
       {tab === "context" && <ContextPanel key={project.id + project.workspaceRoot} state={state} api={api} />}

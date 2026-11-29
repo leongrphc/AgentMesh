@@ -521,6 +521,12 @@ app.whenReady().then(async () => {
     service.approve(taskId, digest);
     return true;
   });
+  handle("mesh:run-cross-review", (taskId, reviewerAgentId) => {
+    if (typeof taskId !== "string" || (reviewerAgentId !== undefined && typeof reviewerAgentId !== "string")) {
+      throw new Error("Geçersiz çapraz inceleme isteği");
+    }
+    return service.runCrossReview(taskId, reviewerAgentId);
+  });
   handle("mesh:files", (taskId, path = "") => {
     if (typeof taskId !== "string" || typeof path !== "string") throw new Error("Geçersiz dosya isteği");
     return service.files(taskId, path);

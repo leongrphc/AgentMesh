@@ -41,6 +41,7 @@ const api: DesktopAPI = {
   conflictFile: (taskId, path) => ipcRenderer.invoke("mesh:conflict-file", taskId, path),
   resolveConflict: (taskId, path, content, digest, keepCurrent) => ipcRenderer.invoke("mesh:resolve-conflict", taskId, path, content, digest, keepCurrent),
   approve: (taskId, digest) => ipcRenderer.invoke("mesh:approve", taskId, digest),
+  runCrossReview: (taskId, reviewerAgentId) => ipcRenderer.invoke("mesh:run-cross-review", taskId, reviewerAgentId),
   files: (taskId, path) => ipcRenderer.invoke("mesh:files", taskId, path),
   listAllFiles: (taskId) => ipcRenderer.invoke("mesh:list-all-files", taskId),
   searchFiles: (taskId, query, options) => ipcRenderer.invoke("mesh:search-files", taskId, query, options),

@@ -163,6 +163,15 @@ export interface ProjectSettings {
   maxTokens?: number;
   /** Per-task execution timeout in seconds. */
   taskTimeoutSec?: number;
+  /** Optional secondary agent ID to automatically review pending_review diffs read-only. */
+  autoReviewAgentId?: string;
+}
+
+export interface CrossReviewRecord {
+  reviewerAgentId: string;
+  summary: string;
+  digest: string;
+  at: string;
 }
 
 export interface Project {
@@ -188,6 +197,8 @@ export interface TaskRecord extends AgentTask {
   handoff?: { from: string; at: string };
   /** Latest reviewer feedback; addressed once the agent has produced a new review. */
   feedback?: { text: string; at: string; round: number; addressed: boolean };
+  /** Read-only secondary agent review associated with the inspected diff digest. */
+  crossReview?: CrossReviewRecord;
   /** Totals over every run of this task, including change rounds and retries. */
   usage?: AgentUsage & { durationMs: number; runs: number };
 }
@@ -229,6 +240,7 @@ export type DomainEvent =
   | { type: "task.merge.prepared"; projectId: string; taskId: string; baseCommit: string }
   | { type: "task.review.requested"; projectId: string; taskId: string; digest: string; result: AgentResult; testDigest?: string }
   | { type: "task.review.approved"; projectId: string; taskId: string; digest: string; commit: string }
+  | { type: "task.cross_review.recorded"; projectId: string; taskId: string; review: CrossReviewRecord }
   | { type: "context.updated"; projectId: string; fact: Fact }
   | { type: "context.conflict.created"; projectId: string; conflict: ContextConflict }
   | { type: "context.conflict.resolved"; projectId: string; conflictId: string; choice: ContextChoice; revision: number; at: string }

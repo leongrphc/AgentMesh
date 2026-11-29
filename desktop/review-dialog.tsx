@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from "react";
+import type { CrossReviewRecord } from "../src/core/contracts.js";
 import type { DesktopAPI, DesktopReview } from "../src/desktop/contracts.js";
 import { DiffViewer, type InlineDiffComment } from "./diff-viewer.js";
+import { SafeMarkdown } from "./markdown.js";
 import { MergeResolution } from "./merge-resolution.js";
 import { TestReports } from "./test-reports.js";
 import "./dialogs.css";
 
-export function ReviewDialog({ review, api, integrationBranch, onReview, onDirty, onClose, onRefresh, onApprove, onRequestChanges, feedback, pending, error }: {
+export function ReviewDialog({ review, api, integrationBranch, crossReview, crossReviewing, onRunCrossReview, onReview, onDirty, onClose, onRefresh, onApprove, onRequestChanges, feedback, pending, error }: {
   review: DesktopReview;
   api: DesktopAPI;
   integrationBranch?: string;
+  crossReview?: CrossReviewRecord;
+  crossReviewing?: boolean;
+  onRunCrossReview?: () => void;
   onReview: (review: DesktopReview) => void;
   onDirty: (dirty: boolean) => void;
   onClose: () => void;
@@ -50,6 +55,13 @@ export function ReviewDialog({ review, api, integrationBranch, onReview, onDirty
         <p className="review-digest">SHA-256 <code>{inspection.digest}</code></p>
       </div>
       <TestReports reports={review.tests} stale={review.testsStale} />
+      {crossReview && <section className="review-note">
+        <div className="cross-review-head">
+          <h4>Çapraz ajan incelemesi · @{crossReview.reviewerAgentId}</h4>
+          {crossReview.digest !== inspection.digest && <span className="cross-stale">Eski diff sürümü için yazıldı</span>}
+        </div>
+        <SafeMarkdown text={crossReview.summary} />
+      </section>}
       {!!inspection.violations.length && <p className="task-error">İzin verilen kapsam dışındaki dosyalar: {inspection.violations.join(", ")}</p>}
       {!review.canApprove && <p className="review-warning">
         Bu görünüm onaylanamaz. Görev durumu, dosya kapsamı, çözülmemiş çakışmalar veya beklenen değişiklikler farklı olabilir.
@@ -95,6 +107,9 @@ export function ReviewDialog({ review, api, integrationBranch, onReview, onDirty
       <button disabled={pending || dirty || !compiledFeedback || !!review.merge} onClick={() => onRequestChanges(compiledFeedback.slice(0, 8000))}
         title="Görev aynı ajana, aynı çalışma alanında geri döner">Değişiklik iste</button>
       <span className="review-actions-spacer" />
+      {onRunCrossReview && <button type="button" disabled={pending || dirty || crossReviewing} onClick={onRunCrossReview}>
+        {crossReviewing ? "İnceleniyor…" : "Başka ajanla incelet"}
+      </button>}
       <button disabled={pending || dirty} onClick={onRefresh}>İncelemeyi yenile</button>
       <button className="primary" disabled={pending || dirty || !review.canApprove} onClick={onApprove}>Onayla ve birleştir</button>
     </footer>
