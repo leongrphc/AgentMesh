@@ -457,9 +457,9 @@ export class DesktopService {
     this.engine!.setParallelism(this.config!.projectId, value);
   }
 
-  decidePermission(requestId: string, executionId: string, digest: string, decision: PermissionDecision): void {
+  decidePermission(requestId: string, executionId: string, digest: string, decision: PermissionDecision, reason?: string): void {
     if (!this.config || !this.engine) throw new Error("Önce proje açın");
-    this.engine.decidePermission(this.config.projectId, requestId, executionId, digest, decision);
+    this.engine.decidePermission(this.config.projectId, requestId, executionId, digest, decision, reason);
   }
 
   async checkAgents(): Promise<void> {

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { safeLog } from "./safe-log.js";
-import { PermissionBroker, type PermissionDecision } from "./permissions.js";
+import { matchPermissionRule, PermissionBroker, type PermissionDecision, type PermissionRule } from "./permissions.js";
 import type {
   AgentAdapter,
   AgentMessage,
@@ -222,8 +222,8 @@ export class Orchestrator {
 
   pendingPermissions(projectId: string) { return this.permissions.list(projectId); }
 
-  decidePermission(projectId: string, requestId: string, executionId: string, digest: string, decision: PermissionDecision) {
-    this.permissions.decide(projectId, requestId, executionId, digest, decision);
+  decidePermission(projectId: string, requestId: string, executionId: string, digest: string, decision: PermissionDecision, reason?: string) {
+    this.permissions.decide(projectId, requestId, executionId, digest, decision, reason);
   }
 
   subscribe(listener: (notice: OrchestratorNotice) => void): () => void {
@@ -272,9 +272,58 @@ export class Orchestrator {
     if (testCommand && (testCommand.length > 1000 || /[\0\r\n]/.test(testCommand))) throw new Error("Test komutu tek satır ve en fazla 1000 karakter olmalı");
     if (settings.autoContinue !== undefined && typeof settings.autoContinue !== "boolean") throw new Error("Otomatik devam açık/kapalı olmalı");
     if (settings.fullMode !== undefined && typeof settings.fullMode !== "boolean") throw new Error("Full Mode açık/kapalı olmalı");
+    let permissionRules: PermissionRule[] | undefined;
+    if (settings.permissionRules !== undefined) {
+      if (!Array.isArray(settings.permissionRules) || settings.permissionRules.length > 50) throw new Error("İzin kuralları en fazla 50 öğeli dizi olmalı");
+      permissionRules = settings.permissionRules.map((rule) => {
+        if (!rule || typeof rule !== "object" || Array.isArray(rule)
+          || typeof rule.id !== "string" || !rule.id.trim() || rule.id.length > 120
+          || !["command", "file", "any"].includes(rule.kind)
+          || !["allow", "ask", "deny"].includes(rule.action)
+          || typeof rule.pattern !== "string" || !rule.pattern.trim() || rule.pattern.length > 300 || /[\0\r\n]/.test(rule.pattern)
+          || (rule.note !== undefined && (typeof rule.note !== "string" || rule.note.length > 200 || /[\0\r\n]/.test(rule.note)))) {
+          throw new Error("Geçersiz izin kuralı");
+        }
+        return { id: rule.id.trim(), kind: rule.kind, action: rule.action, pattern: rule.pattern.trim(),
+          ...(rule.note?.trim() ? { note: rule.note.trim() } : {}) };
+      });
+    }
+    if (settings.maxCostUsd !== undefined && (typeof settings.maxCostUsd !== "number" || !Number.isFinite(settings.maxCostUsd) || settings.maxCostUsd <= 0 || settings.maxCostUsd > 10000)) {
+      throw new Error("Maksimum bütçe 0 ile 10000 USD arasında olmalı");
+    }
+    if (settings.maxTokens !== undefined && (!Number.isSafeInteger(settings.maxTokens) || settings.maxTokens < 1 || settings.maxTokens > 1_000_000_000)) {
+      throw new Error("Maksimum token sınırı geçerli bir pozitif tam sayı olmalı");
+    }
+    if (settings.taskTimeoutSec !== undefined && (!Number.isInteger(settings.taskTimeoutSec) || settings.taskTimeoutSec < 10 || settings.taskTimeoutSec > 86400)) {
+      throw new Error("Görev zaman aşımı 10 ile 86400 saniye arasında olmalı");
+    }
     this.emit({ type: "project.settings.updated", projectId, settings: {
       ...(testCommand ? { testCommand } : {}), ...(settings.autoContinue ? { autoContinue: true } : {}),
-      ...(settings.fullMode ? { fullMode: true } : {}) } });
+      ...(settings.fullMode ? { fullMode: true } : {}),
+      ...(permissionRules?.length ? { permissionRules } : {}),
+      ...(settings.maxCostUsd !== undefined ? { maxCostUsd: settings.maxCostUsd } : {}),
+      ...(settings.maxTokens !== undefined ? { maxTokens: settings.maxTokens } : {}),
+      ...(settings.taskTimeoutSec !== undefined ? { taskTimeoutSec: settings.taskTimeoutSec } : {}),
+    } });
+  }
+
+  private budgetExceeded(projectId: string): string | undefined {
+    const settings = this.projects.get(projectId)?.settings;
+    if (!settings || (settings.maxCostUsd === undefined && settings.maxTokens === undefined)) return undefined;
+    let cost = 0;
+    let tokens = 0;
+    for (const task of this.tasks.values()) {
+      if (task.projectId !== projectId || !task.usage) continue;
+      cost += task.usage.costUsd ?? 0;
+      tokens += (task.usage.inputTokens ?? 0) + (task.usage.outputTokens ?? 0);
+    }
+    if (settings.maxCostUsd !== undefined && cost >= settings.maxCostUsd) {
+      return `Maliyet sınırı aşıldı ($${cost.toFixed(2)} / $${settings.maxCostUsd.toFixed(2)})`;
+    }
+    if (settings.maxTokens !== undefined && tokens >= settings.maxTokens) {
+      return `Token sınırı aşıldı (${tokens} / ${settings.maxTokens})`;
+    }
+    return undefined;
   }
 
   addTask(task: AgentTask): void {
@@ -642,6 +691,12 @@ export class Orchestrator {
           task.status === "pending" && task.dependsOn.every((id) => this.requireTask(id).status === "completed"),
         );
         if (available.length === 0) break;
+        const budgetStop = this.budgetExceeded(projectId);
+        if (budgetStop) {
+          this.notify({ kind: "output", projectId, taskId: available[0]!.id,
+            output: { channel: "stderr", data: safeLog(`Bütçe koruması durdurdu: ${budgetStop}`) } });
+          break;
+        }
         await Promise.all(available.slice(0, maxParallel).map((task) => this.runTask(task)));
       }
       return this.snapshot(projectId, includeHistory);
@@ -660,6 +715,10 @@ export class Orchestrator {
     let permissionEnd: "execution_ended" | "disconnect" = "execution_ended";
     let runStarted: number | undefined;
     let inbox: ExecutionInbox | undefined;
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    let timedOut = false;
+    const timeoutSec = this.projects.get(task.projectId)?.settings?.taskTimeoutSec;
+    const timeoutMessage = timeoutSec ? `Görev zaman aşımına uğradı (${timeoutSec} sn)` : "";
     try {
       const contextPackage = prepareContext(task, snapshot.tasks, snapshot.context, executionId);
       let workspaceRoot = snapshot.project.workspaceRoot;
@@ -718,7 +777,7 @@ export class Orchestrator {
         delivery: { taskId: task.id, messageId: message.id, executionId, status: "sending" as const, mode: "prompt" as const } })));
       let sent = 0;
       runStarted = Date.now();
-      const output = await adapter.execute({
+      const executePromise = adapter.execute({
         task: handoffTask(task),
         workspaceRoot,
         context: contextPackage.context,
@@ -744,9 +803,13 @@ export class Orchestrator {
         requestPermission: (proposal, signal) => {
           if (!controller || controller.signal.aborted || this.controllers.get(task.id) !== controller
             || this.requireTask(task.id).status !== "running") return Promise.resolve("deny");
+          const settings = this.projects.get(task.projectId)?.settings;
+          const rule = matchPermissionRule(proposal, settings?.permissionRules);
+          const mode = rule
+            ? (rule.action === "deny" ? "deny_rule" : rule.action === "allow" ? "allow_rule" : "prompt")
+            : (settings?.fullMode ? "allow_full_mode" : "prompt");
           return this.permissions.request({ projectId: task.projectId, taskId: task.id, executionId }, proposal,
-            signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
-            !!this.projects.get(task.projectId)?.settings?.fullMode);
+            signal ? AbortSignal.any([controller.signal, signal]) : controller.signal, mode);
         },
         onOutput: (event) => this.notify({
           kind: "output", projectId: task.projectId, taskId: task.id,
@@ -755,6 +818,21 @@ export class Orchestrator {
             : { channel: "stdout", data: { text: safeLog(typeof event.data.text === "string" ? event.data.text : JSON.stringify(event.data)) } },
         }),
       });
+      if (timeoutSec) executePromise.catch(() => {});
+      const output = timeoutSec
+        ? await Promise.race([
+            executePromise,
+            new Promise<never>((_, reject) => {
+              timeoutHandle = setTimeout(() => {
+                timedOut = true;
+                controller?.abort();
+                reject(new Error(timeoutMessage));
+              }, timeoutSec * 1000);
+            }),
+          ])
+        : await executePromise;
+      clearTimeout(timeoutHandle);
+      if (timedOut) throw new Error(timeoutMessage);
       if (controller.signal.aborted || this.requireTask(task.id).status === "cancelled") return;
       this.emit({ type: "task.usage.recorded", projectId: task.projectId, taskId: task.id, durationMs: Date.now() - runStarted,
         ...(output.usage ? { usage: sanitizeUsage(output.usage) } : {}) });
@@ -797,16 +875,18 @@ export class Orchestrator {
       this.emitBatch(this.resultEvents(task, output));
     } catch (error) {
       permissionEnd = "disconnect";
-      if (this.requireTask(task.id).status === "cancelled") return;
+      if (!timedOut && this.requireTask(task.id).status === "cancelled") return;
       // A failed run still took time; record it so the task's totals stay honest.
       if (runStarted !== undefined) this.emit({ type: "task.usage.recorded", projectId: task.projectId, taskId: task.id, durationMs: Date.now() - runStarted });
+      const finalError = timedOut ? timeoutMessage : safeLog(error instanceof Error ? error.message : String(error), "storage");
       this.emit({
         type: "task.failed",
         projectId: task.projectId,
         taskId: task.id,
-        error: safeLog(error instanceof Error ? error.message : String(error), "storage"),
+        error: finalError,
       });
     } finally {
+      clearTimeout(timeoutHandle);
       await inbox?.close();
       this.inboxes.delete(task.id);
       const uncertain = [...this.deliveries.values()].filter((delivery) => delivery.executionId === executionId && delivery.status === "sending");

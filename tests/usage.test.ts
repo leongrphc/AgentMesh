@@ -64,3 +64,48 @@ test("usage reads naturally in Turkish", () => {
   assert.equal(describeEvent({ type: "task.usage.recorded", projectId: "p", taskId: "t", durationMs: 16_000, usage: { costUsd: 0.05, inputTokens: 900, outputTokens: 100 } }),
     "Ajan çalışması bitti: 16 sn · $0,05 · 1 B token");
 });
+
+test("project cost budget stops subsequent waves and task timeout records failure cleanly", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "mesh-budget-"));
+  try {
+    const engine = new Orchestrator(new Journal(join(root, "events.jsonl")));
+    engine.createProject({ id: "p", workspaceRoot: root });
+    engine.updateSettings("p", { maxCostUsd: 0.05, taskTimeoutSec: 10 });
+    let ranSecond = false;
+    engine.registerAgent(new MockAgent("a", async ({ task }) => {
+      if (task.id === "t2") {
+        ranSecond = true;
+        return { summary: "should not run" };
+      }
+      return { summary: "first", usage: { costUsd: 0.06, inputTokens: 500 } };
+    }));
+    engine.addTask({ id: "t1", projectId: "p", agentId: "a", title: "İlk", instruction: "x", dependsOn: [], allowedPaths: [] });
+    engine.addTask({ id: "t2", projectId: "p", agentId: "a", title: "İkinci", instruction: "y", dependsOn: ["t1"], allowedPaths: [] });
+    const notices: string[] = [];
+    engine.subscribe((n) => { if (n.kind === "output" && n.output.channel === "stderr") notices.push(n.output.data); });
+    const afterBudget = await engine.run("p", 1);
+    assert.equal(afterBudget.tasks.find((task) => task.id === "t1")?.status, "completed");
+    assert.equal(afterBudget.tasks.find((task) => task.id === "t2")?.status, "pending");
+    assert.equal(ranSecond, false);
+    assert.ok(notices.some((line) => line.includes("Bütçe koruması")));
+
+    // Verify taskTimeoutSec using mocked timers so tests stay instant.
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const engine2 = new Orchestrator(new Journal(join(root, "timeout.jsonl")));
+    engine2.createProject({ id: "p2", workspaceRoot: root });
+    engine2.updateSettings("p2", { taskTimeoutSec: 10 });
+    engine2.registerAgent(new MockAgent("a", async ({ signal }) => {
+      await new Promise((_, reject) => signal?.addEventListener("abort", () => reject(new Error("aborted"))));
+      return { summary: "never" };
+    }));
+    engine2.addTask({ id: "slow", projectId: "p2", agentId: "a", title: "Yavaş", instruction: "x", dependsOn: [], allowedPaths: [] });
+    const running = engine2.run("p2", 1);
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    t.mock.timers.tick(10_050);
+    const afterTimeout = await running;
+    t.mock.timers.reset();
+    assert.equal(afterTimeout.tasks[0]?.status, "failed");
+    assert.match(afterTimeout.tasks[0]?.error ?? "", /zaman aşımına uğradı/);
+    assert.equal(afterTimeout.tasks[0]?.usage?.runs, 1);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

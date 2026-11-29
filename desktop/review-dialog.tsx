@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { DesktopAPI, DesktopReview } from "../src/desktop/contracts.js";
-import { DiffViewer } from "./diff-viewer.js";
+import { DiffViewer, type InlineDiffComment } from "./diff-viewer.js";
 import { MergeResolution } from "./merge-resolution.js";
 import { TestReports } from "./test-reports.js";
 import "./dialogs.css";
@@ -14,9 +14,7 @@ export function ReviewDialog({ review, api, integrationBranch, onReview, onDirty
   onClose: () => void;
   onRefresh: () => void;
   onApprove: () => void;
-  /** Sends the task back to its agent with written feedback. */
   onRequestChanges: (feedback: string) => void;
-  /** The previous round's feedback, if this review answers one. */
   feedback?: { text: string; round: number };
   pending: boolean;
   error: string;
@@ -24,9 +22,16 @@ export function ReviewDialog({ review, api, integrationBranch, onReview, onDirty
   const dialog = useRef<HTMLDialogElement>(null);
   const [dirty, setDirty] = useState(false);
   const [comment, setComment] = useState("");
+  const [inlineComments, setInlineComments] = useState<InlineDiffComment[]>([]);
   const close = () => { if (!dirty || window.confirm("Kaydedilmemiş çakışma çözümü silinsin mi?")) onClose(); };
   useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => { setInlineComments([]); }, [review.taskId, review.inspection.digest]);
   const { inspection } = review;
+
+  const compiledFeedback = [
+    ...inlineComments.map((item) => `${item.path}:${item.line} — ${item.text}`),
+    comment.trim(),
+  ].filter(Boolean).join("\n\n");
 
   return <dialog className="review-dialog" ref={dialog} aria-labelledby="review-title"
     onCancel={(event) => { event.preventDefault(); close(); }}>
@@ -53,7 +58,10 @@ export function ReviewDialog({ review, api, integrationBranch, onReview, onDirty
       <MergeResolution review={review} api={api} disabled={pending} onReview={onReview}
         onDirty={(value) => { setDirty(value); onDirty(value); }} />
 
-      <DiffViewer api={api} taskId={review.taskId} paths={inspection.changedPaths} digest={inspection.digest} />
+      <DiffViewer api={api} taskId={review.taskId} paths={inspection.changedPaths} digest={inspection.digest}
+        comments={inlineComments}
+        onAddComment={(path, line, text) => setInlineComments((prev) => [...prev, { id: `${path}:${line}:${Date.now()}`, path, line, text }])}
+        onRemoveComment={(id) => setInlineComments((prev) => prev.filter((item) => item.id !== id))} />
       {inspection.trackedDiff && <details className="raw-diff">
         <summary>Tüm değişiklikler (ham diff)</summary>
         <pre className="diff">{inspection.trackedDiff.split("\n").map((line, index) => <span key={index} className={diffClass(line)}>{line}{"\n"}</span>)}</pre>
@@ -73,12 +81,18 @@ export function ReviewDialog({ review, api, integrationBranch, onReview, onDirty
 
     <div className="request-changes">
       {feedback && <p className="previous-feedback"><b>{feedback.round}. turdaki geri bildiriminiz:</b> {feedback.text}</p>}
+      {!!inlineComments.length && <div className="diff-comment-tags">
+        {inlineComments.map((item) => <span key={item.id} className="diff-comment-tag">
+          <code>{item.path}:{item.line}</code> {item.text}
+          <button type="button" aria-label="Notu çıkar" onClick={() => setInlineComments((prev) => prev.filter((c) => c.id !== item.id))}>×</button>
+        </span>)}
+      </div>}
       <label htmlFor="review-feedback">Değişiklik istemek için ajana ne yapması gerektiğini yazın</label>
       <textarea id="review-feedback" rows={3} maxLength={8000} value={comment} disabled={pending}
         placeholder="ör. Hata durumunu da ele al; fonksiyon negatif sayıda istisna fırlatsın." onChange={(event) => setComment(event.target.value)} />
     </div>
     <footer className="review-actions">
-      <button disabled={pending || dirty || !comment.trim() || !!review.merge} onClick={() => onRequestChanges(comment.trim())}
+      <button disabled={pending || dirty || !compiledFeedback || !!review.merge} onClick={() => onRequestChanges(compiledFeedback.slice(0, 8000))}
         title="Görev aynı ajana, aynı çalışma alanında geri döner">Değişiklik iste</button>
       <span className="review-actions-spacer" />
       <button disabled={pending || dirty} onClick={onRefresh}>İncelemeyi yenile</button>

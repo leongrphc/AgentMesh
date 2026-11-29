@@ -569,11 +569,13 @@ app.whenReady().then(async () => {
     if (typeof value !== "number") throw new Error("Geçersiz paralellik");
     service.setParallelism(value);
   });
-  handle("mesh:permission", async (requestId, executionId, digest, decision) => {
-    if ([requestId, executionId, digest].some((value) => typeof value !== "string") || !["allow_once", "deny"].includes(String(decision))) throw new Error("Geçersiz izin kararı");
+  handle("mesh:permission", async (requestId, executionId, digest, decision, reason) => {
+    if ([requestId, executionId, digest].some((value) => typeof value !== "string")
+      || !["allow_once", "deny"].includes(String(decision))
+      || (reason !== undefined && typeof reason !== "string")) throw new Error("Geçersiz izin kararı");
     const request = service.state().permissions.find((item) => item.id === requestId && item.executionId === executionId && item.digest === digest);
     if (!request) throw new Error("İzin isteği artık geçerli değil");
-    service.decidePermission(requestId as string, executionId as string, digest as string, decision as "allow_once" | "deny");
+    service.decidePermission(requestId as string, executionId as string, digest as string, decision as "allow_once" | "deny", reason as string | undefined);
   });
   handle("mesh:set-theme", (theme) => {
     if (theme !== "system" && theme !== "dark" && theme !== "light") throw new Error("Geçersiz tema");

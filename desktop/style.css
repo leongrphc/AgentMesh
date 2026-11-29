@@ -275,6 +275,7 @@ body.resizing, body.resizing * { cursor: row-resize !important; user-select: non
 .sb-item.live { color: var(--t); }
 .sb-pending { color: var(--ok); font-weight: 600; }
 .sb-review, .sb-warn { color: var(--wn); }
+.sb-danger { color: var(--bd); font-weight: 600; }
 .sb-spacer { flex: 1; }
 .sb-line { width: 7px; height: 7px; border-radius: 2px; background: var(--lane); }
 .sb-line.active { animation: pulse-line 1.4s ease infinite; }
@@ -388,6 +389,7 @@ body.resizing, body.resizing * { cursor: row-resize !important; user-select: non
 .permission-title span { font-size: 11px; color: var(--m); }
 .permission-panel pre { background: var(--p); border: 1px solid var(--b); border-radius: 3px; padding: 8px 10px; margin: 7px 0; font-size: 12px; max-height: 200px; overflow: auto; }
 .permission-panel pre::before { content: "$ "; color: var(--wn); font-weight: 700; }
+.perm-deny-reason { width: 100%; font-size: 11.5px; padding: 4px 8px; margin-bottom: 7px; }
 .permission-actions { display: flex; gap: 7px; align-items: center; }
 .permission-actions small { flex: 1; font-size: 11px; }
 

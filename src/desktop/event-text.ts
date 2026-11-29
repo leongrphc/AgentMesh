@@ -41,6 +41,12 @@ export function describeEvent(event: DomainEvent): string {
     return `Ajan çalışması bitti: ${formatDuration(event.durationMs)}${cost}${tokens}`;
   }
   if (event.type === "task.reassigned") return `Görev ${event.previousAgentId} ajanından ${event.agentId} ajanına devredildi`;
+  if (event.type === "permission.resolved") {
+    const verb = event.decision === "allow_once" ? "İzin verildi" : "İzin reddedildi";
+    const src = event.source === "rule" ? "kural" : event.source === "full_mode" ? "Full Mode" : event.source === "user" ? "kullanıcı" : event.source;
+    const reason = event.reason ? `: ${clip(event.reason, 200)}` : "";
+    return `${verb} (${src})${reason}`;
+  }
   const label = DOMAIN_LABELS[event.type] ?? event.type;
   const error = "error" in event && typeof event.error === "string" ? event.error : undefined;
   return error ? `${label}: ${clip(error, 300)}` : label;

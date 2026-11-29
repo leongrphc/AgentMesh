@@ -3,17 +3,37 @@ import type { DesktopAPI } from "../src/desktop/contracts.js";
 
 type Versions = Awaited<ReturnType<DesktopAPI["reviewFile"]>>;
 
-/**
- * Side-by-side diff of the changed files, one file at a time, in Monaco (loaded on first use like
- * the editor). Binary and very large files are named but not rendered.
- */
-export function DiffViewer({ api, taskId, paths, digest }: { api: DesktopAPI; taskId: string; paths: string[]; digest: string }) {
+export interface InlineDiffComment {
+  id: string;
+  path: string;
+  line: number;
+  text: string;
+}
+
+export function DiffViewer({ api, taskId, paths, digest, comments = [], onAddComment, onRemoveComment }: {
+  api: DesktopAPI;
+  taskId: string;
+  paths: string[];
+  digest: string;
+  comments?: InlineDiffComment[];
+  onAddComment?: (path: string, line: number, text: string) => void;
+  onRemoveComment?: (id: string) => void;
+}) {
   const [selected, setSelected] = useState(paths[0] ?? "");
   const [versions, setVersions] = useState<Versions>();
   const [error, setError] = useState("");
+  const [draftLine, setDraftLine] = useState<number>();
+  const [draftText, setDraftText] = useState("");
   const host = useRef<HTMLDivElement>(null);
+  const selectRef = useRef<(line: number) => void>(() => {});
+  selectRef.current = (line: number) => {
+    if (!onAddComment) return;
+    setDraftLine(line);
+    setDraftText("");
+  };
 
   useEffect(() => { if (!paths.includes(selected)) setSelected(paths[0] ?? ""); }, [paths, selected]);
+  useEffect(() => { setDraftLine(undefined); setDraftText(""); }, [selected, digest]);
 
   useEffect(() => {
     if (!selected) return;
@@ -28,22 +48,59 @@ export function DiffViewer({ api, taskId, paths, digest }: { api: DesktopAPI; ta
     let dispose: (() => void) | undefined;
     let live = true;
     void import("./monaco-runtime.js").then((runtime) => {
-      if (live && host.current) dispose = runtime.createDiff(host.current, versions.path, versions.original ?? "", versions.modified ?? "");
+      if (live && host.current) {
+        dispose = runtime.createDiff(host.current, versions.path, versions.original ?? "", versions.modified ?? "",
+          onAddComment ? (line) => selectRef.current(line) : undefined);
+      }
     }, (e) => setError(`Diff görünümü yüklenemedi: ${String(e)}`));
     return () => { live = false; dispose?.(); };
-  }, [versions]);
+  }, [versions, !!onAddComment]);
 
   if (!paths.length) return null;
   const state = !versions ? undefined : versions.original === null ? "Yeni dosya" : versions.modified === null ? "Silindi" : "Değişti";
+  const fileComments = comments.filter((c) => c.path === selected);
+
+  function saveInlineComment() {
+    if (!onAddComment || draftLine === undefined || !draftText.trim()) return;
+    onAddComment(selected, draftLine, draftText.trim());
+    setDraftLine(undefined);
+    setDraftText("");
+  }
+
   return <section className="diff-viewer" aria-label="Dosya karşılaştırması">
     <div className="diff-files" role="tablist" aria-label="Değişen dosyalar">
-      {paths.map((path) => <button key={path} role="tab" aria-selected={path === selected} title={path} onClick={() => setSelected(path)}>
-        {path.split("/").pop()}<small>{path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : ""}</small>
-      </button>)}
+      {paths.map((path) => {
+        const count = comments.filter((c) => c.path === path).length;
+        return <button key={path} role="tab" aria-selected={path === selected} title={path} onClick={() => setSelected(path)}>
+          {path.split("/").pop()}{count ? ` (${count})` : ""}
+          <small>{path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : ""}</small>
+        </button>;
+      })}
     </div>
-    <div className="diff-caption"><code>{selected}</code>{state && <span>{state}</span>}<small>Sol: önceki · Sağ: ajanın hali</small></div>
+    <div className="diff-caption">
+      <code>{selected}</code>{state && <span>{state}</span>}
+      <small>{onAddComment ? "Sağdaki satır numarasına tıklayarak satır yorumu ekleyin · Sol: önceki · Sağ: ajanın hali" : "Sol: önceki · Sağ: ajanın hali"}</small>
+    </div>
+    {draftLine !== undefined && onAddComment && <div className="diff-comment-draft">
+      <code>{selected}:{draftLine}</code>
+      <input autoFocus maxLength={500} value={draftText} placeholder="Bu satır için inceleme notu yazın…"
+        onChange={(e) => setDraftText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") { e.preventDefault(); saveInlineComment(); }
+          if (e.key === "Escape") { e.stopPropagation(); setDraftLine(undefined); }
+        }} />
+      <button type="button" className="primary small" disabled={!draftText.trim()} onClick={saveInlineComment}>Yorum ekle</button>
+      <button type="button" className="small" onClick={() => setDraftLine(undefined)}>Vazgeç</button>
+    </div>}
     {error && <p className="file-error" role="alert">{error}</p>}
     {versions?.skipped && <p className="review-warning">{versions.skipped === "binary" ? "İkili dosya; içerik gösterilmiyor." : "Dosya 1 MiB'tan büyük; çalışma alanında inceleyin."}</p>}
     {!versions?.skipped && <div className="diff-host" ref={host}>{!versions && !error && <p className="empty">Yükleniyor…</p>}</div>}
+    {!!fileComments.length && <ul className="diff-comment-list">
+      {fileComments.map((c) => <li key={c.id}>
+        <code>:{c.line}</code>
+        <span>{c.text}</span>
+        {onRemoveComment && <button type="button" className="small" aria-label="Yorumu kaldır" onClick={() => onRemoveComment(c.id)}>×</button>}
+      </li>)}
+    </ul>}
   </section>;
 }

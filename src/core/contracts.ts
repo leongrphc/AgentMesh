@@ -1,4 +1,4 @@
-import type { PermissionDecision, PermissionProposal, PermissionSource } from "./permissions.js";
+import type { PermissionDecision, PermissionProposal, PermissionRule, PermissionSource } from "./permissions.js";
 import type { AgentConfig } from "./config.js";
 import type { MergeConflict } from "./worktrees.js";
 /** Provider bağımsız dahili sözleşmeler. ACP veya MCP wire formatı değildir. */
@@ -155,6 +155,14 @@ export interface ProjectSettings {
   autoContinue?: boolean;
   /** Automatically approve supported permissions, merge reviewed work and apply it to the project. */
   fullMode?: boolean;
+  /** Ordered allow/ask/deny permission rules evaluated before Full Mode. */
+  permissionRules?: PermissionRule[];
+  /** Cumulative project cost ceiling in USD; stops launching new task waves when reached. */
+  maxCostUsd?: number;
+  /** Cumulative project token ceiling; stops launching new task waves when reached. */
+  maxTokens?: number;
+  /** Per-task execution timeout in seconds. */
+  taskTimeoutSec?: number;
 }
 
 export interface Project {
@@ -199,7 +207,7 @@ export type DomainEvent =
   | { type: "project.parallelism.updated"; projectId: string; maxParallel: number }
   | { type: "project.settings.updated"; projectId: string; settings: ProjectSettings }
   | { type: "permission.requested"; projectId: string; taskId: string; executionId: string; requestId: string; provider: string; kind: "command" | "file"; digest: string; expiresAt: string }
-  | { type: "permission.resolved"; projectId: string; taskId: string; executionId: string; requestId: string; decision: PermissionDecision; source: PermissionSource }
+  | { type: "permission.resolved"; projectId: string; taskId: string; executionId: string; requestId: string; decision: PermissionDecision; source: PermissionSource; reason?: string }
   | { type: "task.created"; task: AgentTask }
   | { type: "task.updated"; projectId: string; task: AgentTask }
   | { type: "task.deleted"; projectId: string; taskId: string }

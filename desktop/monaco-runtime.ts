@@ -68,7 +68,13 @@ export function createEditor(host: HTMLElement) {
 export const createModel = monaco.editor.createModel;
 
 /** Read-only side-by-side diff of two texts; the language is taken from the file name. */
-export function createDiff(host: HTMLElement, path: string, original: string, modified: string) {
+export function createDiff(
+  host: HTMLElement,
+  path: string,
+  original: string,
+  modified: string,
+  onSelectLine?: (line: number) => void,
+) {
   const fontSize = editorFontSize();
   const editor = monaco.editor.createDiffEditor(host, { theme: activeTheme(), readOnly: true, originalEditable: false,
     automaticLayout: true, minimap: { enabled: false }, fontSize, lineHeight: Math.round(fontSize * 1.54), fontFamily: MONO_FONT,
@@ -79,5 +85,19 @@ export function createDiff(host: HTMLElement, path: string, original: string, mo
   const originalModel = monaco.editor.createModel(original, undefined, uri("before"));
   const modifiedModel = monaco.editor.createModel(modified, undefined, uri("after"));
   editor.setModel({ original: originalModel, modified: modifiedModel });
-  return () => { liveEditors.delete(editor); editor.dispose(); originalModel.dispose(); modifiedModel.dispose(); };
+  const clickSub = onSelectLine
+    ? editor.getModifiedEditor().onMouseDown((event) => {
+      const line = event.target.position?.lineNumber;
+      const t = event.target.type;
+      if (!line) return;
+      if (
+        t === monaco.editor.MouseTargetType.GUTTER_LINE_NUMBERS
+        || t === monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN
+        || event.event.altKey
+      ) {
+        onSelectLine(line);
+      }
+    })
+    : undefined;
+  return () => { clickSub?.dispose(); liveEditors.delete(editor); editor.dispose(); originalModel.dispose(); modifiedModel.dispose(); };
 }

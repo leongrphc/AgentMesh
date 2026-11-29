@@ -69,12 +69,20 @@ export function StatusBar({ state, locale = "tr" }: { state: DesktopState; local
     </span>)}
     {(() => {
       const used = state.snapshot.tasks.map((task) => task.usage).filter((usage) => !!usage);
-      if (!used.length) return null;
+      const settings = state.snapshot.project.settings;
       const cost = used.reduce((sum, usage) => sum + (usage.costUsd ?? 0), 0);
       const tokens = used.reduce((sum, usage) => sum + (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0), 0);
-      return <span className="sb-item" title="Bu projedeki tüm ajan çalışmalarının toplamı">
-        {used.some((usage) => usage.costUsd !== undefined) ? formatCost(cost) : null}
-        {tokens ? ` ${formatTokens(tokens)} token` : null}
+      const maxCost = settings?.maxCostUsd;
+      const maxTokens = settings?.maxTokens;
+      if (!used.length && maxCost === undefined && maxTokens === undefined) return null;
+      const costRatio = maxCost ? cost / maxCost : 0;
+      const tokenRatio = maxTokens ? tokens / maxTokens : 0;
+      const peak = Math.max(costRatio, tokenRatio);
+      const cls = peak >= 1 ? "sb-danger" : peak >= 0.8 ? "sb-warn" : "";
+      const hasCost = used.some((usage) => usage.costUsd !== undefined) || maxCost !== undefined;
+      return <span className={`sb-item ${cls}`} title="Bu projedeki tüm ajan çalışmalarının toplamı">
+        {hasCost ? `${formatCost(cost)}${maxCost !== undefined ? ` / ${formatCost(maxCost)}` : ""}` : null}
+        {(tokens || maxTokens !== undefined) ? ` ${formatTokens(tokens)}${maxTokens !== undefined ? ` / ${formatTokens(maxTokens)}` : ""} token` : null}
       </span>;
     })()}
     <span className="sb-item">{t(locale, "status.maxParallel")} {state.maxParallel} {t(locale, "status.parallelUnit")}</span>

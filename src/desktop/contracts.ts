@@ -103,7 +103,7 @@ export interface DesktopAPI {
   deleteTask(taskId: string): Promise<void>;
   saveAgent(agent: AgentConfig): Promise<void>;
   setParallelism(value: number): Promise<void>;
-  decidePermission(requestId: string, executionId: string, digest: string, decision: PermissionDecision): Promise<void>;
+  decidePermission(requestId: string, executionId: string, digest: string, decision: PermissionDecision, reason?: string): Promise<void>;
   checkAgents(): Promise<void>;
   setTheme(theme: "system" | "dark" | "light"): Promise<void>;
   setNotifications(enabled: boolean): Promise<void>;
