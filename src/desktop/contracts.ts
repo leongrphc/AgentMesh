@@ -1,5 +1,5 @@
 import type { ProjectSnapshot } from "../core/orchestrator.js";
-import type { WorktreeInspection } from "../core/worktrees.js";
+import type { IntegrationCommit, WorktreeInspection } from "../core/worktrees.js";
 import type { ConflictFile, WorkspaceEntry, WorkspaceFile, WorkspaceSearchResult } from "../core/workspace-files.js";
 import type { AgentTask, TestReport, MessageDraft, ContextChoice } from "../core/contracts.js";
 import type { PermissionRequest, PermissionDecision } from "../core/permissions.js";
@@ -11,6 +11,25 @@ import type { ModelOption } from "../adapters/model-catalog.js";
 import type { RecentProject } from "./folder-project.js";
 
 export type TaskDraft = Omit<AgentTask, "projectId">;
+
+export interface StorageWorktreeInfo {
+  name: string;
+  path: string;
+  bytes: number;
+  taskId?: string;
+  status?: string;
+  removable: boolean;
+}
+
+export interface StorageStats {
+  worktreesBytes: number;
+  journalBytes: number;
+  archivesBytes: number;
+  totalBytes: number;
+  activeEvents: number;
+  archiveCount: number;
+  worktrees: StorageWorktreeInfo[];
+}
 
 export interface DesktopReview {
   taskId: string;
@@ -78,6 +97,10 @@ export interface DesktopAPI {
   openRecent(path: string): Promise<DesktopState>;
   /** Merges approved work into the checked-out branch. */
   applyIntegration(): Promise<{ branch: string; commits: number; fastForward: boolean; cleaned: number }>;
+  integrationHistory(): Promise<IntegrationCommit[]>;
+  revertIntegrationCommit(commit: string): Promise<{ revertCommit: string }>;
+  storageStats(): Promise<StorageStats>;
+  cleanStorage(options: { releaseWorktrees?: boolean; compactJournal?: boolean }): Promise<{ released: number; compacted: boolean; stats: StorageStats }>;
   start(): Promise<void>;
   cancel(taskId?: string): Promise<void>;
   retry(taskId: string): Promise<void>;

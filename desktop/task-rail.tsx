@@ -17,7 +17,7 @@ const STATUS_GLYPH: Record<TaskStatus, string> = {
 
 type StatusFilter = "all" | "active" | "pending_review" | "pending" | "completed" | "attention";
 
-export function TaskRail({ state, api, selected, pending, onSelect, onCreate, onPlan, onPresets, act, locale = "tr" }: {
+export function TaskRail({ state, api, selected, pending, onSelect, onCreate, onPlan, onPresets, onIntegration, act, locale = "tr" }: {
   state: DesktopState;
   api: DesktopAPI;
   selected?: TaskRecord;
@@ -26,6 +26,7 @@ export function TaskRail({ state, api, selected, pending, onSelect, onCreate, on
   onCreate: () => void;
   onPlan: () => void;
   onPresets?: () => void;
+  onIntegration?: () => void;
   act: (action: () => Promise<unknown>) => void;
   locale?: LocalePreference;
 }) {
@@ -109,10 +110,11 @@ export function TaskRail({ state, api, selected, pending, onSelect, onCreate, on
       })}
       {!state.demo && !!tasks.length && <div className={`terminus ${state.integrationPending ? "waiting" : ""}`}>
         <span className="terminus-icon" aria-hidden>⎇</span>
-        <span>
+        <span style={{ flex: 1 }}>
           <strong>{t(locale, "rail.integration")}</strong>
           <small>{state.integrationPending ? `${state.integrationPending} ${t(locale, "rail.integrationSuffix")}` : t(locale, "rail.integrationUpToDate")}</small>
         </span>
+        {onIntegration && <button type="button" className="small" onClick={onIntegration} title="Entegrasyon geçmişi ve PR özeti">Geçmiş</button>}
       </div>}
     </div>
 

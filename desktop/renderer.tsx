@@ -23,6 +23,8 @@ const PreferencesDialog = lazy(() => import("./preferences-dialog.js").then((mod
 const CommandPalette = lazy(() => import("./command-palette.js").then((module) => ({ default: module.CommandPalette })));
 const SearchPanel = lazy(() => import("./search-panel.js").then((module) => ({ default: module.SearchPanel })));
 const WorkflowPresets = lazy(() => import("./workflow-presets.js").then((module) => ({ default: module.WorkflowPresets })));
+const IntegrationPanel = lazy(() => import("./integration-panel.js").then((module) => ({ default: module.IntegrationPanel })));
+const StoragePanel = lazy(() => import("./storage-panel.js").then((module) => ({ default: module.StoragePanel })));
 
 declare global { interface Window { agentmesh: DesktopAPI } }
 
@@ -85,6 +87,8 @@ function App() {
   const [creating, setCreating] = useState(false);
   const [taskModal, setTaskModal] = useState<{ mode: "create" | "edit"; initial?: import("../src/desktop/contracts.js").TaskDraft }>();
   const [presetsOpen, setPresetsOpen] = useState(false);
+  const [integrationOpen, setIntegrationOpen] = useState(false);
+  const [storageOpen, setStorageOpen] = useState(false);
   const [agentCenter, setAgentCenter] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
@@ -223,6 +227,7 @@ function App() {
     <div className={`workbench ${sidebar ? "" : "no-sidebar"}`}>
       <TaskRail state={state} api={api} selected={task} pending={pending} onSelect={select} locale={locale}
         onCreate={() => setCreating(true)} onPlan={() => setPlanning(true)} onPresets={() => setPresetsOpen(true)}
+        onIntegration={() => setIntegrationOpen(true)}
         act={(action) => void act(action)} />
 
       <div className={`center-column ${panel ? "" : "panel-closed"}`}>
@@ -310,7 +315,11 @@ function App() {
         onCreated={async (firstId) => { setPresetsOpen(false); setState(await api.state()); setSelected(firstId); }} />}
       {planning && <PlanDialog state={state} api={api} onClose={() => setPlanning(false)}
         onCreated={async (id) => { setPlanning(false); setState(await api.state()); setSelected(id); }} />}
-      {agentCenter && <AgentCenter state={state} api={api} onClose={() => setAgentCenter(false)} />}
+      {agentCenter && <AgentCenter state={state} api={api} onOpenStorage={() => setStorageOpen(true)} onClose={() => setAgentCenter(false)} />}
+      {integrationOpen && <IntegrationPanel state={state} api={api} locale={locale}
+        onChanged={async () => setState(await api.state())} onClose={() => setIntegrationOpen(false)} />}
+      {storageOpen && <StoragePanel state={state} api={api}
+        onChanged={async () => setState(await api.state())} onClose={() => setStorageOpen(false)} />}
       {prefsOpen && <PreferencesDialog prefs={prefs} onChange={updatePrefs} onClose={() => setPrefsOpen(false)} />}
       {paletteMode && <CommandPalette state={state} api={api} taskId={task?.id} initialMode={paletteMode}
         onClose={() => setPaletteMode(undefined)}
@@ -324,6 +333,8 @@ function App() {
           { id: "stop", label: "Çalışan ajanları durdur", disabled: !state.busy || pending, run: () => void act(() => api.cancel()) },
           { id: "review", label: "Seçili görevi incele", disabled: !task?.worktree || task.status === "running",
             run: () => { if (task) void act(async () => setReview(await api.review(task.id))); } },
+          { id: "integration-pr", label: "Entegrasyon geçmişi ve PR özeti", run: () => setIntegrationOpen(true) },
+          { id: "storage", label: "Depolama ve bakım tanısı", run: () => setStorageOpen(true) },
           { id: "search", label: "Çalışma alanında ara", shortcut: "^⇧F", disabled: !task, run: () => setSearchOpen(true) },
           { id: "agents", label: "Ajan merkezi ve bağlantılar", run: () => setAgentCenter(true) },
           { id: "prefs", label: "Tema, yazı boyutu ve dil tercihleri", run: () => setPrefsOpen(true) },

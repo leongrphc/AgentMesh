@@ -29,6 +29,16 @@ export interface WorktreeInspection {
   untrackedPreviews: Array<{ path: string; preview: string; truncated: boolean; binary: boolean }>;
 }
 
+export interface IntegrationCommit {
+  hash: string;
+  shortHash: string;
+  subject: string;
+  date: string;
+  parents: number;
+  pending: boolean;
+  taskId?: string;
+}
+
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", ["-C", cwd, ...args], {
     encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 16 * 1024 * 1024,
@@ -426,6 +436,70 @@ export class WorktreeManager {
     const state = this.inspect(verified.path, ["**"]);
     if (state.changedPaths.length > 0) throw new Error("Değişiklik içeren worktree kaldırılmaz");
     git(repoPath, "worktree", "remove", verified.path);
+  }
+
+  integrationHistory(repoPath: string, limit = 30): IntegrationCommit[] {
+    const root = exactRoot(repoPath);
+    const branch = integrationBranch(root);
+    if (!git(root, "branch", "--list", branch).trim()) return [];
+    const cap = Math.min(Math.max(1, Math.round(limit)), 100);
+    let pending = new Set<string>();
+    try { pending = new Set(git(root, "rev-list", `HEAD..${branch}`).split(/\r?\n/).filter(Boolean)); }
+    catch { /* Unrelated histories or unborn HEAD. */ }
+    const raw = git(root, "log", "--first-parent", "-n", String(cap), "--format=%H%x1f%h%x1f%s%x1f%aI%x1f%P%x1e", branch);
+    const items: IntegrationCommit[] = [];
+    for (const row of raw.split("\x1e")) {
+      const trimmed = row.trim();
+      if (!trimmed) continue;
+      const [hash = "", shortHashValue = "", subject = "", date = "", parentsRaw = ""] = trimmed.split("\x1f");
+      if (!hash) continue;
+      const parentsList = parentsRaw.trim().split(/\s+/).filter(Boolean);
+      let taskId: string | undefined;
+      if (parentsList.length >= 2) {
+        try {
+          const parentSubject = git(root, "show", "-s", "--format=%s", parentsList[1]!).trim();
+          const match = /^agentmesh: approve (.+)$/.exec(parentSubject);
+          if (match) taskId = match[1];
+        } catch { /* Ignore unreachable parent metadata. */ }
+      } else {
+        const directMatch = /^agentmesh: approve (.+)$/.exec(subject);
+        if (directMatch) taskId = directMatch[1];
+      }
+      const isPending = pending.has(hash);
+      if (!isPending && !taskId && parentsList.length < 2 && !subject.startsWith("Revert ")) continue;
+      items.push({ hash, shortHash: shortHashValue, subject, date, parents: parentsList.length, pending: isPending, ...(taskId ? { taskId } : {}) });
+    }
+    return items;
+  }
+
+  revertIntegrationCommit(repoPath: string, commit: string): { revertCommit: string } {
+    if (typeof commit !== "string" || !/^[a-f0-9]{40,64}$/.test(commit)) {
+      throw new Error("Geçersiz commit özeti");
+    }
+    const root = exactRoot(repoPath);
+    const destination = this.integration(root);
+    if (git(destination.path, "status", "--porcelain", "--untracked-files=normal").trim()) {
+      throw new Error("Entegrasyon worktree temiz değil");
+    }
+    try { git(destination.path, "merge-base", "--is-ancestor", commit, "HEAD"); }
+    catch { throw new Error("Commit entegrasyon dalında bulunamadı"); }
+    const parentLine = git(destination.path, "rev-list", "--parents", "-n", "1", commit).trim();
+    const parentCount = Math.max(0, parentLine.split(/\s+/).length - 1);
+    try {
+      git(
+        destination.path,
+        "-c", "core.hooksPath=",
+        "-c", "user.name=AgentMesh",
+        "-c", "user.email=agentmesh@localhost",
+        "revert", "--no-edit",
+        ...(parentCount > 1 ? ["-m", "1"] : []),
+        commit,
+      );
+    } catch {
+      try { git(destination.path, "revert", "--abort"); } catch { /* Ignore cleanup failure. */ }
+      throw new Error("Commit geri alınırken çakışma oluştu; entegrasyon dalı korundu.");
+    }
+    return { revertCommit: git(destination.path, "rev-parse", "HEAD").trim() };
   }
 }
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -241,6 +241,16 @@ test("iki ajan ayrı worktree'de paralel çalışır; onaylı sonuçlar integrat
     const integration = manager.integration(f.repo);
     assert.equal(readFileSync(join(integration.path, "src", "alpha.txt"), "utf8").replace(/\r\n/g, "\n"), "alpha\n");
     assert.equal(readFileSync(join(integration.path, "src", "beta.txt"), "utf8").replace(/\r\n/g, "\n"), "beta\n");
+    const history = manager.integrationHistory(f.repo);
+    assert.ok(history.length >= 2);
+    assert.ok(history.every((item) => item.pending));
+    assert.ok(history.some((item) => item.taskId === "alpha"));
+    assert.ok(history.some((item) => item.taskId === "beta"));
+    const alphaCommit = history.find((item) => item.taskId === "alpha")!;
+    const reverted = manager.revertIntegrationCommit(f.repo, alphaCommit.hash);
+    assert.ok(/^[a-f0-9]{40,64}$/.test(reverted.revertCommit));
+    assert.equal(existsSync(join(integration.path, "src", "alpha.txt")), false);
+    assert.equal(readFileSync(join(f.repo, "src", "initial.txt"), "utf8").trim(), "initial");
     const reloaded = new Orchestrator(journal);
     assert.equal(reloaded.snapshot("p").tasks[0]?.worktree?.path, lease.path);
   } finally { journal.close(); f.cleanup(); }

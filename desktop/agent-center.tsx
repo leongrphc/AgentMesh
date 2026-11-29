@@ -9,7 +9,9 @@ import { DEFAULT_FREE_OPENCODE_MODEL } from "../src/core/model-defaults.js";
 import "./dialogs.css";
 const NativeTerminal = lazy(() => import("./terminal.js").then((module) => ({ default: module.TerminalView })));
 
-export function AgentCenter({ state, api, onClose }: { state: DesktopState; api: DesktopAPI; onClose: () => void }) {
+export function AgentCenter({ state, api, onOpenStorage, onClose }: {
+  state: DesktopState; api: DesktopAPI; onOpenStorage?: () => void; onClose: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
   const [provider, setProvider] = useState<ProviderMessageInput["provider"]>("codex");
@@ -69,6 +71,6 @@ export function AgentCenter({ state, api, onClose }: { state: DesktopState; api:
         }}>OpenCode oturumunu kapat</button><Suspense fallback={<p>Terminal yükleniyor…</p>}><NativeTerminal info={native} api={api} visible autoFocus /></Suspense></div>}
         {result && <div className="provider-test-result" role="status"><small>{result.provider}{result.transport ? ` / ${result.transport}` : ""} · {result.model ?? "Varsayılan model"} · {(result.elapsedMs / 1000).toFixed(1)} sn · Yanıt alındı</small><p><b>Sen:</b> {sentMessage}</p><pre>{result.response}</pre></div>}
       </section>
-    </div><div className="review-actions"><button data-testid="check-agents" className="primary" disabled={state.busy || state.checkingAgents} onClick={async () => { setError(""); try { await api.checkAgents(); } catch (e) { setError(String(e)); } }}>{state.checkingAgents ? "Kontrol ediliyor…" : "Bağlantıları kontrol et"}</button></div>
+    </div><div className="review-actions">{onOpenStorage && <button type="button" onClick={() => { onClose(); onOpenStorage(); }}>Depolama ve bakım…</button>}<span className="review-actions-spacer" /><button data-testid="check-agents" className="primary" disabled={state.busy || state.checkingAgents} onClick={async () => { setError(""); try { await api.checkAgents(); } catch (e) { setError(String(e)); } }}>{state.checkingAgents ? "Kontrol ediliyor…" : "Bağlantıları kontrol et"}</button></div>
   </dialog>;
 }

@@ -457,6 +457,19 @@ app.whenReady().then(async () => {
     return service.openFolder(path);
   });
   handle("mesh:apply-integration", () => service.applyIntegration());
+  handle("mesh:integration-history", () => service.integrationHistory());
+  handle("mesh:revert-integration", (commit) => {
+    if (typeof commit !== "string") throw new Error("Geçersiz commit özeti");
+    return service.revertIntegrationCommit(commit);
+  });
+  handle("mesh:storage-stats", () => service.storageStats());
+  handle("mesh:clean-storage", (options) => {
+    if (!options || typeof options !== "object" || Array.isArray(options)) throw new Error("Geçersiz temizleme isteği");
+    const opts = options as { releaseWorktrees?: unknown; compactJournal?: unknown };
+    if (opts.releaseWorktrees !== undefined && typeof opts.releaseWorktrees !== "boolean") throw new Error("Geçersiz temizleme seçeneği");
+    if (opts.compactJournal !== undefined && typeof opts.compactJournal !== "boolean") throw new Error("Geçersiz temizleme seçeneği");
+    return service.cleanStorage(opts as { releaseWorktrees?: boolean; compactJournal?: boolean });
+  });
   handle("mesh:start", () => service.start());
   handle("mesh:cancel", (taskId) => {
     if (taskId !== undefined && typeof taskId !== "string") throw new Error("Geçersiz görev kimliği");

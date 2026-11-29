@@ -1,11 +1,12 @@
 import { configJournalPath } from "../core/journal-location.js";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve, join, matchesGlob } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { SqliteJournal } from "../core/sqlite-journal.js";
 import { Orchestrator } from "../core/orchestrator.js";
-import { WorktreeManager, integrationBranch } from "../core/worktrees.js";
+import { WorktreeManager, integrationBranch, worktreesRoot } from "../core/worktrees.js";
 import { validate, reconcileTasks, type Config, type AgentConfig } from "../core/config.js";
 import { cleanAgent, resolveAgentSettings, savedSourceAgents, validateAgentEdit } from "../core/agent-settings.js";
 import { MockAgent } from "../adapters/mock.js";
@@ -14,7 +15,7 @@ import type { PermissionDecision } from "../core/permissions.js";
 import { probeCodex, probeOpenCode, probeOpenCodeServer, probeHeadlessProvider, probeCopilot, type ProviderHealth } from "../adapters/provider-health.js";
 import { safeLog } from "../core/safe-log.js";
 import { createWorkspaceEntry, listWorkspace, listAllWorkspaceFiles, readWorkspaceFile, saveWorkspaceFile, searchWorkspace, readConflictFile, writeConflictResolution } from "../core/workspace-files.js";
-import type { DesktopState, DesktopReview, TaskDraft } from "./contracts.js";
+import type { DesktopState, DesktopReview, StorageStats, StorageWorktreeInfo, TaskDraft } from "./contracts.js";
 import { Terminals } from "./terminals.js";
 import { sendProviderMessage, validateProviderMessage, type ProviderMessageInput, type ProviderMessageResult } from "../adapters/provider-message.js";
 import type { MessageDraft } from "../core/contracts.js";
@@ -574,6 +575,107 @@ export class DesktopService {
     }
   }
 
+  integrationHistory() {
+    if (!this.config || !this.engine) throw new Error("Önce proje açın");
+    if (this.demo) return [];
+    return new WorktreeManager().integrationHistory(this.config.repoPath);
+  }
+
+  revertIntegrationCommit(commit: string): { revertCommit: string } {
+    if (!this.config || !this.engine) throw new Error("Önce proje açın");
+    if (this.demo) throw new Error("Demo projesinde geri alınacak gerçek değişiklik yok");
+    if (this.running) throw new Error("Önce çalışan görevlerin bitmesini bekleyin");
+    this.requireClosedTerminals();
+    const result = new WorktreeManager().revertIntegrationCommit(this.config.repoPath, commit);
+    this.events.push({ at: new Date().toISOString(), text: `Entegrasyon commit'i geri alındı: ${commit.slice(0, 7)} → ${result.revertCommit.slice(0, 7)}` });
+    this.events = this.events.slice(-200);
+    this.refreshIntegration();
+    this.publish();
+    return result;
+  }
+
+  storageStats(): StorageStats {
+    if (!this.config || !this.engine) throw new Error("Önce proje açın");
+    const tasks = this.engine.snapshot(this.config.projectId, false).tasks;
+    const byWorktree = new Map<string, { id: string; status: string }>();
+    for (const task of tasks) {
+      if (task.worktree?.path) byWorktree.set(resolve(task.worktree.path).toLowerCase(), { id: task.id, status: task.status });
+    }
+    const worktrees: StorageWorktreeInfo[] = [];
+    let worktreesBytes = 0;
+    const wtRoot = worktreesRoot(this.config.repoPath);
+    if (existsSync(wtRoot)) {
+      for (const entry of readdirSync(wtRoot, { withFileTypes: true })) {
+        if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
+        const full = join(wtRoot, entry.name);
+        const bytes = dirSize(full);
+        worktreesBytes += bytes;
+        const matched = byWorktree.get(resolve(full).toLowerCase());
+        worktrees.push({
+          name: entry.name,
+          path: full,
+          bytes,
+          ...(matched ? { taskId: matched.id, status: matched.status } : {}),
+          removable: entry.name !== "integration" && matched?.status === "completed",
+        });
+      }
+      worktrees.sort((a, b) => b.bytes - a.bytes);
+    }
+    let journalBytes = 0;
+    let archivesBytes = 0;
+    let archiveCount = 0;
+    if (this.journalPath) {
+      for (const suffix of ["", "-wal", "-shm"]) journalBytes += fileSize(this.journalPath + suffix);
+      const archivesDir = join(dirname(this.journalPath), "archives");
+      if (existsSync(archivesDir)) {
+        for (const entry of readdirSync(archivesDir, { withFileTypes: true })) {
+          if (entry.isSymbolicLink() || !entry.isFile()) continue;
+          archivesBytes += fileSize(join(archivesDir, entry.name));
+          if (entry.name.endsWith(".sqlite")) archiveCount++;
+        }
+      }
+    }
+    const activeEvents = this.journal?.activeStorageStats(false, false).activeEvents ?? 0;
+    return {
+      worktreesBytes,
+      journalBytes,
+      archivesBytes,
+      totalBytes: worktreesBytes + journalBytes + archivesBytes,
+      activeEvents,
+      archiveCount,
+      worktrees,
+    };
+  }
+
+  cleanStorage(options: { releaseWorktrees?: boolean; compactJournal?: boolean }): { released: number; compacted: boolean; stats: StorageStats } {
+    if (!this.config || !this.engine) throw new Error("Önce proje açın");
+    if (this.running) throw new Error("Bakım yapmadan önce çalışan görevlerin bitmesini bekleyin");
+    this.requireClosedTerminals();
+    let released = 0;
+    let compacted = false;
+    if (options.releaseWorktrees) {
+      released = this.engine.releaseFinishedWorktrees(this.config.projectId).length;
+    }
+    if (options.compactJournal && this.journal && this.journalPath) {
+      const stats = this.journal.activeStorageStats(false, false);
+      if (stats.activeEvents > 0) {
+        this.engine.checkpoint();
+        const destination = join(dirname(this.journalPath), "archives", `journal-${Date.now()}-${randomUUID()}.sqlite`);
+        this.journal.compact(destination, true);
+        compacted = true;
+      }
+    }
+    if (released || compacted) {
+      const parts: string[] = [];
+      if (released) parts.push(`${released} bitmiş worktree kaldırıldı`);
+      if (compacted) parts.push("journal doğrulanan arşive sıkıştırıldı");
+      this.events.push({ at: new Date().toISOString(), text: `Depolama bakımı: ${parts.join(", ")}.` });
+      this.events = this.events.slice(-200);
+      this.publish();
+    }
+    return { released, compacted, stats: this.storageStats() };
+  }
+
   private workspace(taskId: string) {
     this.requireTask(taskId);
     const task = this.state().snapshot.tasks.find((item) => item.id === taskId)!;
@@ -656,4 +758,24 @@ export class DesktopService {
     this.maintainJournal();
     this.journal?.close(); this.journal = undefined; this.journalPath = undefined;
   }
+}
+
+function fileSize(path: string): number {
+  try {
+    const stat = lstatSync(path);
+    return !stat.isSymbolicLink() && stat.isFile() ? stat.size : 0;
+  } catch { return 0; }
+}
+
+function dirSize(path: string): number {
+  let total = 0;
+  try {
+    for (const entry of readdirSync(path, { withFileTypes: true })) {
+      if (entry.isSymbolicLink()) continue;
+      const full = join(path, entry.name);
+      if (entry.isDirectory()) total += dirSize(full);
+      else if (entry.isFile()) total += fileSize(full);
+    }
+  } catch { /* Directory inaccessible or removed mid-scan. */ }
+  return total;
 }
