@@ -55,8 +55,8 @@ export function TaskDetail({ task, state, api, pending, act, onReview }: {
   return <section className="task-detail" aria-label="Seçili görev" style={laneStyle(state, task.agentId)}>
     <div className="detail-head">
       <span className={`status ${task.status}`}>{STATUS_LABEL[task.status]}</span>
-      <span className="agent-token">{task.agentId}</span>
-      {task.worktree && <code className="branch" title={task.worktree.path}>{task.worktree.branch}</code>}
+      <span className="agent-token">@{task.agentId}</span>
+      {task.worktree && <code className="branch" title={task.worktree.path}>⎇ {task.worktree.branch}</code>}
     </div>
     <h3>{task.title}</h3>
     {task.usage && <p className="usage-line" title="Bu görevin tüm çalıştırmalarının toplamı">

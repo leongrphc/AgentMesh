@@ -3,7 +3,7 @@ import type React from "react";
 import { createRoot } from "react-dom/client";
 import type { DesktopAPI, DesktopReview, DesktopState } from "../src/desktop/contracts.js";
 import { Activity } from "./activity.js";
-import { ActivityBar, StatusBar } from "./ide-chrome.js";
+import { StatusBar } from "./ide-chrome.js";
 import { AgentCenter } from "./agent-center.js";
 import { PermissionPanel } from "./permission-panel.js";
 import { PlanDialog } from "./plan-dialog.js";
@@ -35,17 +35,30 @@ function Onboarding({ state, onCreate, onOpenFolder, disabled }: {
   state: DesktopState; onCreate: () => void; onOpenFolder: () => void; disabled: boolean;
 }) {
   const folder = state.demo ? "projenizin" : state.snapshot.project.workspaceRoot.split(/[\\/]/).pop();
-  return <section className="onboarding">
-    <h1>Ajanlara iş verin, siz yönetin.</h1>
-    <p className="lede">Her görev {folder} klasöründeki <code>.agentmesh/</code> altında, kendi dalında çalışır. Siz onaylamadan dosyalarınız değişmez.</p>
-    <ol className="route">
-      <li><b>Görevi yazın</b><span>Ne yapılacağını ve işin ne zaman bitmiş sayılacağını anlatın. Birbirine bağlı birden fazla görev ekleyebilirsiniz.</span></li>
-      <li><b>Ajanları başlatın</b><span>Bağımsız görevler farklı ajanlarda aynı anda çalışır; bağlı olanlar sırasını bekler.</span></li>
-      <li><b>İnceleyin ve uygulayın</b><span>Değişiklikleri satır satır görün, onaylayın, sonra <b>Projeme uygula</b> ile kendi dalınıza alın.</span></li>
-    </ol>
-    <div className="onboarding-actions">
-      <button className="primary" disabled={disabled} onClick={onCreate}>İlk görevi yaz</button>
-      {state.demo && <button disabled={disabled} onClick={onOpenFolder}>Kendi projenizi açın…</button>}
+  return <section className="onboarding launchpad">
+    <div className="launchpad-bar">
+      <span className="launchpad-dot" aria-hidden />
+      <span>agentmesh</span>
+      <span className="brand-version">v2.0</span>
+      <span className="launchpad-state">ready</span>
+    </div>
+    <div className="launchpad-body">
+      <div className="welcome-eyebrow">WORKTREE ORKESTRASYONU</div>
+      <h1>Ajanlara iş verin, siz yönetin.</h1>
+      <p className="lede">Her görev {folder} klasöründeki <code>.agentmesh/</code> altında, kendi dalında çalışır. Siz onaylamadan dosyalarınız değişmez.</p>
+      <ol className="route">
+        <li><b>Görevi yazın</b><span>Ne yapılacağını ve kabul kriterlerini tanımlayın. Bağımlı görevler sırayla bağlanır.</span></li>
+        <li><b>Ajanları başlatın</b><span>Bağımsız görevler farklı ajanlarda paralel çalışır; diğerleri onay bekler.</span></li>
+        <li><b>İnceleyin ve uygulayın</b><span>Değişiklikleri diff olarak görüp onaylayın, sonra <b>Projeme uygula</b> ile dalınıza alın.</span></li>
+      </ol>
+      <div className="onboarding-actions">
+        <button className="primary" disabled={disabled} onClick={onCreate}>İlk görevi yaz</button>
+        {state.demo && <button disabled={disabled} onClick={onOpenFolder}>Kendi projenizi açın…</button>}
+      </div>
+    </div>
+    <div className="launchpad-foot" aria-hidden>
+      <span><kbd>^B</kbd> Görev kuyruğu</span>
+      <span><kbd>^J</kbd> Terminal</span>
     </div>
   </section>;
 }
@@ -112,16 +125,26 @@ function App() {
     return !editorDirty || window.confirm("Kaydedilmemiş değişiklikler var. Yerel kurtarma kaydı mevcutsa dönüşte açılır. Yine de devam edilsin mi?");
   }
 
-  if (!state) return <main className="loading"><b>AgentMesh</b>
-    {!loaded ? <p>{error || "Çalışma alanı açılıyor…"}</p> : <section className="onboarding" data-testid="welcome">
-      <h1>Projenizi açın, çalışmaya başlayın.</h1>
-      <p className="lede">Proje klasörünüzü seçin. Görevlerinizi oluşturun, ajanların değişikliklerini inceleyip uygulayın.</p>
-      {error && <p role="alert" className="error">{error}</p>}
-      <div className="onboarding-actions">
-        <button className="primary" disabled={pending} onClick={() => void act(() => api.openFolder())}>Klasör aç…</button>
-        <button disabled={pending} onClick={() => void act(() => api.openConfig())}>Proje ayarlarını aç…</button>
-      </div>
-    </section>}
+  if (!state) return <main className="loading">
+    {!loaded ? <div className="loading-boot"><b>agentmesh <span className="brand-version">v2.0</span></b><p>{error || "Çalışma alanı açılıyor…"}</p></div>
+      : <section className="onboarding launchpad" data-testid="welcome">
+        <div className="launchpad-bar">
+          <span className="launchpad-dot" aria-hidden />
+          <span>agentmesh</span>
+          <span className="brand-version">v2.0</span>
+          <span className="launchpad-state">oturum bekleniyor</span>
+        </div>
+        <div className="launchpad-body">
+          <div className="welcome-eyebrow">ÇOKLU AJAN ÇALIŞMA ALANI</div>
+          <h1>Projenizi açın, çalışmaya başlayın.</h1>
+          <p className="lede">Proje klasörünüzü seçin. Görevlerinizi oluşturun, ajanların izole worktree değişikliklerini inceleyip uygulayın.</p>
+          {error && <p role="alert" className="error">{error}</p>}
+          <div className="onboarding-actions">
+            <button className="primary" disabled={pending} onClick={() => void act(() => api.openFolder())}>Klasör aç…</button>
+            <button disabled={pending} onClick={() => void act(() => api.openConfig())}>Proje ayarlarını aç…</button>
+          </div>
+        </div>
+      </section>}
   </main>;
 
   const { tasks, project } = state.snapshot;
@@ -166,36 +189,24 @@ function App() {
 
   return <div className="app" style={{ "--panel-h": `${panel ? panelHeight : 0}px` } as CSSProperties}>
     <TopBar state={state} api={api} pending={pending} ready={ready} blocked={!!contextPending} guard={canLeaveFile}
-      act={(action) => void act(action)} onStart={start} />
+      act={(action) => void act(action)} onStart={start}
+      sidebar={sidebar} panel={panel} onSidebar={() => setSidebar((value) => !value)} onPanel={() => setPanel((value) => !value)}
+      onAgents={() => setAgentCenter(true)} agentsNeedAttention={!state.demo && state.agents.some((agent) => !state.health[agent.id])} />
 
-    <div className={`layout ${sidebar ? "" : "no-sidebar"}`}>
-      <ActivityBar sidebar={sidebar} panel={panel} onSidebar={() => setSidebar((value) => !value)} onPanel={() => setPanel((value) => !value)}
-        onAgents={() => setAgentCenter(true)} agentsNeedAttention={!state.demo && state.agents.some((agent) => !state.health[agent.id])} />
+    <div className={`workbench ${sidebar ? "" : "no-sidebar"}`}>
       <TaskRail state={state} api={api} selected={task} pending={pending} onSelect={select}
         onCreate={() => setCreating(true)} onPlan={() => setPlanning(true)} act={(action) => void act(action)} />
 
-      <div className={`main-area ${panel ? "" : "panel-closed"}`}>
-        <div className="work-row">
-          <main className="editor-area" aria-label="Kod">
-            {!task ? <Onboarding state={state} disabled={state.busy || pending} onCreate={() => setCreating(true)}
-              onOpenFolder={() => { if (canLeaveFile()) void act(() => api.openFolder()); }} />
-              : <Suspense fallback={<p className="empty">Editör hazırlanıyor…</p>}>
-                <FileEditor key={`${project.id}:${project.workspaceRoot}:${task.id}:${task.worktree?.path ?? "repo"}`} taskId={task.id}
-                  scope={JSON.stringify([project.id, project.workspaceRoot, task.id, task.worktree?.path ?? "repo"])}
-                  api={api} busy={state.busy} onDirty={setEditorDirty} />
-              </Suspense>}
-          </main>
-          <aside className="inspector" aria-label="Görev denetçisi">
-            {banners}
-            {task ? <TaskDetail task={task} state={state} api={api} pending={pending} act={(action) => void act(action)}
-              onReview={() => void act(async () => setReview(await api.review(task.id)))} />
-              : <div className="inspector-empty"><b>Görev seçilmedi</b><p>Soldaki listeden bir görev seçin ya da yeni görev yazın.</p></div>}
-            {tasks.length > 1 && <details className="graph-panel">
-              <summary>Bağımlılık grafiği</summary>
-              <TaskGraph tasks={tasks} selected={task?.id} onSelect={select} />
-            </details>}
-          </aside>
-        </div>
+      <div className={`center-column ${panel ? "" : "panel-closed"}`}>
+        <main className="editor-pane pane" aria-label="Kod">
+          {!task ? <Onboarding state={state} disabled={state.busy || pending} onCreate={() => setCreating(true)}
+            onOpenFolder={() => { if (canLeaveFile()) void act(() => api.openFolder()); }} />
+            : <Suspense fallback={<p className="empty">Editör hazırlanıyor…</p>}>
+              <FileEditor key={`${project.id}:${project.workspaceRoot}:${task.id}:${task.worktree?.path ?? "repo"}`} taskId={task.id}
+                scope={JSON.stringify([project.id, project.workspaceRoot, task.id, task.worktree?.path ?? "repo"])}
+                api={api} busy={state.busy} onDirty={setEditorDirty} />
+            </Suspense>}
+        </main>
 
         <div className="panel-resizer" role="separator" aria-orientation="horizontal" aria-label="Alt paneli yeniden boyutlandır"
           aria-valuenow={panelHeight} tabIndex={0} onPointerDown={startResize}
@@ -204,14 +215,34 @@ function App() {
             if (event.key === "ArrowDown") { event.preventDefault(); resizePanel(panelHeight - 24); }
           }} />
 
-        <section className="bottom-panel" aria-label="Terminal ve akış">
+        <section className="terminal-dock pane" aria-label="Terminal">
           <Suspense fallback={<p className="empty">Terminal hazırlanıyor…</p>}>
             <TerminalPanel key={`${project.id}:${project.workspaceRoot}`} api={api} taskId={task?.id} busy={state.busy}
               available={state.demo || !!task?.worktree && !["running", "completed"].includes(task.status)} />
           </Suspense>
-          <Activity state={state} api={api} taskId={task?.id} tab={tab} onTab={setTab} />
         </section>
       </div>
+
+      <aside className="session-column" aria-label="Görev ve oturum">
+        <div className="inspector pane" aria-label="Görev denetçisi">
+          <div className="pane-bar">
+            <span className="pane-idx">04</span>
+            <span className="pane-title">Görev &amp; Onay</span>
+            {task && <code className="pane-meta">@{task.agentId}</code>}
+          </div>
+          <div className="inspector-scroll">
+            {banners}
+            {task ? <TaskDetail task={task} state={state} api={api} pending={pending} act={(action) => void act(action)}
+              onReview={() => void act(async () => setReview(await api.review(task.id)))} />
+              : <div className="inspector-empty"><b>Görev seçilmedi</b><p>Soldaki kuyruktan bir görev seçin ya da yeni görev yazın.</p></div>}
+            {tasks.length > 1 && <details className="graph-panel">
+              <summary>Bağımlılık grafiği</summary>
+              <TaskGraph tasks={tasks} selected={task?.id} onSelect={select} />
+            </details>}
+          </div>
+        </div>
+        <Activity state={state} api={api} taskId={task?.id} tab={tab} onTab={setTab} />
+      </aside>
     </div>
 
     <StatusBar state={state} />

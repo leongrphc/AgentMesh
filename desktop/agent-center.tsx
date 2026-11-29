@@ -28,16 +28,16 @@ export function AgentCenter({ state, api, onClose }: { state: DesktopState; api:
   }; }, [api]);
   const labels = { configured: "Yapılandırıldı", needs_login: "Giriş gerekli", needs_setup: "Bağlantı gerekli", installed: "CLI bulundu", unavailable: "Erişilemiyor" };
   return <dialog ref={dialog} className={`review-dialog agent-center${native ? " native-mode" : ""}`} aria-labelledby="agent-center-title" onCancel={close}>
-    <div className="review-header"><div><div className="eyebrow">BAĞLANTILAR</div><h2 id="agent-center-title">Ajan merkezi</h2></div><button aria-label="Ajan merkezini kapat" onClick={close}>×</button></div>
+    <div className="review-header"><div><div className="eyebrow">BAĞLANTILAR</div><h2 id="agent-center-title">Ajan merkezi</h2></div><div className="dialog-close-wrap"><kbd className="esc-hint" aria-hidden>ESC</kbd><button className="icon-button" aria-label="Ajan merkezini kapat" onClick={close}>×</button></div></div>
     <div className="review-content"><p className="agent-center-intro">Bağlantı kontrolü model çağırmaz; hesap kaydının bulunması model erişimi veya kota garantisi vermez.</p>
       {!state.demo && <ProjectSettings key={state.snapshot.project.id} state={state} api={api} />}
       {error && <p className="file-error" role="alert">{error}</p>}
-      {state.agents.map((agent) => { const health = state.health[agent.id]; return <article className="agent-card" key={agent.id}>
+      <div className="agent-grid">{state.agents.map((agent) => { const health = state.health[agent.id]; return <article className="agent-card" key={agent.id}>
         <div className="agent-card-header"><h3>{agent.id}</h3><span className={`health-status ${health?.status ?? "unchecked"}`}>{health ? labels[health.status] : "Kontrol edilmedi"}</span></div>
         <dl><dt>Sağlayıcı</dt><dd>{state.demo ? "Mock" : agent.provider}</dd><dt>Bağlantı</dt><dd>{state.demo ? "Yerel demo" : agent.provider === "copilot" ? "Native CLI / Official SDK" : agent.transport === "app-server" ? "CLI / App Server" : agent.transport === "server" ? "CLI / HTTP Server" : "CLI / exec"}</dd><dt>Model</dt><dd>{agent.model ?? (state.demo ? "Kullanılmaz" : "Sağlayıcı varsayılanı")}</dd>{agent.provider === "codex" && !state.demo && <><dt>Hesap / profil</dt><dd>{agent.codexHome ? state.codexProfiles.find((profile) => profile.path === agent.codexHome)?.name ?? agent.codexHome : "Varsayılan (~/.codex)"}</dd></>}<dt>Görev rolü</dt><dd>{agent.role ?? agent.id}</dd><dt>Araç izinleri</dt><dd>{agent.interactivePermissions ? "Kullanıcı kararı · tek istek" : "Etkileşimli izin desteklenmiyor"}</dd></dl>
         {health && <><p>{health.detail}</p><small>Son kontrol: {new Date(health.checkedAt).toLocaleString("tr-TR")}</small></>}
         <p>Proje mesajları: {agent.liveMessages ? "Aktif göreve canlı teslim desteklenir" : "Sonraki görev veya yeniden denemede teslim edilir"}.</p>
-      </article>; })}
+      </article>; })}</div>
       <AgentSettings state={state} api={api} />
       <section className="provider-test" aria-labelledby="provider-test-title">
         <h3 id="provider-test-title">Gerçek mesaj testi</h3>

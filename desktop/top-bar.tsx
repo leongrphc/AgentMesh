@@ -1,14 +1,16 @@
 import { useEffect, useRef } from "react";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
+import { ActivityBar } from "./ide-chrome.js";
 
 const SOURCE_LABEL: Record<DesktopState["source"], string> = { demo: "Demo", folder: "Git projesi", config: "Config projesi" };
 
-/** Two lines meeting at one stop: parallel branches merging, which is what the app does. */
 function Mark() {
-  return <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden>
-    <path d="M4 4 C4 12, 12 10, 12 20" />
-    <path d="M20 4 C20 12, 12 10, 12 20" />
-    <circle cx="12" cy="20" r="2.6" />
+  return <svg className="brand-mark" viewBox="0 0 16 16" aria-hidden>
+    <path d="M4 3v5c0 2.2 1.8 4 4 4" />
+    <path d="M12 3v5c0 2.2-1.8 4-4 4" />
+    <circle cx="4" cy="3" r="1.2" />
+    <circle cx="12" cy="3" r="1.2" />
+    <circle cx="8" cy="12" r="1.5" />
   </svg>;
 }
 
@@ -61,7 +63,7 @@ function ProjectMenu({ state, api, disabled, guard, act }: {
   </details>;
 }
 
-export function TopBar({ state, api, pending, ready, blocked, guard, act, onStart }: {
+export function TopBar({ state, api, pending, ready, blocked, guard, act, onStart, sidebar, panel, onSidebar, onPanel, onAgents, agentsNeedAttention }: {
   state: DesktopState;
   api: DesktopAPI;
   pending: boolean;
@@ -70,13 +72,22 @@ export function TopBar({ state, api, pending, ready, blocked, guard, act, onStar
   guard: () => boolean;
   act: (action: () => Promise<unknown>) => void;
   onStart: () => void;
+  sidebar: boolean;
+  panel: boolean;
+  onSidebar: () => void;
+  onPanel: () => void;
+  onAgents: () => void;
+  agentsNeedAttention: boolean;
 }) {
   const running = state.snapshot.tasks.filter((task) => task.status === "running").length;
   return <header className="topbar">
-    <div className="brand"><Mark /><span>AgentMesh</span></div>
-    <span className="topbar-divider" aria-hidden />
+    <div className="brand"><Mark /><span>agentmesh</span><span className="brand-version">v2.0</span></div>
+    <span className="topbar-slash" aria-hidden>/</span>
     <ProjectMenu state={state} api={api} disabled={state.busy || pending} guard={guard} act={act} />
     <span className={`mode-tag ${state.source}`}>{SOURCE_LABEL[state.source]}</span>
+    <ActivityBar sidebar={sidebar} panel={panel} onSidebar={onSidebar} onPanel={onPanel}
+      onAgents={onAgents} agentsNeedAttention={agentsNeedAttention} agentCount={state.agents.length} />
+    <span className="topbar-divider" aria-hidden />
     <div className={`topbar-status ${state.busy ? "live" : ""}`} role="status">
       <span className="status-light" />
       {state.busy ? `${running} ajan çalışıyor` : "Boşta"}
@@ -87,7 +98,8 @@ export function TopBar({ state, api, pending, ready, blocked, guard, act, onStar
         disabled={state.busy || state.planning || pending}
         title="Full Mode: araç izinleri, değişiklik onayı ve projeye uygulama otomatik. Çakışma ve başarısız testte durur."
         onClick={() => act(() => api.updateSettings({ ...state.snapshot.project.settings, fullMode: !state.snapshot.project.settings?.fullMode }))}>
-        {state.snapshot.project.settings?.fullMode ? "⚡ Full Mode açık" : "Full Mode kapalı"}
+        <span className="mode-dot" aria-hidden />
+        {state.snapshot.project.settings?.fullMode ? "Full Mode açık" : "Full Mode kapalı"}
       </button>
       {state.busy && <button disabled={pending} onClick={() => act(() => api.cancel())}>Durdur</button>}
       <button className="primary" data-testid="start" disabled={state.busy || !ready || pending || blocked} onClick={onStart}>

@@ -5,13 +5,71 @@ import type { DesktopAPI } from "../src/desktop/contracts.js";
 import type { TerminalInfo } from "../src/desktop/terminals.js";
 import "@xterm/xterm/css/xterm.css";
 
+const DARK_TERM_THEME = {
+  background: "#0c0d0f",
+  foreground: "#efeee9",
+  cursor: "#d97757",
+  cursorAccent: "#0c0d0f",
+  selectionBackground: "#d9775738",
+  black: "#16171a",
+  red: "#e0635a",
+  green: "#5fb882",
+  yellow: "#d9a441",
+  blue: "#7aa2f7",
+  magenta: "#b48ead",
+  cyan: "#56b6c2",
+  white: "#a9a8a2",
+  brightBlack: "#6c6c68",
+  brightRed: "#ea7f77",
+  brightGreen: "#78c998",
+  brightYellow: "#e3b65f",
+  brightBlue: "#93b5f9",
+  brightMagenta: "#c7a4c0",
+  brightCyan: "#74c5cf",
+  brightWhite: "#efeee9",
+};
+
+const LIGHT_TERM_THEME = {
+  background: "#fdfcf9",
+  foreground: "#1a1917",
+  cursor: "#c25735",
+  cursorAccent: "#fdfcf9",
+  selectionBackground: "#c257352e",
+  black: "#1a1917",
+  red: "#bf362c",
+  green: "#1f7a49",
+  yellow: "#9a6508",
+  blue: "#2d62a3",
+  magenta: "#7c4d8a",
+  cyan: "#0f7f91",
+  white: "#4e4b45",
+  brightBlack: "#7a766e",
+  brightRed: "#cf493f",
+  brightGreen: "#2b915a",
+  brightYellow: "#b07610",
+  brightBlue: "#3b74ba",
+  brightMagenta: "#915da0",
+  brightCyan: "#1792a6",
+  brightWhite: "#1a1917",
+};
+
 export function TerminalView({ info, api, visible, autoFocus = false }: { info: TerminalInfo; api: DesktopAPI; visible: boolean; autoFocus?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const fitRef = useRef<FitAddon>(undefined);
   const [error, setError] = useState("");
   useEffect(() => {
-    const terminal = new Terminal({ fontFamily: "Consolas, monospace", fontSize: 13, scrollback: 2000,
-      theme: { background: "#121d27", foreground: "#d8e4ee", cursor: "#78d2c6" }, allowProposedApi: false });
+    const lightMedia = window.matchMedia("(prefers-color-scheme: light)");
+    const terminal = new Terminal({
+      fontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
+      fontSize: 12.5,
+      lineHeight: 1.35,
+      cursorStyle: "bar",
+      scrollback: 2000,
+      theme: lightMedia.matches ? LIGHT_TERM_THEME : DARK_TERM_THEME,
+      allowProposedApi: false,
+    });
+    const onThemeChange = () => { terminal.options.theme = lightMedia.matches ? LIGHT_TERM_THEME : DARK_TERM_THEME; };
+    lightMedia.addEventListener("change", onThemeChange);
     const fit = new FitAddon(); fitRef.current = fit;
     terminal.loadAddon(fit); terminal.open(host.current!);
     if (autoFocus) terminal.focus();
@@ -44,7 +102,7 @@ export function TerminalView({ info, api, visible, autoFocus = false }: { info: 
       } catch (e) { fail(e); }
     }
     void poll();
-    return () => { live = false; clearTimeout(timer); observer.disconnect(); input.dispose(); resize.dispose(); terminal.dispose(); fitRef.current = undefined; };
+    return () => { live = false; clearTimeout(timer); lightMedia.removeEventListener("change", onThemeChange); observer.disconnect(); input.dispose(); resize.dispose(); terminal.dispose(); fitRef.current = undefined; };
   }, [api, info.id, autoFocus]);
   useEffect(() => { if (visible) fitRef.current?.fit(); }, [visible]);
   return <div hidden={!visible}><div className="terminal-screen" ref={host} />{error && <p role="alert" className="task-error">{error}</p>}</div>;

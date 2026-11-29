@@ -32,12 +32,12 @@ const smokeDataRoot = resolve(".agentmesh", "desktop-smoke", String(process.pid)
 
 /** Native window buttons drawn over the app's own title bar, coloured to match the active theme. */
 const titleBarOverlay = () => nativeTheme.shouldUseDarkColors
-  ? { color: "#1c202b", symbolColor: "#b5bacb", height: 40 }
-  : { color: "#ffffff", symbolColor: "#3f4555", height: 40 };
+  ? { color: "#111214", symbolColor: "#a9a8a2", height: 44 }
+  : { color: "#f7f5f0", symbolColor: "#4e4b45", height: 44 };
 
 async function createWindow() {
   window = new BrowserWindow({ width: 1440, height: 950, minWidth: 1024, minHeight: 640,
-    show: false, backgroundColor: nativeTheme.shouldUseDarkColors ? "#171a23" : "#eef0f4", title: "AgentMesh",
+    show: false, backgroundColor: nativeTheme.shouldUseDarkColors ? "#09090b" : "#e9e6de", title: "AgentMesh",
     // The renderer draws the title bar (project switcher, run controls); Windows keeps its own buttons.
     titleBarStyle: "hidden", titleBarOverlay: titleBarOverlay(),
     webPreferences: { preload: join(__dirname, "preload.cjs"), nodeIntegration: false,

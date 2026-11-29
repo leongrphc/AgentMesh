@@ -7,11 +7,11 @@ export const STATUS_LABEL: Record<TaskStatus, string> = {
   pending_review: "İnceleme bekliyor", cancelled: "İptal edildi", needs_review: "Kontrol gerekli",
 };
 
-/**
- * The rail is drawn as a line map: each agent is a coloured line, each task a stop on it.
- * The stop's shape carries the status (see .stop in style.css); the list ends at the
- * integration terminus where approved work waits to be applied to the project.
- */
+const STATUS_GLYPH: Record<TaskStatus, string> = {
+  pending: "○", running: "●", completed: "✓", failed: "×", blocked: "×",
+  pending_review: "◐", cancelled: "–", needs_review: "×",
+};
+
 export function TaskRail({ state, api, selected, pending, onSelect, onCreate, onPlan, act }: {
   state: DesktopState;
   api: DesktopAPI;
@@ -25,11 +25,12 @@ export function TaskRail({ state, api, selected, pending, onSelect, onCreate, on
   const { tasks } = state.snapshot;
   const done = tasks.filter((task) => task.status === "completed").length;
 
-  return <aside className="task-rail" aria-label="Görevler">
+  return <aside className="task-rail pane" aria-label="Görevler">
     <header className="rail-heading">
-      <div>
+      <div className="rail-title">
+        <span className="pane-idx">01</span>
         <h2>Görevler</h2>
-        <small>{tasks.length ? `${done} / ${tasks.length} tamamlandı` : "Henüz görev yok"}</small>
+        <small>{tasks.length ? `${done}/${tasks.length}` : "0"}</small>
       </div>
       <div className="rail-actions">
         <button className="small" data-testid="plan-tasks" disabled={state.busy || pending} onClick={onPlan} title="Bir hedefi ajan görevlere bölsün">Planla</button>
@@ -48,17 +49,17 @@ export function TaskRail({ state, api, selected, pending, onSelect, onCreate, on
         return <button key={task.id} style={laneStyle(state, task.agentId)}
           className={`task-row ${selected?.id === task.id ? "selected" : ""}`} onClick={() => onSelect(task.id)}>
           <span className={`task-symbol stop ${asking ? "asking" : task.status}`} aria-hidden>
-            {task.status === "completed" ? "✓" : ["failed", "blocked", "needs_review"].includes(task.status) ? "×" : ""}
+            {asking ? "!" : STATUS_GLYPH[task.status]}
           </span>
           <span className="task-title">
             <strong>{task.title}</strong>
-            <small><span className="agent-name">{task.agentId}</span>{waitsFor.length ? ` · ${waitsFor.join(", ")} sonrası` : ""}</small>
+            <small><span className="agent-name">@{task.agentId}</span>{waitsFor.length ? ` · ← ${waitsFor.join(", ")}` : ""}</small>
           </span>
           <span className={`status ${asking ? "asking" : task.status}`}>{asking ? "İzin bekliyor" : STATUS_LABEL[task.status]}</span>
         </button>;
       })}
       {!state.demo && !!tasks.length && <div className={`terminus ${state.integrationPending ? "waiting" : ""}`}>
-        <span className="stop terminus-stop" aria-hidden />
+        <span className="terminus-icon" aria-hidden>⎇</span>
         <span>
           <strong>Entegrasyon</strong>
           <small>{state.integrationPending ? `${state.integrationPending} onaylı commit uygulanmayı bekliyor` : "Projeyle güncel"}</small>

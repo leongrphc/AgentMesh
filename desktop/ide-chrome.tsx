@@ -7,25 +7,29 @@ function Icon({ children }: { children: ReactNode }) {
   return <svg viewBox="0 0 24 24" aria-hidden className="icon">{children}</svg>;
 }
 
-/** Leftmost strip, as in most IDEs: toggles the sidebar and bottom panel, opens the agent center. */
-export function ActivityBar({ sidebar, panel, onSidebar, onPanel, onAgents, agentsNeedAttention }: {
+/** Compact top-bar view switches and agent center trigger. */
+export function ActivityBar({ sidebar, panel, onSidebar, onPanel, onAgents, agentsNeedAttention, agentCount }: {
   sidebar: boolean;
   panel: boolean;
   onSidebar: () => void;
   onPanel: () => void;
   onAgents: () => void;
   agentsNeedAttention: boolean;
+  agentCount?: number;
 }) {
-  return <nav className="activity-bar" aria-label="Görünümler">
-    <button className={sidebar ? "on" : ""} aria-pressed={sidebar} title="Görevler (Ctrl+B)" aria-label="Görevler paneli" onClick={onSidebar}>
-      <Icon><path d="M6 3v18" /><circle cx="6" cy="7" r="2.2" /><circle cx="6" cy="17" r="2.2" /><path d="M11 7h8M11 17h8M11 12h5" /></Icon>
+  return <nav className="view-controls" aria-label="Görünümler">
+    <button type="button" className={sidebar ? "on" : ""} aria-pressed={sidebar} title="Görevler (Ctrl+B)" aria-label="Görevler paneli" onClick={onSidebar}>
+      <Icon><path d="M5 4v16" /><circle cx="5" cy="7.5" r="1.75" /><circle cx="5" cy="16.5" r="1.75" /><path d="M10 7.5h9M10 12h6M10 16.5h9" /></Icon>
+      <span>Görevler</span><kbd>^B</kbd>
     </button>
-    <button className={panel ? "on" : ""} aria-pressed={panel} title="Terminal ve akış (Ctrl+J)" aria-label="Alt panel" onClick={onPanel}>
-      <Icon><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 14h18M7 17.5h4" /></Icon>
+    <button type="button" className={panel ? "on" : ""} aria-pressed={panel} title="Terminal (Ctrl+J)" aria-label="Alt panel" onClick={onPanel}>
+      <Icon><rect x="3.5" y="4.5" width="17" height="15" rx="1.5" /><path d="M3.5 13.5h17M7 16.5h4.5" /></Icon>
+      <span>Terminal</span><kbd>^J</kbd>
     </button>
-    <span className="activity-spacer" />
-    <button data-testid="agent-center" title="Ajanlar ve bağlantılar" aria-label="Ajanlar" onClick={onAgents}>
-      <Icon><circle cx="9" cy="8" r="3" /><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5" /><path d="M16 5.5a3 3 0 0 1 0 5M17.5 14.3c1.6.7 2.7 2.3 3 4.7" /></Icon>
+    <button type="button" data-testid="agent-center" title="Ajanlar ve bağlantılar" aria-label="Ajanlar" onClick={onAgents}>
+      <Icon><circle cx="9" cy="8.5" r="2.75" /><path d="M4 18.5c.7-2.9 2.6-4.5 5-4.5s4.3 1.6 5 4.5" /><path d="M15.8 6a2.7 2.7 0 0 1 0 5M17.2 14.4c1.5.7 2.5 2.1 2.8 4.1" /></Icon>
+      <span>Ajanlar</span>
+      {agentCount !== undefined && <span className="pill-count">{agentCount}</span>}
       {agentsNeedAttention && <span className="badge" aria-label="Kontrol edilmemiş bağlantı" />}
     </button>
   </nav>;
@@ -60,5 +64,6 @@ export function StatusBar({ state }: { state: DesktopState }) {
     })()}
     <span className="sb-item">En fazla {state.maxParallel} paralel</span>
     {state.uncommittedChanges && <span className="sb-item sb-warn">Commit edilmemiş değişiklik</span>}
+    <span className="sb-item sb-keys" aria-hidden><kbd>^B</kbd> kuyruk · <kbd>^J</kbd> terminal</span>
   </footer>;
 }

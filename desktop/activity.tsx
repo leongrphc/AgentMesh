@@ -22,7 +22,7 @@ export function Activity({ state, api, taskId, tab, onTab }: {
     ["messages", "Mesajlar", state.historyCounts.messages],
   ];
 
-  return <section className="activity" aria-label="Proje etkinliği">
+  return <section className="activity pane" aria-label="Proje etkinliği">
     <div className="activity-header">
       <div role="tablist" aria-label="Proje kayıtları">
         {tabs.map(([id, label, count]) => <button key={id} role="tab" id={`tab-${id}`} aria-selected={tab === id}
