@@ -537,6 +537,11 @@ app.whenReady().then(async () => {
     return service.saveFile(taskId as string, path as string, content as string, digest as string);
   });
   handle("mesh:create-task", (task) => service.createTask(task as TaskDraft));
+  handle("mesh:update-task", (task) => service.updateTask(task as TaskDraft));
+  handle("mesh:delete-task", (taskId) => {
+    if (typeof taskId !== "string") throw new Error("Geçersiz görev kimliği");
+    service.deleteTask(taskId);
+  });
   handle("mesh:send-message", (message) => service.sendMessage(message as MessageDraft));
   handle("mesh:message-history", (projectId, workspaceRoot, taskId, before) => {
     if ([projectId, workspaceRoot].some(value => typeof value !== "string") || (taskId !== undefined && typeof taskId !== "string") || (before !== undefined && typeof before !== "number")) throw new Error("Geçersiz mesaj geçmişi isteği");

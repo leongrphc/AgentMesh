@@ -6,6 +6,8 @@ const DOMAIN_LABELS: Partial<Record<DomainEvent["type"], string>> = {
   "project.parallelism.updated": "Paralel ajan sayısı değişti",
   "project.settings.updated": "Proje ayarları güncellendi",
   "task.created": "Görev eklendi",
+  "task.updated": "Görev güncellendi",
+  "task.deleted": "Görev silindi",
   "task.worktree.prepared": "Ayrı çalışma alanı (worktree) hazırlandı",
   "task.worktree.removed": "Bitmiş görevin çalışma alanı temizlendi",
   "task.started": "Ajan çalışmaya başladı",
@@ -46,7 +48,7 @@ export function describeEvent(event: DomainEvent): string {
 
 export function eventTaskId(event: DomainEvent): string | undefined {
   if ("taskId" in event && typeof event.taskId === "string") return event.taskId;
-  return event.type === "task.created" ? event.task.id : undefined;
+  return event.type === "task.created" || event.type === "task.updated" ? event.task.id : undefined;
 }
 
 export function formatDuration(ms: number): string {

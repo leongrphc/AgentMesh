@@ -382,6 +382,22 @@ export class DesktopService {
     this.engine!.addTask(task);
   }
 
+  updateTask(draft: TaskDraft): void {
+    if (this.running) throw new Error("Görev düzenlemeden önce çalışmayı durdurun");
+    if (!draft || typeof draft !== "object" || Array.isArray(draft)) throw new Error("Geçersiz görev");
+    this.requireTask(draft.id);
+    const task = { id: draft.id, title: draft.title, instruction: draft.instruction, agentId: draft.agentId,
+      dependsOn: draft.dependsOn, allowedPaths: draft.allowedPaths, contextKeys: draft.contextKeys, model: draft.model, projectId: this.config!.projectId };
+    const tasks = this.state().snapshot.tasks.map((item) => (item.id === task.id ? task : item));
+    validate({ ...this.config!, tasks });
+    this.engine!.updateTask(task);
+  }
+
+  deleteTask(taskId: string): void {
+    if (this.running) throw new Error("Görev silmeden önce çalışmayı durdurun");
+    this.engine!.deleteTask(this.requireTask(taskId));
+  }
+
   sendMessage(message: MessageDraft): string {
     if (!this.config || !this.engine) throw new Error("Önce proje açın");
     return this.engine.sendMessage(this.config.projectId, message);

@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import type { TaskRecord, TaskStatus } from "../src/core/contracts.js";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
 import { laneStyle } from "./lanes.js";
@@ -14,7 +15,9 @@ const STATUS_GLYPH: Record<TaskStatus, string> = {
   pending_review: "◐", cancelled: "–", needs_review: "×",
 };
 
-export function TaskRail({ state, api, selected, pending, onSelect, onCreate, onPlan, act, locale = "tr" }: {
+type StatusFilter = "all" | "active" | "pending_review" | "pending" | "completed" | "attention";
+
+export function TaskRail({ state, api, selected, pending, onSelect, onCreate, onPlan, onPresets, act, locale = "tr" }: {
   state: DesktopState;
   api: DesktopAPI;
   selected?: TaskRecord;
@@ -22,20 +25,41 @@ export function TaskRail({ state, api, selected, pending, onSelect, onCreate, on
   onSelect: (id: string) => void;
   onCreate: () => void;
   onPlan: () => void;
+  onPresets?: () => void;
   act: (action: () => Promise<unknown>) => void;
   locale?: LocalePreference;
 }) {
   const { tasks } = state.snapshot;
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [agentFilter, setAgentFilter] = useState("all");
   const done = tasks.filter((task) => task.status === "completed").length;
+
+  const filteredTasks = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return tasks.filter((task) => {
+      if (agentFilter !== "all" && task.agentId !== agentFilter) return false;
+      if (statusFilter === "active" && task.status !== "running" && !state.permissions.some((req) => req.taskId === task.id)) return false;
+      if (statusFilter === "pending_review" && task.status !== "pending_review") return false;
+      if (statusFilter === "pending" && task.status !== "pending") return false;
+      if (statusFilter === "completed" && task.status !== "completed") return false;
+      if (statusFilter === "attention" && !["failed", "blocked", "needs_review", "cancelled"].includes(task.status)) return false;
+      if (q && !task.title.toLowerCase().includes(q) && !task.id.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [agentFilter, query, state.permissions, statusFilter, tasks]);
+
+  const filtering = !!query.trim() || statusFilter !== "all" || agentFilter !== "all";
 
   return <aside className="task-rail pane" aria-label="Görevler">
     <header className="rail-heading">
       <div className="rail-title">
         <span className="pane-idx">01</span>
         <h2>{t(locale, "rail.title")}</h2>
-        <small>{tasks.length ? `${done}/${tasks.length}` : "0"}</small>
+        <small>{tasks.length ? (filtering ? `${filteredTasks.length}/${tasks.length}` : `${done}/${tasks.length}`) : "0"}</small>
       </div>
       <div className="rail-actions">
+        {onPresets && <button className="small" data-testid="workflow-presets" disabled={state.busy || pending} onClick={onPresets} title="Hazır çoklu ajan iş akışı şablonları">Şablon</button>}
         <button className="small" data-testid="plan-tasks" disabled={state.busy || pending} onClick={onPlan} title="Bir hedefi ajan görevlere bölsün">{t(locale, "rail.plan")}</button>
         <button className="primary small" data-testid="create-task" disabled={state.busy || pending} onClick={onCreate}>{t(locale, "rail.newTask")}</button>
       </div>
@@ -45,8 +69,30 @@ export function TaskRail({ state, api, selected, pending, onSelect, onCreate, on
       {tasks.map((task) => <span key={task.id} className={`meter-cell ${task.status}`} style={laneStyle(state, task.agentId)} />)}
     </div>}
 
+    {!!tasks.length && <div className="rail-filters">
+      <input type="search" value={query} aria-label="Görevlerde ara" placeholder="Kuyrukta filtrele…"
+        onChange={(event) => setQuery(event.target.value)} />
+      <div className="rail-filters-row">
+        <select aria-label="Duruma göre filtrele" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}>
+          <option value="all">Tüm durumlar</option>
+          <option value="active">Çalışıyor</option>
+          <option value="pending_review">İnceleme bekliyor</option>
+          <option value="pending">Sırada</option>
+          <option value="completed">Tamamlandı</option>
+          <option value="attention">Hata / Engelli</option>
+        </select>
+        <select aria-label="Ajana göre filtrele" value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)}>
+          <option value="all">Tüm ajanlar</option>
+          {state.agents.map((agent) => <option key={agent.id} value={agent.id}>@{agent.id}</option>)}
+        </select>
+        {filtering && <button type="button" title="Filtreyi sıfırla" aria-label="Filtreyi temizle"
+          onClick={() => { setQuery(""); setStatusFilter("all"); setAgentFilter("all"); }}>×</button>}
+      </div>
+    </div>}
+
     <div className="task-list">
-      {tasks.map((task) => {
+      {filtering && !filteredTasks.length && <div className="empty">Filtreyle eşleşen görev yok.</div>}
+      {filteredTasks.map((task) => {
         const asking = state.permissions.some((request) => request.taskId === task.id);
         const waitsFor = task.dependsOn.map((id) => tasks.find((other) => other.id === id)?.title ?? id);
         return <button key={task.id} style={laneStyle(state, task.agentId)}

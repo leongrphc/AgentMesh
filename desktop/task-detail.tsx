@@ -40,17 +40,22 @@ function nextStep(task: TaskRecord, busy: boolean): string | undefined {
   }
 }
 
-export function TaskDetail({ task, state, api, pending, act, onReview }: {
+export function TaskDetail({ task, state, api, pending, act, onReview, onEdit, onDuplicate, onDelete }: {
   task: TaskRecord;
   state: DesktopState;
   api: DesktopAPI;
   pending: boolean;
   act: (action: () => Promise<unknown>) => void;
   onReview: () => void;
+  onEdit?: (task: TaskRecord) => void;
+  onDuplicate?: (task: TaskRecord) => void;
+  onDelete?: (taskId: string) => void;
 }) {
   const { project, tasks } = state.snapshot;
   const hint = nextStep(task, state.busy);
   const waitsFor = task.dependsOn.map((id) => tasks.find((other) => other.id === id)?.title ?? id);
+  const editablePending = task.status === "pending" && !task.worktree && !task.usage;
+  const hasDependents = tasks.some((other) => other.id !== task.id && other.dependsOn.includes(task.id));
 
   return <section className="task-detail" aria-label="Seçili görev" style={laneStyle(state, task.agentId)}>
     <div className="detail-head">
@@ -70,6 +75,11 @@ export function TaskDetail({ task, state, api, pending, act, onReview }: {
     {hint && <p className={`next-step ${task.status}`}>{hint}</p>}
     <div className="detail-actions">
       {task.worktree && task.status !== "running" && <button className={task.status === "pending_review" ? "primary" : ""} disabled={pending} onClick={onReview}>Değişiklikleri incele</button>}
+      {editablePending && onEdit && <button disabled={state.busy || pending} onClick={() => onEdit(task)}>Düzenle</button>}
+      {onDuplicate && <button disabled={state.busy || pending} onClick={() => onDuplicate(task)}>Çoğalt</button>}
+      {editablePending && onDelete && <button disabled={state.busy || pending || hasDependents}
+        title={hasDependents ? "Bu göreve bağımlı başka görevler var" : "Bekleyen görevi sil"}
+        onClick={() => { if (window.confirm(`"${task.title}" görevi silinsin mi?`)) onDelete(task.id); }}>Sil</button>}
       {["running", "pending"].includes(task.status) && <button disabled={pending} onClick={() => act(() => api.cancel(task.id))}>Görevi iptal et</button>}
       {["failed", "cancelled", "blocked", "needs_review"].includes(task.status) && <button disabled={state.busy || pending} onClick={() => act(() => api.retry(task.id))}>Yeniden sıraya al</button>}
     </div>

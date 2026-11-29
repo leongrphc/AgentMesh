@@ -22,8 +22,7 @@ import type {
 import type { EventStore } from "./journal.js";
 import type { WorktreeManager } from "./worktrees.js";
 import { MergeConflictError } from "./worktrees.js";
-import { validateTaskModel, type AgentConfig } from "./config.js";
-import { validate } from "./config.js";
+import { orderTasks, validate, validateTaskModel, type AgentConfig } from "./config.js";
 import { validateAgentEdit } from "./agent-settings.js";
 import { normalizeTestReports } from "./test-reports.js";
 import { runTestCommand } from "./test-runner.js";
@@ -295,6 +294,50 @@ export class Orchestrator {
       }
     }
     this.emit({ type: "task.created", task: structuredClone(task) });
+  }
+
+  updateTask(task: AgentTask): void {
+    if (this.controllers.size) throw new Error("Görev düzenlemeden önce çalışan görevleri durdurun");
+    const existing = this.requireTask(task.id);
+    if (existing.projectId !== task.projectId) throw new Error("Görev başka projeye ait");
+    if (existing.status !== "pending" || existing.worktree || existing.usage) {
+      throw new Error("Yalnızca henüz başlamamış bekleyen görevler düzenlenebilir");
+    }
+    validateContextKeys(task.contextKeys);
+    validateTaskModel(task.model);
+    if (!this.adapters.has(task.agentId)) throw new Error(`Ajan kayıtlı değil: ${task.agentId}`);
+    if (typeof task.title !== "string" || !task.title.trim() || typeof task.instruction !== "string" || !task.instruction.trim()) {
+      throw new Error("Görev başlığı ve talimatı zorunlu");
+    }
+    if (!Array.isArray(task.allowedPaths) || !task.allowedPaths.length || task.allowedPaths.some((p) => typeof p !== "string" || !p.trim())) {
+      throw new Error("En az bir izinli dosya deseni zorunlu");
+    }
+    if (task.dependsOn.includes(task.id)) throw new Error("Görev kendisine bağımlı olamaz");
+    if (new Set(task.dependsOn).size !== task.dependsOn.length) throw new Error("Tekrarlanan görev bağımlılığı");
+    for (const dependencyId of task.dependsOn) {
+      const dependency = this.tasks.get(dependencyId);
+      if (!dependency || dependency.projectId !== task.projectId) throw new Error(`Geçersiz bağımlılık: ${dependencyId}`);
+    }
+    const projectTasks = [...this.tasks.values()]
+      .filter((item) => item.projectId === task.projectId)
+      .map((item) => (item.id === task.id ? task : item));
+    orderTasks(projectTasks);
+    this.emit({ type: "task.updated", projectId: task.projectId, task: structuredClone(task) });
+  }
+
+  deleteTask(taskId: string): void {
+    if (this.controllers.size) throw new Error("Görev silmeden önce çalışan görevleri durdurun");
+    const existing = this.requireTask(taskId);
+    if (existing.status !== "pending" || existing.worktree || existing.usage) {
+      throw new Error("Yalnızca henüz başlamamış bekleyen görevler silinebilir");
+    }
+    const dependents = [...this.tasks.values()].filter(
+      (item) => item.projectId === existing.projectId && item.id !== taskId && item.dependsOn.includes(taskId),
+    );
+    if (dependents.length) {
+      throw new Error("Bu göreve bağımlı başka görevler var; önce bağımlılıkları güncelleyin");
+    }
+    this.emit({ type: "task.deleted", projectId: existing.projectId, taskId });
   }
 
   contextHistoryPage(projectId: string, key: string, before?: number): import("./contracts.js").ContextHistoryPage {
@@ -855,6 +898,22 @@ export class Orchestrator {
           ...(event.task.contextKeys === undefined ? {} : { contextKeys: [...event.task.contextKeys] }),
           status: "pending",
         });
+        break;
+      case "task.updated": {
+        const current = this.requireTask(event.task.id);
+        current.title = event.task.title;
+        current.instruction = event.task.instruction;
+        current.agentId = event.task.agentId;
+        current.model = event.task.model;
+        current.dependsOn = [...event.task.dependsOn];
+        current.allowedPaths = [...event.task.allowedPaths];
+        if (event.task.contextKeys === undefined) delete current.contextKeys;
+        else current.contextKeys = [...event.task.contextKeys];
+        break;
+      }
+      case "task.deleted":
+        this.tasks.delete(event.taskId);
+        this.packageCounts.delete(event.taskId);
         break;
       case "task.started":
         this.requireTask(event.taskId).status = "running";

@@ -291,6 +291,11 @@ body.resizing, body.resizing * { cursor: row-resize !important; user-select: non
 .rail-actions button { padding: 2px 8px; font-size: 11px; }
 
 .rail-meter { display: flex; gap: 2px; padding: 6px 8px 2px; flex-shrink: 0; }
+.rail-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; padding: 4px 8px 2px; flex-shrink: 0; }
+.rail-filters input { grid-column: 1 / -1; font: 11.5px var(--fm); padding: 3px 7px; }
+.rail-filters select { font: 11px var(--fm); padding: 2px 5px; }
+.rail-filters-row { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr auto; gap: 4px; }
+.rail-filters-row button { padding: 2px 6px; font: 11px var(--fm); }
 .meter-cell { flex: 1; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--lane) 22%, transparent); }
 .meter-cell.completed { background: var(--lane); }
 .meter-cell.running, .meter-cell.pending_review { background: color-mix(in srgb, var(--lane) 62%, transparent); }

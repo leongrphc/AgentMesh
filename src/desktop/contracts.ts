@@ -99,6 +99,8 @@ export interface DesktopAPI {
   readFile(taskId: string, path: string): Promise<WorkspaceFile>;
   saveFile(taskId: string, path: string, content: string, digest: string): Promise<WorkspaceFile>;
   createTask(task: TaskDraft): Promise<void>;
+  updateTask(task: TaskDraft): Promise<void>;
+  deleteTask(taskId: string): Promise<void>;
   saveAgent(agent: AgentConfig): Promise<void>;
   setParallelism(value: number): Promise<void>;
   decidePermission(requestId: string, executionId: string, digest: string, decision: PermissionDecision): Promise<void>;

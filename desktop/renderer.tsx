@@ -22,6 +22,7 @@ const TaskForm = lazy(() => import("./task-form.js").then((module) => ({ default
 const PreferencesDialog = lazy(() => import("./preferences-dialog.js").then((module) => ({ default: module.PreferencesDialog })));
 const CommandPalette = lazy(() => import("./command-palette.js").then((module) => ({ default: module.CommandPalette })));
 const SearchPanel = lazy(() => import("./search-panel.js").then((module) => ({ default: module.SearchPanel })));
+const WorkflowPresets = lazy(() => import("./workflow-presets.js").then((module) => ({ default: module.WorkflowPresets })));
 
 declare global { interface Window { agentmesh: DesktopAPI } }
 
@@ -82,6 +83,8 @@ function App() {
   const [editorDirty, setEditorDirty] = useState(false);
   const [mergeDirty, setMergeDirty] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [taskModal, setTaskModal] = useState<{ mode: "create" | "edit"; initial?: import("../src/desktop/contracts.js").TaskDraft }>();
+  const [presetsOpen, setPresetsOpen] = useState(false);
   const [agentCenter, setAgentCenter] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
@@ -219,7 +222,8 @@ function App() {
 
     <div className={`workbench ${sidebar ? "" : "no-sidebar"}`}>
       <TaskRail state={state} api={api} selected={task} pending={pending} onSelect={select} locale={locale}
-        onCreate={() => setCreating(true)} onPlan={() => setPlanning(true)} act={(action) => void act(action)} />
+        onCreate={() => setCreating(true)} onPlan={() => setPlanning(true)} onPresets={() => setPresetsOpen(true)}
+        act={(action) => void act(action)} />
 
       <div className={`center-column ${panel ? "" : "panel-closed"}`}>
         <main className="editor-pane pane" aria-label="Kod">
@@ -258,7 +262,18 @@ function App() {
           <div className="inspector-scroll">
             {banners}
             {task ? <TaskDetail task={task} state={state} api={api} pending={pending} act={(action) => void act(action)}
-              onReview={() => void act(async () => setReview(await api.review(task.id)))} />
+              onReview={() => void act(async () => setReview(await api.review(task.id)))}
+              onEdit={(item) => setTaskModal({ mode: "edit", initial: {
+                id: item.id, title: item.title, instruction: item.instruction, agentId: item.agentId,
+                ...(item.model ? { model: item.model } : {}), dependsOn: item.dependsOn,
+                allowedPaths: item.allowedPaths, ...(item.contextKeys !== undefined ? { contextKeys: item.contextKeys } : {}),
+              } })}
+              onDuplicate={(item) => setTaskModal({ mode: "create", initial: {
+                id: "", title: `${item.title} (kopya)`, instruction: item.instruction, agentId: item.agentId,
+                ...(item.model ? { model: item.model } : {}), dependsOn: item.dependsOn,
+                allowedPaths: item.allowedPaths, ...(item.contextKeys !== undefined ? { contextKeys: item.contextKeys } : {}),
+              } })}
+              onDelete={(taskId) => void act(async () => { await api.deleteTask(taskId); if (selected === taskId) setSelected(""); })} />
               : <div className="inspector-empty"><b>{t(locale, "inspector.emptyTitle")}</b><p>{t(locale, "inspector.emptyBody")}</p></div>}
             {tasks.length > 1 && <details className="graph-panel">
               <summary>{t(locale, "inspector.dag")}</summary>
@@ -283,8 +298,16 @@ function App() {
           try { if (await api.approve(review.taskId, review.inspection.digest)) setReview(undefined); }
           catch (approveError) { setReview(await api.review(review.taskId)); throw approveError; }
         })} />}
-      {creating && <TaskForm state={state} api={api} onClose={() => setCreating(false)}
-        onCreate={async (draft) => { await api.createTask(draft); setState(await api.state()); setSelected(draft.id); }} />}
+      {(creating || taskModal) && <TaskForm state={state} api={api} mode={taskModal?.mode ?? "create"} initial={taskModal?.initial}
+        onClose={() => { setCreating(false); setTaskModal(undefined); }}
+        onCreate={async (draft) => {
+          if (taskModal?.mode === "edit") await api.updateTask(draft);
+          else await api.createTask(draft);
+          setState(await api.state());
+          setSelected(draft.id);
+        }} />}
+      {presetsOpen && <WorkflowPresets state={state} api={api} onClose={() => setPresetsOpen(false)}
+        onCreated={async (firstId) => { setPresetsOpen(false); setState(await api.state()); setSelected(firstId); }} />}
       {planning && <PlanDialog state={state} api={api} onClose={() => setPlanning(false)}
         onCreated={async (id) => { setPlanning(false); setState(await api.state()); setSelected(id); }} />}
       {agentCenter && <AgentCenter state={state} api={api} onClose={() => setAgentCenter(false)} />}
@@ -295,6 +318,7 @@ function App() {
         onOpenFile={(path) => { if (task) setOpenTarget({ taskId: task.id, path, seq: (openTarget?.seq ?? 0) + 1 }); }}
         actions={[
           { id: "new-task", label: "Yeni görev oluştur", disabled: state.busy || pending, run: () => setCreating(true) },
+          { id: "workflow-presets", label: "İş akışı şablonları", disabled: state.busy || pending, run: () => setPresetsOpen(true) },
           { id: "plan", label: "Hedefi ajanlara planlat", disabled: state.busy || pending, run: () => setPlanning(true) },
           { id: "start", label: "Ajanları başlat", disabled: state.busy || !ready || pending || !!contextPending, run: start },
           { id: "stop", label: "Çalışan ajanları durdur", disabled: !state.busy || pending, run: () => void act(() => api.cancel()) },

@@ -201,6 +201,8 @@ export type DomainEvent =
   | { type: "permission.requested"; projectId: string; taskId: string; executionId: string; requestId: string; provider: string; kind: "command" | "file"; digest: string; expiresAt: string }
   | { type: "permission.resolved"; projectId: string; taskId: string; executionId: string; requestId: string; decision: PermissionDecision; source: PermissionSource }
   | { type: "task.created"; task: AgentTask }
+  | { type: "task.updated"; projectId: string; task: AgentTask }
+  | { type: "task.deleted"; projectId: string; taskId: string }
   | { type: "task.started"; projectId: string; taskId: string }
   | { type: "task.context.prepared"; projectId: string; taskId: string; package: ContextPackage }
   | { type: "task.completed"; projectId: string; taskId: string; summary: string; tests?: TestReport[] }
