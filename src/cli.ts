@@ -195,7 +195,14 @@ async function main(): Promise<void> {
   } finally { journal.close(); }
 }
 
-main().catch((error: unknown) => {
-  console.error(safeLog(error instanceof Error ? error.message : String(error)));
-  process.exitCode = 1;
-});
+const argv = process.argv.slice(2);
+// Legacy JSON mode stays for config files and scripts; everything else is the agentmesh harness.
+if (argv.includes("--config") || argv.includes("--verify-archive")) {
+  main().catch((error: unknown) => {
+    console.error(safeLog(error instanceof Error ? error.message : String(error)));
+    process.exitCode = 1;
+  });
+} else {
+  const { runCli } = await import("./harness/cli.js");
+  process.exitCode = await runCli(argv);
+}

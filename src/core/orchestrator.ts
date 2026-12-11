@@ -24,7 +24,7 @@ import type { EventStore } from "./journal.js";
 import type { WorktreeManager } from "./worktrees.js";
 import { MergeConflictError } from "./worktrees.js";
 import { orderTasks, validate, validateTaskModel, type AgentConfig } from "./config.js";
-import { validateAgentEdit } from "./agent-settings.js";
+import { sameAgents, validateAgentEdit } from "./agent-settings.js";
 import { normalizeTestReports } from "./test-reports.js";
 import { runTestCommand } from "./test-runner.js";
 import { ExecutionInbox, validateMessageDraft } from "./inbox.js";
@@ -93,7 +93,7 @@ export class Orchestrator {
   private readonly adapters = new Map<string, AgentAdapter>();
   private readonly agentSettings = new Map<string, AgentConfig[]>();
   /** Last config-file agents seen per project; only used to skip no-op reconfiguration events. */
-  private readonly agentSources = new Map<string, string>();
+  private readonly agentSources = new Map<string, AgentConfig[]>();
   private readonly controllers = new Map<string, AbortController>();
   private readonly subscribers = new Set<(notice: OrchestratorNotice) => void>();
   private readonly permissions: PermissionBroker;
@@ -218,7 +218,8 @@ export class Orchestrator {
     const current = this.agentSettings.get(projectId);
     for (const agent of agents) validateAgentEdit(current ?? [], agent, snapshot.tasks);
     // Reopening a project re-applies the same agents; journaling that every time only adds noise.
-    if (current && JSON.stringify(current) === JSON.stringify(agents) && this.agentSources.get(projectId) === JSON.stringify(sourceAgents)) return;
+    const previousSources = this.agentSources.get(projectId);
+    if (current && previousSources && sameAgents(current, agents) && sameAgents(previousSources, sourceAgents)) return;
     this.emit({ type: "project.agents.configured", projectId, agents: structuredClone(agents), sourceAgents: structuredClone(sourceAgents) });
   }
 
@@ -989,7 +990,7 @@ export class Orchestrator {
         break;
       case "project.agents.configured":
         this.agentSettings.set(event.projectId, structuredClone(event.agents));
-        this.agentSources.set(event.projectId, JSON.stringify(event.sourceAgents));
+        this.agentSources.set(event.projectId, structuredClone(event.sourceAgents));
         break;
       case "project.settings.updated":
         this.projects.get(event.projectId)!.settings = { ...event.settings };

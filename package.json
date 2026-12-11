@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "description": "Hibrit çoklu ajan IDE'si için ilk orkestrasyon çekirdeği",
+  "bin": {
+    "agentmesh": "bin/agentmesh.mjs"
+  },
   "scripts": {
+    "agentmesh": "tsx src/cli.ts",
     "demo": "tsx src/demo.ts",
     "live": "tsx src/cli.ts",
     "test": "tsx --test tests/*.test.ts",
