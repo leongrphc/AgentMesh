@@ -63,7 +63,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## Faz 2c backlog
 
 - [x] 23. CHANGELOG: faz 2b maddeleri (tek örnek, CLI paketi, plan dışa/içe aktarma, stdin, ipucu aksiyonu).
-- [ ] 24. CLI: `agentmesh settings [get|set key=value…]` — testCommand, autoContinue, maxCostUsd, maxTokens, taskTimeoutSec, autoReviewAgentId; orkestratör doğrulaması; `--json`. Bütçe şu an yalnız masaüstünden ayarlanabiliyor.
+- [x] 24. CLI: `agentmesh settings [get|set key=value…]` — testCommand, autoContinue, maxCostUsd, maxTokens, taskTimeoutSec, autoReviewAgentId; orkestratör doğrulaması; `--json`. Bütçe şu an yalnız masaüstünden ayarlanabiliyor.
 - [ ] 25. CLI: `status` bütçe satırı (sınır varsa yüzde + çubuk; `usage` ile aynı hesap) ve `--json`'da `budget`.
 - [ ] 26. Masaüstü welcome: artık var olmayan son proje klasörünü gri göster, "Listeden kaldır" düğmesi (IPC, yalnız kayıtlı yollar).
 - [ ] 27. Masaüstü "Ne yapmalı" ipucu ve aksiyon düğmesi UI dili İngilizceyken İngilizce (desktop/i18n.ts; sınıflandırıcı türü üzerinden).
@@ -76,6 +76,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 02:47 — #24 `agentmesh settings get|set|unset` (tip ayrıştırma, orkestratör aralık kontrolü, izin kuralları yalnız masaüstünde); 244/244.
 - 2026-12-12 02:45 — Faz 2c (23–27) eklendi; #23 CHANGELOG faz 2b.
 - 2026-12-12 02:45 — #22 `import -` (stdin); `export | import -` gerçek boru ile iki geçici projede denendi; 242/242.
 - 2026-12-12 02:43 — #21 palette "Planı dışa aktar…/Plan içe aktar…" (IPC + dialoglar); plan mantığı DesktopService'e (CLI de onu kullanıyor), geri alma testli; 241/241, smoke yeşil. Dialog akışı elle denenmedi.
@@ -107,7 +108,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T02:45:55+03:00
+Heartbeat: 2026-12-12T02:46:51+03:00
 
 ## Durum
 
