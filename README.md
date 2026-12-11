@@ -62,7 +62,24 @@ Uygulama son projenizi yeniden açar; kayıtlı proje yoksa karşılama ekranın
 5. Görev inceleme beklediğinde **Değişiklikleri incele → Onayla ve birleştir** yolunu izleyin. Onaylı işler `agentmesh/integration-…` dalında birikir.
 6. **Projeme uygula** ile entegrasyon sonucunu projenizin açık dalına alın. Çakışmada otomatik uygulama durur; değişiklikler zorla birleştirilmez.
 
-Proje verileri seçtiğiniz klasörün `.agentmesh/` dizininde tutulur. AgentMesh bu dizini `.git/info/exclude` ile Git’ten gizler. `Ctrl+B` görev panelini, `Ctrl+J` alt paneli açıp kapatır.
+Proje verileri seçtiğiniz klasörün `.agentmesh/` dizininde tutulur. AgentMesh bu dizini `.git/info/exclude` ile Git’ten gizler. `Ctrl+K` komut paleti, `Ctrl+N` yeni görev, `Ctrl+B` kenar çubuğu, `Ctrl+J` terminal, `Ctrl+P` dosya arama.
+
+### Komut satırı: `agentmesh`
+
+Aynı orkestratör terminalden de kullanılır. CLI, masaüstü uygulamasıyla aynı proje verisini okur; terminalde eklenen görev uygulamada görünür (ikisinde aynı anda çalıştırmayın).
+
+```powershell
+npm link                      # bir kez: agentmesh komutunu kurar (ya da: npm run agentmesh -- <komut>)
+cd C:\projem
+agentmesh init                # klasörü projeye çevirir, Git yoksa başlatır
+agentmesh task add "Çarpma ekle" -m "math.ts dosyasına multiply ekle" -a claude
+agentmesh run --allow-files   # canlı etkinlik; dosya düzenlemelerine izin, komutları reddet
+agentmesh review carpma-ekle --diff
+agentmesh approve carpma-ekle
+agentmesh apply               # entegrasyon dalını çalışma dalına uygula
+```
+
+Diğer komutlar: `status`, `tasks`, `task show|retry|assign|rm`, `plan "<hedef>" [--yes]`, `changes <id> "<geri bildirim>"`, `commit`, `log`, `agents [check]`, `doctor`, `demo`. Her komut `--json` ile makine okunur çıktı verir. `run` izinleri varsayılan olarak etkileşimli sorar; `--yes` hepsine izin verir, `--full` Full Mode'u açar. Ayrıntılar: [docs/cli.md](docs/cli.md).
 
 ### Sağlayıcılar
 
@@ -106,8 +123,9 @@ Normal modda onay kullanıcıdan gelir; Full Mode desteklenen adımları otomati
 | `npm test` | Otomatik testleri çalıştırır; gerçek model çağırmaz. |
 | `npm run typecheck` | TypeScript tip kontrolü yapar. |
 | `npm run desktop:smoke` | Gerçek Electron penceresinde arayüz smoke testi; model çağırmaz. |
-| `npm run demo` | CLI üzerinden yerel demo çalıştırır. |
-| `npm run live -- --config <dosya>` | Config tabanlı CLI çalıştırması. |
+| `npm run agentmesh -- <komut>` | `agentmesh` CLI'sini çalıştırır (`npm link` sonrası doğrudan `agentmesh`). |
+| `npm run demo` | Eski konsol demosunu çalıştırır; `agentmesh demo` aynı akışı özetler. |
+| `npm run live -- --config <dosya>` | Config tabanlı eski JSON CLI modu. |
 | `npm run e2e:claude` | Gerçek Claude ile görev → inceleme → birleştirme testi. |
 | `npm run e2e:codex -- codex1` | Gerçek Codex ile test; profil adı isteğe bağlıdır. |
 | `npm run e2e:team -- claude codex:codex1` | İki paralel ajan ve sonuçlarına bağlı üçüncü görev. |
@@ -177,7 +195,24 @@ The app reopens your last project, or shows a welcome screen when no saved proje
 5. When a task awaits review, use **Değişiklikleri incele → Onayla ve birleştir** (Review changes → Approve and merge). Approved work accumulates in an `agentmesh/integration-…` branch.
 6. Click **Projeme uygula** (Apply to my project) to bring the integration result into your current project branch. Conflicts stop automatic application; changes are never force-merged.
 
-Project data lives in the selected folder’s `.agentmesh/` directory, excluded from Git through `.git/info/exclude`. `Ctrl+B` toggles the task panel; `Ctrl+J` toggles the bottom panel. The labels above reflect the current Turkish UI.
+Project data lives in the selected folder’s `.agentmesh/` directory, excluded from Git through `.git/info/exclude`. `Ctrl+K` opens the command palette, `Ctrl+N` a new task, `Ctrl+B` toggles the sidebar, `Ctrl+J` the terminal, `Ctrl+P` file search. The labels above reflect the current Turkish UI.
+
+### Command line: `agentmesh`
+
+The same orchestrator runs from the terminal. The CLI shares project data with the desktop app, so a task added in the terminal shows up in the app (do not run both at once).
+
+```powershell
+npm link                      # once: installs the agentmesh command (or: npm run agentmesh -- <command>)
+cd C:\my-project
+agentmesh init                # turns the folder into a project, initialising Git if needed
+agentmesh task add "Add multiply" -m "Add multiply to math.ts" -a claude
+agentmesh run --allow-files   # live activity; allow file edits, deny commands
+agentmesh review add-multiply --diff
+agentmesh approve add-multiply
+agentmesh apply               # bring the integration branch into your checked-out branch
+```
+
+Also: `status`, `tasks`, `task show|retry|assign|rm`, `plan "<goal>" [--yes]`, `changes <id> "<feedback>"`, `commit`, `log`, `agents [check]`, `doctor`, `demo`. Every command accepts `--json`. `run` asks for permissions interactively by default; `--yes` allows all, `--full` turns on Full Mode. See [docs/cli.md](docs/cli.md). CLI messages are in Turkish.
 
 ### Providers
 
@@ -212,7 +247,8 @@ Normal mode requires user approval; Full Mode automates supported steps. The orc
 | `npm run typecheck` | Check TypeScript types. |
 | `npm run desktop:smoke` | Run a UI smoke test in a real Electron window, without model calls. |
 | `npm run demo` | Run the local CLI demo. |
-| `npm run live -- --config <file>` | Run the config-based CLI. |
+| `npm run agentmesh -- <command>` | Run the `agentmesh` CLI (or `agentmesh` directly after `npm link`). |
+| `npm run live -- --config <file>` | Legacy config-based JSON CLI mode. |
 | `npm run e2e:claude` | Real Claude task → review → merge test. |
 | `npm run e2e:codex -- codex1` | Real Codex test; profile name is optional. |
 | `npm run e2e:team -- claude codex:codex1` | Two parallel agents followed by a task depending on their results. |

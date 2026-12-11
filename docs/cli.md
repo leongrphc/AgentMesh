@@ -1,0 +1,79 @@
+# agentmesh CLI
+
+`agentmesh` runs the AgentMesh orchestrator from a terminal. It drives the same `DesktopService` the desktop app uses, headless, so the
+journal, worktrees, review digests and Full Mode rules are identical. Messages are in Turkish.
+
+## Install
+
+```powershell
+npm ci
+npm link            # puts `agentmesh` on PATH (bin/agentmesh.mjs loads the TypeScript sources through tsx)
+agentmesh --version
+```
+
+Without linking: `npm run agentmesh -- <command>`.
+
+## Where state lives
+
+- Project files: the project's own `.agentmesh/` folder (worktrees), hidden from Git through `.git/info/exclude`.
+- Journal and recent projects: the desktop app's data folder, `%APPDATA%\agentmesh-ide\projects` on Windows
+  (`~/Library/Application Support/agentmesh-ide/projects` on macOS, `$XDG_CONFIG_HOME/agentmesh-ide/projects` on Linux).
+  Override with `--data <dir>` or `AGENTMESH_DATA`.
+
+The app and the CLI see the same tasks. Do not run agents from both at the same time: each process keeps its own in-memory scheduler.
+
+## Global options
+
+| Option | Meaning |
+| --- | --- |
+| `-C, --dir <dir>` | Project folder (default: current folder). |
+| `--json` | Machine-readable output. `run` and `demo` stream one JSON object per line (`activity`, `permission`) and end with a `result` object. |
+| `--data <dir>` | Data folder (see above). |
+| `--no-color` | Plain output. `NO_COLOR` and `FORCE_COLOR` are honoured too. |
+| `-h, --help`, `-v, --version` | Help and version. |
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `init [dir]` | Opens the folder as a project. A plain folder becomes a Git repository with a first commit (dependencies, build output and `.env` files excluded). Every other command refuses folders without a commit. |
+| `status` | Project, integration branch, pending integration commits, agents, tasks grouped by state and the suggested next command. |
+| `tasks`, `task list` | Tasks grouped the way the app's sidebar groups them. |
+| `task add <title> [-m text] [-a agent] [--after a,b] [--paths glob,glob] [--id id] [--model m]` | Adds a task. The id defaults to a slug of the title; the instruction defaults to the title; paths default to the whole project. |
+| `task show <id>` | Instruction, report, error, feedback, cross review and usage. |
+| `task retry <id>` | Queues a failed or cancelled task again. |
+| `task assign <id> <agent>` | Hands the task to another agent; it continues in the same worktree. |
+| `task rm <id>` | Deletes a task. |
+| `plan <goal> [-a agent] [--yes]` | Asks an agent (read-only) to split the goal into tasks. Prints the drafts; `--yes` adds them. |
+| `run [--yes \| --allow-files] [--full] [--parallel N]` | Runs every ready task and prints live activity. Permission requests are asked interactively in a terminal; `--yes` allows all, `--allow-files` allows file edits and denies commands. Without a terminal and without either flag requests are denied. `Ctrl+C` cancels the run; a second `Ctrl+C` exits at once. |
+| `log [-n 40] [--task id]` | Recent activity. |
+| `review [id] [--diff] [--refresh]` | Without an id: tasks waiting for review. With an id: changed files, scope violations, test reports and whether it can be approved; `--diff` prints the colored diff and new files. |
+| `approve <id>... \| --all` | Approves the reviewed digest and merges it into the integration branch. |
+| `changes <id> <feedback>` | Sends the task back to its agent with feedback; run again to continue. |
+| `apply` | Brings the integration branch into the checked-out branch. Stops on conflicts instead of forcing. |
+| `commit [-m message]` | Commits pending working-tree changes so agents start from them. Files that look like secrets (`.env`, keys, `credentials.json`, …) are left out and listed. |
+| `agents [check]` | Lists agents; `check` probes each CLI and login. |
+| `doctor` | Node, Git, Codex profiles, data folder, project and agent checks. Exit code 1 when something required is missing. |
+| `demo` | Runs the built-in demo project in a temporary folder with mock agents; no model is called. |
+
+Exit codes: `0` success, `1` failure (a task failed, an approval or check did not pass), `2` usage error, `130` cancelled.
+
+## Typical session
+
+```powershell
+cd C:\work\shop
+agentmesh init
+agentmesh plan "Sepete indirim kodu desteği ekle" -a claude --yes
+agentmesh run --allow-files
+agentmesh review                       # what is waiting
+agentmesh review indirim-api --diff
+agentmesh changes indirim-api "Kod büyük/küçük harf duyarsız olsun"
+agentmesh run --allow-files
+agentmesh approve --all
+agentmesh apply
+```
+
+## Legacy config mode
+
+`agentmesh --config agentmesh.config.json [--execute [--stream] | --review | --approve TASK --digest SHA | --retry TASK | --context | ...]`
+still prints the JSON reports described in [reference.md](reference.md). Any invocation with `--config` or `--verify-archive` uses that mode.

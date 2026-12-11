@@ -40,9 +40,9 @@
 - [x] **HANDOFF (7 Kasım):** Durdurulmuş/başarısız/sıradaki görev başka ajana devredilebilir (`task.reassigned`). Worktree ve yarım iş korunur, sağlayıcı oturumu sıfırlanır, yeni ajana devir notu eklenir. Config dosyalı projelerde devredilmiş görevin farklı agentId değeri uyumsuzluk sayılmaz.
 - [x] **NO-CONFIRM (7 Kasım):** Başlat, onayla, bir kez izin ver ve projeme uygula düğmeleri ek onay sormaz; yalnızca kaydedilmemiş değişikliği kaybettirecek işlemler sorar.
 - [x] **UI-REDESIGN (7 Kasım):** Arayüz "hat haritası" diliyle yeniden tasarlandı: her ajan renkli bir hat, her görev o hatta bir durak (şekli durumu anlatır), liste entegrasyon son durağında biter. Ajan rengi detay başlığında ve akışta tekrarlanır. Yazı: Bahnschrift (başlık/etiket), Segoe UI Variable (metin), Cascadia (kod/dal). Açık/koyu tema, azaltılmış hareket desteği.
-- [ ] **UX-2:** Commit edilmemiş değişiklik uyarısında "şimdi commit et" yardımı.
+- [x] **UX-2 (12 Aralık):** Commit edilmemiş değişiklik uyarısında **Şimdi commit et**; gizli görünen dosyalar (`.env`, anahtarlar, `credentials.json`…) dışarıda bırakılır ve listelenir. CLI: `agentmesh commit`.
 - [ ] **UX-3:** Başarısız görevde sağlayıcı hatasını (giriş yok, kota, ağ) ayırt edip ne yapılacağını söylemek. Kısmen yapıldı: bağlantı reddi ve ölü Codex köprüsü yakalanıyor.
-- [ ] **UX-4:** Her proje açılışında journal'a yeni bir "Ajan ayarları kaydedildi" olayı yazılıyor; değişiklik yoksa yazılmasın.
+- [x] **UX-4 (12 Aralık):** Ajan ayarları değişmediyse proje açılışı journal'a yeni "Ajan ayarları kaydedildi" olayı yazmaz (varsayılan `transport` farkı dahil).
 - [ ] **PROV-1:** OpenCode ve Claude için `e2e:codex` eşdeğeri kabul testi.
 - [ ] CORE-008, CORE-009, CORE-010 ve aşağıdaki diğer açık işler bu adımlardan sonra yeniden önceliklendirilecek.
 

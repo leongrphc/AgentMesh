@@ -1,47 +1,66 @@
-# GOAL — AgentMesh yeniden tasarım + harness
+# GOAL — AgentMesh sürekli geliştirme (faz 2)
 
 Bu dosya uzun süren hedefin tek doğruluk kaynağıdır. Her oturum (insan ya da zamanlanmış görev)
-işe buradan başlar, bitirdiği adımı işaretler ve `Heartbeat` satırını günceller.
+işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler ve `Heartbeat` satırını günceller.
 
-## Karar (kullanıcı, 2026-12-12)
+## Karar (kullanıcı, 2026-12-12 gece)
 
-- Ürün şekli: **CLI çekirdek + yeni UI.** Orkestrasyon çekirdeği profesyonel bir `agentmesh` CLI/harness
-  olarak öne çıkar (alt komutlar, temiz çıktı, terminal görünümü). Electron arayüzü sıfırdan yeni
-  tasarımla aynı çekirdeğin üstünde kalır.
-- Görsel yön: **Linear/Raycast tarzı sade koyu.** Yoğun ama sakin, keskin tipografi, tek vurgu rengi,
-  klavye öncelikli. Eski tasarım (style.css, dialogs.css, overlays.css, "Tiled CLI Workbench") **tamamen
-  silinir**, yeniden kullanılmaz.
+- Faz 1 (yeni tasarım + `agentmesh` CLI) bitti. Kullanıcı uyurken proje **durmadan** geliştirilir:
+  yeni özellikler, cila, sağlamlık. Hedef: profesyonel, güvenilir bir çoklu ajan IDE + CLI.
+- Kullanım limiti dolarsa beklenir; zamanlanmış görev sıfırlanınca kaldığı yerden devam eder.
+- Görsel yön değişmez: Linear/Raycast tarzı sade koyu (desktop/styles/tokens.css). Eski tasarıma dönülmez.
 - Onay penceresi yok: açık bir aksiyon düğmesi direkt çalışır; yalnızca veri kaybında sor.
-- Çalışma dalı: `rework/usable-ide`. Her anlamlı adım ayrı commit.
+- Dal: `rework/usable-ide`. Her madde ayrı commit (`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`).
 
-## Adımlar
+## Gece kuralları (kullanıcı yokken)
 
-- [x] 1. Tasarım sistemi: yeni token dosyası (renk, tip, boşluk, radius, gölge), temel bileşen stilleri.
-- [x] 2. Eski CSS'i sil; uygulama kabuğunu (top bar, sol görev listesi, ana alan, alt panel, durum çubuğu) yeniden yaz.
-- [x] 3. Tüm panel/dialoglar yeni sisteme taşınır (task form, review, plan, agents, preferences, palette, terminal, editor, diff, DAG, integration, storage).
-- [x] 4. `npm run typecheck`, `npm test`, `npm run desktop:smoke` geçer; ekran görüntüsüyle görsel kontrol.
-- [x] 5. İşleyiş bugları: testler + gerçek akış (görev → çalıştır → incele → birleştir) üzerinden bul, düzelt.
-- [x] 6. CLI/harness: `agentmesh` bin, alt komutlar (`init`, `task add/list`, `run`, `status`, `review`, `approve`, `merge`, `doctor`), renkli/sade çıktı, `--json`.
-- [ ] 7. README + docs güncelle, son doğrulama.
+- **Asla push etme**, PR açma, dışarı bir şey yayınlama, kullanıcının verisini/dallarını silme.
+- **Gerçek ajan çalıştırma yok** (`e2e:*`, gerçek sağlayıcıyla `agentmesh run`/`plan`/`agents check`): kullanıcının kotasını yer.
+  Doğrulama: `npm run typecheck`, `npm test`, `npm run desktop:smoke`, `agentmesh demo` (mock).
+- Kullanıcının `%APPDATA%\agentmesh-ide` verisine dokunma; CLI denemelerinde `--data <geçici klasör>` kullan.
+- Bir madde yeşile dönmüyorsa (test/smoke kırık) kendi değişikliğini geri al, maddeye not düş, sonrakine geç.
+- Büyük, riskli yeniden yazımlar yok; küçük, test edilmiş, geri alınabilir adımlar.
+- Uzun komutları (smoke ~3 dk) zaman aşımıyla çalıştır (`timeout 300`). Kendi başlattığın süreçleri kapat; başkalarına dokunma.
+
+## Faz 1 (bitti)
+
+- [x] Yeni tasarım sistemi + kabuk + tüm dialoglar; eski CSS silindi.
+- [x] İşleyiş bugları (UX-2, UX-4, demo modelleri, smoke zaman aşımı).
+- [x] `agentmesh` CLI harness (init/status/task/plan/run/log/review/approve/changes/apply/commit/agents/doctor/demo, `--json`).
+- [x] README + docs/cli.md; typecheck, 207 test, desktop smoke yeşil.
+
+## Faz 2 backlog (sırayla; hepsi bitince yeni anlamlı maddeler ekle ve devam et)
+
+- [ ] 1. CLI: `agentmesh watch` — terminalde canlı yenilenen durum panosu (görev grupları, çalışan ajanlar, son etkinlik), `q`/Ctrl+C ile çıkış. Okuma-yalnız.
+- [ ] 2. CLI: `agentmesh completion powershell|bash|zsh` — kabuk tamamlama betiği (komutlar, alt komutlar, bayraklar; görev kimlikleri `agentmesh tasks --json` ile).
+- [ ] 3. CLI: İngilizce çıktı — `--lang en` / `AGENTMESH_LANG` / sistem dili; mesajlar tek sözlükte (src/harness/messages.ts). Test: iki dilde help.
+- [ ] 4. UX-3: Sağlayıcı hata sınıflandırması (giriş yok, kota/limit, ağ, CLI bulunamadı, zaman aşımı) → görev hatasında net "ne yapmalı" ipucu; masaüstü görev ayrıntısında ve `agentmesh task show`'da. Birim testleri.
+- [ ] 5. CLI: `agentmesh usage` — görev/ajan bazında süre, token, maliyet özeti; bütçe sınırlarına göre yüzde. `--json`.
+- [ ] 6. CLI: `agentmesh ui` — masaüstü uygulamasını açar (dev: scripts/run-desktop.mjs; paketli exe varsa onu).
+- [ ] 7. Masaüstü: işler bitince / izin beklerken işletim sistemi bildirimi (pencere odakta değilse); tercihlerden kapatılabilir.
+- [ ] 8. Masaüstü: boş durumlar ve ilk kullanım cilası (görev yok, inceleme yok, ajan bağlı değil) — tek cümle + tek aksiyon; welcome ekranında son projeler.
+- [ ] 9. Masaüstü: klavye kısayolu yardım penceresi (`?`), palette komutların kısayol rozetleri.
+- [ ] 10. Masaüstü erişilebilirlik turu: odak halkaları, aria-label'lar, sekme sırası, kontrast (açık tema dahil).
+- [ ] 11. CI: `.github/workflows/ci.yml` — Windows + Ubuntu'da `npm ci`, typecheck, test (gerçek ajan yok). Yalnız dosya; push yok.
+- [ ] 12. CHANGELOG.md (faz 1 + faz 2), docs/architecture.md'ye CLI/harness katmanı.
+- [ ] 13. CLI: `agentmesh task edit <id>` (başlık/talimat/ajan/bağımlılık/kapsam) ve `task add --file talimat.md`.
+- [ ] 14. CLI: `agentmesh export` / `import` — görev listesini JSON olarak dışa/içe aktar (plan paylaşımı).
+- [ ] 15. Sağlamlık: CLI ve masaüstü aynı projeyi aynı anda çalıştırmaya kalkarsa kilit dosyası ile uyar (`.agentmesh/run.lock`, pid + zaman, bayat kilidi temizle).
 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
-- 2026-12-12 — Dialoglar gerçek pencerede (CDP) görsel olarak kontrol edildi: welcome, görev formu, ajan merkezi, palet, şablonlar, çalışan demo, akış, açık tema. Cila düzeltmeleri yapıldı. Sıradaki: adım 5 (buglar).
-
-- 2026-12-12 — Yeni tasarım sistemi (desktop/styles/*) ve kabuk (sidebar + toolbar + Genel/Kod/Akış sekmeli görev görünümü) yazıldı; eski CSS ve top-bar/task-rail/ide-chrome/task-board silindi. typecheck, 201 test, desktop smoke, welcome smoke geçti.
-
-- 2026-12-12 — Hedef oluşturuldu, oto-devam görevi kuruldu.
-- 2026-12-12 — Adım 5: tekrar açılışta gereksiz "Ajan ayarları kaydedildi" olayı (transport varsayılanı dahil) giderildi, demo model sorgusu kapatıldı, "Şimdi commit et" (gizli dosyalar hariç) eklendi, smoke ekran görüntüsü zaman aşımı eklendi.
-- 2026-12-12 — Adım 6: `agentmesh` harness (src/harness) DesktopService üzerinde; init/status/task/plan/run/log/review/approve/changes/apply/commit/agents/doctor/demo, `--json`, eski `--config` modu korundu. Gerçek Claude ile run→review→approve→apply doğrulandı. 207/207 test.
+- 2026-12-12 01:20 — Faz 2 hedefi yazıldı; zamanlanmış görev sürekli geliştirme moduna alındı (30 dk'da bir kontrol).
+- 2026-12-12 — Faz 1 tamam: CLI harness, gerçek Claude ile run→review→approve→apply doğrulandı, 207/207 test, desktop smoke, README/docs.
 
 ## Heartbeat
 
-Aktif bir oturum çalışırken bu satırı en geç 30 dakikada bir günceller. Zamanlanmış görev, satır
-90 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
+Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
+(`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
+40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T01:10:56+03:00
+Heartbeat: 2026-12-12T01:20:00+03:00
 
 ## Durum
 
