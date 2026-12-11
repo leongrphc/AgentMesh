@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { DesktopService } from "./service.js";
 import { AlertTracker } from "./alerts.js";
+import { openArgument } from "./launch-args.js";
 import { safeLog } from "../core/safe-log.js";
 import type { TaskDraft } from "./contracts.js";
 import type { AgentConfig } from "../core/config.js";
@@ -21,17 +22,26 @@ const nativeTuiSmoke = process.argv.includes("--opencode-tui-smoke-test");
 const editorSmokeOnly = process.argv.includes("--editor-smoke-test");
 const smoke = process.argv.includes("--smoke-test") || windowSmoke || nativeTuiSmoke || welcomeSmoke;
 /** `--open <folder>` (from `agentmesh ui`): open that project instead of the last one; falls back when it cannot be opened. */
-const openArg = (() => {
-  const index = process.argv.findIndex((arg) => arg === "--open" || arg.startsWith("--open="));
-  if (index < 0) return undefined;
-  const raw = process.argv[index]!;
-  return raw.includes("=") ? raw.slice(raw.indexOf("=") + 1) : process.argv[index + 1];
-})();
+const openArg = openArgument(process.argv);
 function openRequested(): boolean {
   if (!openArg) return false;
   try { service.openFolder(openArg); return true; }
   catch (error) { console.error(safeLog(`--open ${openArg}: ${String(error)}`)); return service.openLastProject(); }
 }
+// One window per user: a second launch (e.g. `agentmesh ui`) hands its --open folder to this one
+// instead of failing on the journal lock. Smoke runs use their own profile and skip this.
+if (!smoke && !app.requestSingleInstanceLock()) app.exit(0);
+app.on("second-instance", (_event, argv) => {
+  if (!window || window.isDestroyed()) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+  const folder = openArgument(argv);
+  if (!folder || !service) return;
+  if (service.currentState()?.busy) { console.error("--open yok sayıldı: önce çalışmayı durdurun"); return; }
+  try { window.webContents.send("mesh:changed", service.openFolder(folder)); }
+  catch (error) { console.error(safeLog(`--open ${folder}: ${String(error)}`)); }
+});
 if (smoke) {
   const smokeProfile = resolve(".agentmesh", "desktop-smoke", String(process.pid), "electron-profile");
   mkdirSync(smokeProfile, { recursive: true });
