@@ -32,7 +32,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## Faz 2 backlog (sırayla; hepsi bitince yeni anlamlı maddeler ekle ve devam et)
 
 - [x] 1. CLI: `agentmesh completion powershell|bash|zsh` — kabuk tamamlama betiği (komutlar, alt komutlar, bayraklar; görev kimlikleri `agentmesh tasks --json` ile).
-- [ ] 2. CLI: İngilizce çıktı — `--lang en` / `AGENTMESH_LANG` / sistem dili; mesajlar tek sözlükte (src/harness/messages.ts). Test: iki dilde help.
+- [x] 2. CLI: İngilizce çıktı — `--lang en` / `AGENTMESH_LANG` / sistem dili; mesajlar tek sözlükte (src/harness/messages.ts). Test: iki dilde help.
 - [ ] 3. UX-3: Sağlayıcı hata sınıflandırması (giriş yok, kota/limit, ağ, CLI bulunamadı, zaman aşımı) → görev hatasında net "ne yapmalı" ipucu; masaüstü görev ayrıntısında ve `agentmesh task show`'da. Birim testleri.
 - [ ] 4. CLI: `agentmesh usage` — görev/ajan bazında süre, token, maliyet özeti; bütçe sınırlarına göre yüzde. `--json`.
 - [ ] 5. CLI: `agentmesh ui` — masaüstü uygulamasını açar (dev: scripts/run-desktop.mjs; paketli exe varsa onu).
@@ -51,6 +51,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 02:20 — #2 CLI tr/en (`--lang`, AGENTMESH_LANG, LC_ALL/LANG, sistem dili); çekirdekten gelen etkinlik metinleri olduğu gibi kalır; 214/214 test.
 - 2026-12-12 02:05 — #1 completion (powershell/bash/zsh, gizli `__ids` ile canlı görev kimlikleri); 210/210 test.
 - 2026-12-12 01:20 — Faz 2 hedefi yazıldı; zamanlanmış görev sürekli geliştirme moduna alındı (30 dk'da bir kontrol).
 - 2026-12-12 — Faz 1 tamam: CLI harness, gerçek Claude ile run→review→approve→apply doğrulandı, 207/207 test, desktop smoke, README/docs.
@@ -61,7 +62,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T01:50:26+03:00
+Heartbeat: 2026-12-12T01:55:26+03:00
 
 ## Durum
 
