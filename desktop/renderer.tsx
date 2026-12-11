@@ -377,6 +377,17 @@ function App() {
           { id: "view-code", label: "Görünüm: Kod ve terminal", run: () => setView("code") },
           { id: "view-activity", label: "Görünüm: Akış, ortak bilgi ve mesajlar", run: () => setView("activity") },
           { id: "integration-pr", label: "Entegrasyon geçmişi ve PR özeti", run: () => setIntegrationOpen(true) },
+          { id: "export-plan", label: "Planı dışa aktar…", hint: "Görev listesini JSON olarak kaydet; durum ve raporlar hariç", disabled: !tasks.length || pending, run: () => void act(async () => {
+            const result = await api.exportPlan();
+            if (result) setNotice(`${result.tasks} görev dışa aktarıldı: ${result.path}`);
+          }) },
+          { id: "import-plan", label: "Plan içe aktar…", hint: "Bir plan dosyasındaki görevleri ekle", disabled: state.busy || pending, run: () => void act(async () => {
+            const result = await api.importPlan();
+            if (!result) return;
+            const renamed = Object.entries(result.renamed).map(([from, to]) => `${from} → ${to}`);
+            const reassigned = Object.entries(result.reassigned).map(([from, to]) => `${from} ajanı → ${to}`);
+            setNotice(`${result.tasks.length} görev içe aktarıldı.${[...renamed, ...reassigned].length ? ` ${[...renamed, ...reassigned].join(", ")}.` : ""}`);
+          }) },
           { id: "dag-view", label: "Bağımlılık haritası (DAG)", disabled: !tasks.length, run: () => setDagOpen(true) },
           { id: "storage", label: "Depolama ve bakım tanısı", run: () => setStorageOpen(true) },
           { id: "search", label: "Çalışma alanında ara", shortcut: shortcutKeys("search"), disabled: !task, run: () => setSearchOpen(true) },

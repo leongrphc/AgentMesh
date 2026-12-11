@@ -108,6 +108,10 @@ export interface DesktopAPI {
   applyIntegration(): Promise<{ branch: string; commits: number; fastForward: boolean; cleaned: number }>;
   /** Commits the working tree (secret-looking untracked files excluded) so agents start from it. */
   commitChanges(): Promise<{ files: number; skipped: string[] }>;
+  /** Saves the task list as a plan file chosen in a save dialog; undefined when cancelled. */
+  exportPlan(): Promise<{ path: string; tasks: number } | undefined>;
+  /** Adds the tasks of a plan file chosen in an open dialog; undefined when cancelled. */
+  importPlan(): Promise<{ tasks: string[]; renamed: Record<string, string>; reassigned: Record<string, string> } | undefined>;
   integrationHistory(): Promise<IntegrationCommit[]>;
   revertIntegrationCommit(commit: string): Promise<{ revertCommit: string }>;
   storageStats(): Promise<StorageStats>;

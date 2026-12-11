@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TaskRecord } from "../src/core/contracts.js";
 import { runCli } from "../src/harness/cli.js";
-import { exportPlan, parsePlan, PlanError, planImport, type PlanFile } from "../src/harness/plan-file.js";
+import { exportPlan, parsePlan, PlanError, planImport, type PlanFile } from "../src/desktop/plan-file.js";
 
 const plan = (tasks: Array<Partial<PlanFile["tasks"][number]> & { id: string }>): PlanFile => ({
   format: "agentmesh-tasks", version: 1, exportedAt: "2026-12-12T00:00:00.000Z",
@@ -78,4 +78,28 @@ test("export → import round trip between two projects through the CLI", async 
     assert.equal(bad.code, 2);
     assert.match(bad.err, /Invalid plan file/);
   } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+});
+
+test("desktop service import is all or nothing and honours dry runs", async () => {
+  const { DesktopService } = await import("../src/desktop/service.js");
+  const root = mkdtempSync(join(tmpdir(), "agentmesh-plan-svc-"));
+  const service = new DesktopService(join(root, "d"));
+  try {
+    const project = join(root, "p");
+    mkdirSync(project);
+    writeFileSync(join(project, "a.txt"), "a\n");
+    service.openFolder(project);
+    const agent = service.state().agents[0]!.id;
+    const file = plan([{ id: "one", agentId: agent }, { id: "two", agentId: agent, dependsOn: ["one"] }]);
+    assert.deepEqual(service.importPlan(file, { dryRun: true }).drafts.map((draft) => draft.id), ["one", "two"]);
+    assert.equal(service.state().snapshot.tasks.length, 0);
+    assert.throws(() => service.importPlan(file, { agentId: "nobody" }), /Ajan bulunamadı/);
+    service.importPlan(file);
+    assert.deepEqual(service.state().snapshot.tasks.map((task) => task.id), ["one", "two"]);
+    assert.equal(service.exportPlan().tasks.length, 2);
+    // A plan whose second task is invalid for the project leaves nothing behind.
+    const broken = plan([{ id: "three", agentId: agent }, { id: "four", agentId: agent, allowedPaths: [] }]);
+    assert.throws(() => service.importPlan(broken));
+    assert.deepEqual(service.state().snapshot.tasks.map((task) => task.id), ["one", "two"]);
+  } finally { await service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });

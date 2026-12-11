@@ -27,6 +27,7 @@ import { CopilotSdkAdapter } from "../adapters/copilot-sdk.js";
 import { listProviderModels, type ModelOption } from "../adapters/model-catalog.js";
 import { buildPlanPrompt, parsePlan, projectOverview } from "./planner.js";
 import { describeEventEntry, describeOutputEntry, eventTaskId, type StructuredActivity } from "./event-text.js";
+import { exportPlan, planImport, type ImportPlan, type PlanFile } from "./plan-file.js";
 import { type RecentProject, DEFAULT_ALLOWED_PATHS, folderConfig, commitWorkingChanges, hasUncommittedChanges, readRecent, rememberRecent, prepareRepository, repositoryKey } from "./folder-project.js";
 
 export class DesktopService {
@@ -407,6 +408,33 @@ export class DesktopService {
       dependsOn: draft.dependsOn, allowedPaths: draft.allowedPaths, contextKeys: draft.contextKeys, model: draft.model, projectId: this.config!.projectId };
     validate({ ...this.config!, tasks: [...this.state().snapshot.tasks, task] });
     this.engine!.addTask(task);
+  }
+
+  /** The open project's task list as a shareable plan (no status, reports or usage). */
+  exportPlan(): PlanFile {
+    const { snapshot } = this.state();
+    return exportPlan(snapshot.tasks, snapshot.project.id);
+  }
+
+  /**
+   * Adds a plan's tasks: colliding ids get a suffix, unknown agents fall back to the first agent
+   * (or every task goes to `agentId`). All or nothing; `dryRun` only computes the result.
+   */
+  importPlan(plan: PlanFile, options: { agentId?: string; dryRun?: boolean } = {}): ImportPlan {
+    if (this.running) throw new Error("Plan içe aktarmadan önce çalışmayı durdurun");
+    const state = this.state();
+    const agents = state.agents.map((agent) => agent.id);
+    if (options.agentId && !agents.includes(options.agentId)) throw new Error(`Ajan bulunamadı: ${options.agentId}`);
+    const result = planImport(plan, state.snapshot.tasks.map((task) => task.id), agents, agents[0]!, options.agentId);
+    if (options.dryRun) return result;
+    const created: string[] = [];
+    try { for (const draft of result.drafts) { this.createTask(draft); created.push(draft.id); } }
+    catch (error) {
+      // A half-imported plan leaves dangling dependencies.
+      for (const id of created.reverse()) { try { this.deleteTask(id); } catch { /* best effort */ } }
+      throw error;
+    }
+    return result;
   }
 
   updateTask(draft: TaskDraft): void {

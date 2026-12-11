@@ -1,10 +1,11 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, protocol } from "electron";
 import { resolve, relative, isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { DesktopService } from "./service.js";
 import { AlertTracker } from "./alerts.js";
 import { openArgument } from "./launch-args.js";
+import { parsePlan } from "./plan-file.js";
 import { safeLog } from "../core/safe-log.js";
 import type { TaskDraft } from "./contracts.js";
 import type { AgentConfig } from "../core/config.js";
@@ -497,6 +498,25 @@ app.whenReady().then(async () => {
     const result = await dialog.showOpenDialog(window!, { title: "AgentMesh proje ayarlarını aç",
       properties: ["openFile"], filters: [{ name: "AgentMesh config", extensions: ["json"] }] });
     return result.canceled ? service.currentState() : service.openConfig(result.filePaths[0]!);
+  });
+  handle("mesh:export-plan", async () => {
+    const plan = service.exportPlan();
+    const result = await dialog.showSaveDialog(window!, { title: "Planı dışa aktar", defaultPath: `${plan.project ?? "agentmesh"}-plan.json`,
+      filters: [{ name: "AgentMesh plan", extensions: ["json"] }] });
+    if (result.canceled || !result.filePath) return undefined;
+    writeFileSync(result.filePath, `${JSON.stringify(plan, null, 2)}\n`);
+    return { path: result.filePath, tasks: plan.tasks.length };
+  });
+  handle("mesh:import-plan", async () => {
+    if (service.currentState()?.busy) throw new Error("Plan içe aktarmadan önce çalışmayı durdurun");
+    const result = await dialog.showOpenDialog(window!, { title: "Plan içe aktar", properties: ["openFile"],
+      filters: [{ name: "AgentMesh plan", extensions: ["json"] }] });
+    if (result.canceled || !result.filePaths[0]) return undefined;
+    let plan;
+    try { plan = parsePlan(JSON.parse(readFileSync(result.filePaths[0], "utf8").replace(/^\uFEFF/, ""))); }
+    catch (error) { throw new Error(`Geçersiz plan dosyası: ${error instanceof Error ? error.message : String(error)}`); }
+    const imported = service.importPlan(plan);
+    return { tasks: imported.drafts.map((draft) => draft.id), renamed: imported.renamed, reassigned: imported.reassigned };
   });
   handle("mesh:open-folder", async () => {
     if (service.currentState()?.busy) throw new Error("Proje açmadan önce çalışmayı durdurun");

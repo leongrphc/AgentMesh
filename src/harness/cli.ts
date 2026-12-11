@@ -19,7 +19,7 @@ import { safeLog } from "../core/safe-log.js";
 import { classifyProviderError } from "../core/provider-errors.js";
 import { JournalLockedError } from "../core/sqlite-journal.js";
 import { completionScript, SHELLS } from "./completion.js";
-import { exportPlan, parsePlan, PlanError, planImport } from "./plan-file.js";
+import { parsePlan, PlanError } from "../desktop/plan-file.js";
 import { devElectron, findLauncher } from "./launcher.js";
 import { costText, tokenText, usageReport, type UsageRow } from "./usage.js";
 import { c, colorDiff, duration, setColor, statusBadge, table, TASK_GROUPS, time, truncate, STATUSES } from "./format.js";
@@ -461,8 +461,8 @@ const COMMANDS: Record<string, Handler> = {
   },
 
   export(ctx) {
-    const state = open(ctx);
-    const plan = exportPlan(state.snapshot.tasks, state.snapshot.project.id);
+    open(ctx);
+    const plan = ctx.service!.exportPlan();
     const text = `${JSON.stringify(plan, null, 2)}\n`;
     const output = str(ctx.options, "--output");
     if (!output) { ctx.out(text.trimEnd()); return; }
@@ -478,26 +478,16 @@ const COMMANDS: Record<string, Handler> = {
     const path = resolve(ctx.dir, file);
     if (!existsSync(path)) throw new UsageError(T.fileNotFound(path));
     const state = open(ctx);
-    const service = ctx.service!;
     const agents = state.agents.map((agent) => agent.id);
     const forced = str(ctx.options, "--agent");
     if (forced && !agents.includes(forced)) throw new UsageError(T.agentNotFound(forced, agents.join(", ")));
+    const dryRun = has(ctx.options, "--dry-run");
     let plan;
     try {
-      plan = planImport(parsePlan(JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""))), state.snapshot.tasks.map((task) => task.id), agents, agents[0]!, forced);
+      plan = ctx.service!.importPlan(parsePlan(JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""))), { agentId: forced, dryRun });
     } catch (error) {
       if (error instanceof PlanError || error instanceof SyntaxError) throw new UsageError(T.badPlan(path, error.message));
       throw error;
-    }
-    const dryRun = has(ctx.options, "--dry-run");
-    if (!dryRun) {
-      const created: string[] = [];
-      try { for (const draft of plan.drafts) { service.createTask(draft); created.push(draft.id); } }
-      catch (error) {
-        // All or nothing: a half-imported plan has dangling dependencies.
-        for (const id of created.reverse()) { try { service.deleteTask(id); } catch { /* best effort */ } }
-        throw error;
-      }
     }
     if (ctx.json) return emit(ctx, { imported: !dryRun, tasks: plan.drafts.map((draft) => draft.id), renamed: plan.renamed, reassigned: plan.reassigned });
     ctx.out(`${dryRun ? c.dim("○") : c.green("✓")} ${dryRun ? T.wouldImport(plan.drafts.length) : T.imported(plan.drafts.length)}`);

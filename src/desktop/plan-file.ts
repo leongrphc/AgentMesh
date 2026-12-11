@@ -3,7 +3,7 @@
  * (or by one person) can be loaded into another. Only the plan travels — no status, reports or usage.
  */
 import type { TaskRecord } from "../core/contracts.js";
-import type { TaskDraft } from "../desktop/contracts.js";
+import type { TaskDraft } from "./contracts.js";
 
 export const PLAN_FORMAT = "agentmesh-tasks";
 export const PLAN_VERSION = 1;
