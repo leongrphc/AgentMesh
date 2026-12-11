@@ -37,6 +37,7 @@ Her görev kendi **Git dalında ve worktree’sinde** yürür. Bağımsız göre
 - **IDE araçları:** Dosya gezgini, Monaco editörü, terminal, ajan akışı, etkinlik paneli ve görev denetçisi.
 - **Yerel kayıt:** Görevler, olaylar ve proje bağlamı SQLite günlüğünde saklanır.
 - **İsteğe bağlı Full Mode:** Desteklenen izinleri ve değişiklik onaylarını otomatikleştirin.
+- **Klavye öncelikli:** `Ctrl K` komut paleti, `?` tüm kısayollar; pencere arka plandayken izin, inceleme, hata ve "çalışma bitti" bildirimleri.
 
 ### Gereksinimler ve kurulum
 
@@ -79,7 +80,7 @@ agentmesh approve carpma-ekle
 agentmesh apply               # entegrasyon dalını çalışma dalına uygula
 ```
 
-Diğer komutlar: `status`, `tasks`, `task show|retry|assign|rm`, `plan "<hedef>" [--yes]`, `changes <id> "<geri bildirim>"`, `commit`, `log`, `agents [check]`, `doctor`, `demo`. Her komut `--json` ile makine okunur çıktı verir. `run` izinleri varsayılan olarak etkileşimli sorar; `--yes` hepsine izin verir, `--full` Full Mode'u açar. Ayrıntılar: [docs/cli.md](docs/cli.md).
+Diğer komutlar: `status`, `tasks`, `task show|edit|retry|assign|rm`, `task add --file talimat.md`, `plan "<hedef>" [--yes]`, `changes <id> "<geri bildirim>"`, `commit`, `log`, `usage` (süre/token/maliyet ve bütçe), `export`/`import` (planı JSON olarak paylaş), `ui` (masaüstünü bu projeyle aç), `agents [check]`, `doctor`, `demo`. Her komut `--json` ile makine okunur çıktı verir. `run` izinleri varsayılan olarak etkileşimli sorar; `--yes` hepsine izin verir, `--full` Full Mode'u açar. Başarısız görevde `task show` ne yapılacağını söyler (giriş, kota, CLI eksik, ağ, zaman aşımı). Çıktı dili `--lang tr|en` ya da `AGENTMESH_LANG`; kabuk tamamlama: `agentmesh completion powershell >> $PROFILE`. Ayrıntılar: [docs/cli.md](docs/cli.md).
 
 ### Sağlayıcılar
 
@@ -170,6 +171,7 @@ Each task runs in its own **Git branch and worktree**. Independent tasks run in 
 - **IDE tools:** File explorer, Monaco editor, terminal, agent stream, activity panel, and task inspector.
 - **Local persistence:** Tasks, events, and project context are stored in a SQLite journal.
 - **Optional Full Mode:** Automate supported permission requests and change approvals.
+- **Keyboard first:** `Ctrl K` command palette, `?` for every shortcut; notifications for permissions, reviews, failures and finished runs while the window is in the background.
 
 ### Requirements and installation
 
@@ -212,7 +214,7 @@ agentmesh approve add-multiply
 agentmesh apply               # bring the integration branch into your checked-out branch
 ```
 
-Also: `status`, `tasks`, `task show|retry|assign|rm`, `plan "<goal>" [--yes]`, `changes <id> "<feedback>"`, `commit`, `log`, `agents [check]`, `doctor`, `demo`. Every command accepts `--json`. `run` asks for permissions interactively by default; `--yes` allows all, `--full` turns on Full Mode. See [docs/cli.md](docs/cli.md). CLI messages are in Turkish.
+Also: `status`, `tasks`, `task show|edit|retry|assign|rm`, `task add --file brief.md`, `plan "<goal>" [--yes]`, `changes <id> "<feedback>"`, `commit`, `log`, `usage` (time, tokens, cost and budget), `export`/`import` (share a plan as JSON), `ui` (open the desktop app on this project), `agents [check]`, `doctor`, `demo`. Every command accepts `--json`. `run` asks for permissions interactively by default; `--yes` allows all, `--full` turns on Full Mode. For a failed task, `task show` says what to do (login, quota, missing CLI, network, timeout). Output is Turkish or English: `--lang tr|en`, `AGENTMESH_LANG` or the system language. Shell completion: `agentmesh completion powershell >> $PROFILE` (also `bash`, `zsh`). See [docs/cli.md](docs/cli.md).
 
 ### Providers
 
