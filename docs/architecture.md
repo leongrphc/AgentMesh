@@ -29,6 +29,30 @@ Electron Desktop (React + Monaco + xterm.js)
 
 **MVP uygulama sırası:** çekirdek, SQLite, worktree, Codex/OpenCode CLI adaptörleri, insan onaylı entegrasyon dalı, canlı CLI olay aboneliği ve iptal eklendi. Electron/React kabuğu, dar preload/IPC, Monaco dosya editörü, PTY terminalleri, Task Board, kalıcı ajan ayarları, test raporları ve diff/merge çözüm akışı çalışır. Codex App Server ve OpenCode Server izin köprüleri ile modelsiz bağlantı kontrolleri var. Claude API anahtarlı ve Antigravity headless adaptörleri de eklendi. Görev bazlı kalıcı inbox ve Codex App Server canlı mesaj teslimi eklendi; diğer native canlı bağlantılar, doğrudan API sağlayıcıları ve ileri editör işleri devam ediyor. [Teslim semantiği](messages.md). Adaptör sınırları sağlayıcı sürümlerinden bağımsız tutulur.
 
+## CLI / harness katmanı
+
+`agentmesh` CLI (`src/cli.ts` → `src/harness/`), masaüstü uygulamasının kullandığı `DesktopService`'i başsız çalıştırır:
+aynı proje verisi, journal, worktree'ler ve inceleme kuralları. CLI'de açılan klasör uygulamada görünür, tersi de.
+
+```text
+bin/agentmesh.mjs ── tsx ──> src/cli.ts
+                              ├── eski config modu (--config ...)
+                              └── src/harness/cli.ts  runCli(argv, io)
+                                    ├── messages.ts    tr/en sözlük (--lang, AGENTMESH_LANG, sistem dili)
+                                    ├── format.ts      renk, tablo, durum rozeti, süre
+                                    ├── completion.ts  powershell/bash/zsh betikleri (tek spec)
+                                    ├── usage.ts       görev/ajan kullanım özeti + bütçe yüzdesi
+                                    ├── launcher.ts    `agentmesh ui` için uygulama yolu
+                                    └── DesktopService (src/desktop/service.ts)
+                                          └── Orchestrator + SqliteJournal + WorktreeManager + adaptörler
+```
+
+- `runCli` saf bir giriş noktasıdır: argümanlar ve `out`/`err` dışarıdan verilir, çıkış kodu döner; testler süreç açmadan çağırır.
+- Her komut `--json` ile makine okunur çıktı verir; `run` ve `demo` satır başına bir JSON olayı yayar.
+- Journal özel kilit alır: masaüstü aynı projeyi açıkken CLI yazamaz (ve tersi).
+- Sağlayıcı hataları `src/core/provider-errors.ts` ile sınıflanır; masaüstü görev ayrıntısı ve `task show` aynı ipucunu gösterir.
+- Ayrıntılı komut listesi: [cli.md](cli.md).
+
 ## Neden Electron?
 
 Windows'ta Codex/OpenCode CLI süreçlerini çalıştırmak, PTY sunmak, Node SDK'larını kullanmak ve Monaco editörü sunmak doğal bir eşleşme. Electron main process arka plan servisinden ayrılır; renderer'a doğrudan shell veya API anahtarı erişimi verilmez. Tauri gelecekte alternatif olarak değerlendirilebilir.
