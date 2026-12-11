@@ -13,6 +13,10 @@ agentmesh --version
 
 Without linking: `npm run agentmesh -- <command>`.
 
+`bin/agentmesh.mjs` runs the TypeScript sources through tsx when the checkout has its dev dependencies,
+and otherwise the prebuilt bundle `dist/cli.mjs` (`npm run build:cli`; `npm pack` builds it through
+`prepack`). The bundle needs only Node 22.12+.
+
 ## Where state lives
 
 - Project files: the project's own `.agentmesh/` folder (worktrees), hidden from Git through `.git/info/exclude`.

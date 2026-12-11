@@ -8,7 +8,7 @@ import { createInterface } from "node:readline/promises";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DesktopService } from "../desktop/service.js";
 import type { DesktopState, TaskDraft } from "../desktop/contracts.js";
@@ -25,8 +25,18 @@ import { costText, tokenText, usageReport, type UsageRow } from "./usage.js";
 import { c, colorDiff, duration, setColor, statusBadge, table, TASK_GROUPS, time, truncate, STATUSES } from "./format.js";
 import { detectLang, LANGS, normalizeLang, setLang, T, type Lang } from "./messages.js";
 
+/** The checkout/package root: the nearest folder above this module with AgentMesh's package.json (works from src/ and from the dist/cli.mjs bundle). */
+export function packageRoot(from = dirname(fileURLToPath(import.meta.url))): string | undefined {
+  for (let dir = from; ; dir = dirname(dir)) {
+    try { if ((JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string }).name === "agentmesh-ide") return dir; }
+    catch { /* keep walking */ }
+    if (dirname(dir) === dir) return undefined;
+  }
+}
+
 export const VERSION = (() => {
-  try { return (JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string }).version; }
+  const root = packageRoot();
+  try { return root ? (JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string }).version : "0.0.0"; }
   catch { return "0.0.0"; }
 })();
 
@@ -657,7 +667,7 @@ const COMMANDS: Record<string, Handler> = {
   },
 
   ui(ctx) {
-    const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+    const repoRoot = packageRoot() ?? process.cwd();
     let isRepo = false;
     try { execFileSync("git", ["-C", ctx.dir, "rev-parse", "--verify", "HEAD"], { stdio: "ignore" }); isRepo = true; } catch { isRepo = false; }
     const launcher = findLauncher({ env: process.env, platform: process.platform, repoRoot, exists: existsSync, electron: devElectron(repoRoot) }, isRepo ? ctx.dir : undefined);

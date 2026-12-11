@@ -9,6 +9,8 @@
   },
   "scripts": {
     "agentmesh": "tsx src/cli.ts",
+    "build:cli": "node scripts/build-cli.mjs",
+    "prepack": "node scripts/build-cli.mjs",
     "demo": "tsx src/demo.ts",
     "live": "tsx src/cli.ts",
     "test": "tsx --test tests/*.test.ts",
