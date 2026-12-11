@@ -10,6 +10,9 @@ nothing here has been released yet (version `0.1.0`).
 - English output: `--lang tr|en`, `AGENTMESH_LANG`, then `LC_ALL`/`LANG` and the system locale. Every CLI string lives in `src/harness/messages.ts`.
 - `agentmesh usage`: time, runs, tokens and cost per agent and per task, with the share of the project budget used; `--json`.
 - `agentmesh ui`: opens the desktop app on the current project (`AGENTMESH_APP`, an installed `AgentMesh.exe`, or this checkout's Electron build); `--dry-run`.
+- `agentmesh task edit <id>` changes only the given fields; `task add --file brief.md` reads the instruction from a file.
+- `agentmesh export [-o plan.json]` / `agentmesh import <plan.json|->`: share a task plan as versioned JSON; colliding ids are renamed, unknown agents fall back, all or nothing, `--dry-run`, stdin.
+- A project open in the desktop app gives "close the app first" instead of a lock-file path.
 - `agentmesh task show` explains failed tasks: missing CLI, login, quota/rate limit, timeout or network, with the provider's login command.
 
 ### Desktop
@@ -17,10 +20,13 @@ nothing here has been released yet (version `0.1.0`).
 - Notification when a run finishes ("3 completed · 1 awaiting review"), besides permission, review and failure alerts; the logic moved to a tested `AlertTracker`.
 - Welcome screen lists recent projects; opening one no longer requires a project to be open already.
 - Keyboard shortcut help on `?`; command palette shows shortcuts as key badges. Shortcuts are defined once in `desktop/shortcuts.ts`.
-- `--open <folder>` argument opens that project instead of the last one.
+- `--open <folder>` argument opens that project instead of the last one; the app is single-instance, so a second launch focuses the window and opens the folder there.
+- "Export plan…" / "Import plan…" in the command palette.
+- The failed-task hint carries one action: hand off on quota, open the agent center otherwise.
 - Accessibility: muted text and light-theme status colors reach WCAG AA (4.5:1), guarded by a test; unlabeled inputs fixed; the desktop smoke fails on controls without an accessible name.
 
 ### Tooling
+- `npm run build:cli` bundles the CLI to `dist/cli.mjs` (also on `npm pack`); `bin/agentmesh.mjs` uses it when tsx is not installed.
 - GitHub Actions CI on Windows and Ubuntu: typecheck, tests and the mock demo (no real providers, no Electron download).
 
 ## Phase 1 (until 2026-12-12)
