@@ -88,6 +88,13 @@ const tr = {
   result: "Sonuç",
   noActivity: "Etkinlik yok.",
   noUsage: "Henüz kullanım kaydı yok.",
+  exported: (n: number, path: string) => `${n} görev dışa aktarıldı: ${path}`,
+  importUsage: "Dosya gerekli: agentmesh import plan.json [--agent ajan] [--dry-run]",
+  badPlan: (path: string, detail: string) => `Geçersiz plan dosyası ${path}: ${detail}`,
+  imported: (n: number) => `${n} görev içe aktarıldı.`,
+  wouldImport: (n: number) => `${n} görev içe aktarılacak (--dry-run, değişiklik yok).`,
+  renamedId: (from: string, to: string) => `${from} zaten vardı → ${to}`,
+  reassignedAgent: (from: string, to: string) => `${from} ajanı bu projede yok → ${to}`,
   byAgent: "Ajana göre", byTask: "Göreve göre", total: "Toplam", budget: "Bütçe",
   time: "Süre", runs: "Çalışma", tokensIn: "Giriş", tokensOut: "Çıkış", cost: "Maliyet", tokens: "Token",
   noBudget: "Bütçe sınırı yok; masaüstünde Proje ayarları'ndan maliyet ya da token sınırı koyabilirsiniz.",
@@ -152,6 +159,8 @@ ${c.bold("Görevler")}
   task assign <id> <ajan>       Görevi başka ajana devret (aynı worktree'de sürer)
   task rm <id>                  Görevi sil
   plan <hedef>                  Ajanın hedefi görevlere bölmesini iste  [-a ajan] [--yes: görevleri ekle]
+  export [-o plan.json]         Görev listesini JSON olarak dışa aktar (durum ve raporlar hariç)
+  import <plan.json>            Görev listesini içe aktar  [-a ajan: hepsini ona ver] [--dry-run]
 
 ${c.bold("Çalıştırma")}
   run                           Hazır görevleri çalıştır, etkinliği canlı göster
@@ -271,6 +280,13 @@ const en: Messages = {
   result: "Result",
   noActivity: "No activity.",
   noUsage: "No usage recorded yet.",
+  exported: (n, path) => `${n} task(s) exported: ${path}`,
+  importUsage: "File required: agentmesh import plan.json [--agent agent] [--dry-run]",
+  badPlan: (path, detail) => `Invalid plan file ${path}: ${detail}`,
+  imported: (n) => `${n} task(s) imported.`,
+  wouldImport: (n) => `${n} task(s) would be imported (--dry-run, nothing changed).`,
+  renamedId: (from, to) => `${from} already existed → ${to}`,
+  reassignedAgent: (from, to) => `agent ${from} is not in this project → ${to}`,
   byAgent: "By agent", byTask: "By task", total: "Total", budget: "Budget",
   time: "Time", runs: "Runs", tokensIn: "In", tokensOut: "Out", cost: "Cost", tokens: "Tokens",
   noBudget: "No budget limit; set a cost or token limit in the desktop app's project settings.",
@@ -335,6 +351,8 @@ ${c.bold("Tasks")}
   task assign <id> <agent>      Hand the task to another agent (continues in the same worktree)
   task rm <id>                  Delete the task
   plan <goal>                   Ask an agent to split the goal into tasks  [-a agent] [--yes: add the tasks]
+  export [-o plan.json]         Export the task list as JSON (no status or reports)
+  import <plan.json>            Import a task list  [-a agent: give all to it] [--dry-run]
 
 ${c.bold("Running")}
   run                           Run ready tasks and stream their activity

@@ -6,7 +6,7 @@
  */
 import { createInterface } from "node:readline/promises";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +18,7 @@ import { listCodexProfiles } from "../adapters/codex-profiles.js";
 import { safeLog } from "../core/safe-log.js";
 import { classifyProviderError } from "../core/provider-errors.js";
 import { completionScript, SHELLS } from "./completion.js";
+import { exportPlan, parsePlan, PlanError, planImport } from "./plan-file.js";
 import { devElectron, findLauncher } from "./launcher.js";
 import { costText, tokenText, usageReport, type UsageRow } from "./usage.js";
 import { c, colorDiff, duration, setColor, statusBadge, table, TASK_GROUPS, time, truncate, STATUSES } from "./format.js";
@@ -45,8 +46,8 @@ interface Options {
 }
 
 const VALUE_FLAGS = new Set(["-C", "--dir", "--data", "--agent", "-a", "--after", "--paths", "--id", "-m", "--message", "--model",
-  "-n", "--parallel", "--task", "--reviewer", "--timeout", "--lang", "--title", "--file"]);
-const ALIASES: Record<string, string> = { "-C": "--dir", "-a": "--agent", "-m": "--message", "-n": "--limit", "-y": "--yes", "-h": "--help", "-v": "--version", "-f": "--follow" };
+  "-n", "--parallel", "--task", "--reviewer", "--timeout", "--lang", "--title", "--file", "--output"]);
+const ALIASES: Record<string, string> = { "-o": "--output", "-C": "--dir", "-a": "--agent", "-m": "--message", "-n": "--limit", "-y": "--yes", "-h": "--help", "-v": "--version", "-f": "--follow" };
 
 export function parseArgs(argv: readonly string[]): Options {
   const positional: string[] = [];
@@ -445,6 +446,53 @@ const COMMANDS: Record<string, Handler> = {
     for (const event of events) {
       ctx.out(`${c.dim(time(event.at))}  ${event.taskId ? c.bold(truncate(event.taskId, 18).padEnd(18)) : " ".repeat(18)}  ${event.kind === "error" ? c.red(event.text) : event.text.replace(/\s+/g, " ")}`);
     }
+  },
+
+  export(ctx) {
+    const state = open(ctx);
+    const plan = exportPlan(state.snapshot.tasks, state.snapshot.project.id);
+    const text = `${JSON.stringify(plan, null, 2)}\n`;
+    const output = str(ctx.options, "--output");
+    if (!output) { ctx.out(text.trimEnd()); return; }
+    const path = resolve(ctx.dir, output);
+    writeFileSync(path, text);
+    if (ctx.json) return emit(ctx, { path, tasks: plan.tasks.length });
+    ctx.out(`${c.green("✓")} ${T.exported(plan.tasks.length, path)}`);
+  },
+
+  import(ctx) {
+    const file = ctx.options.positional[0];
+    if (!file) throw new UsageError(T.importUsage);
+    const path = resolve(ctx.dir, file);
+    if (!existsSync(path)) throw new UsageError(T.fileNotFound(path));
+    const state = open(ctx);
+    const service = ctx.service!;
+    const agents = state.agents.map((agent) => agent.id);
+    const forced = str(ctx.options, "--agent");
+    if (forced && !agents.includes(forced)) throw new UsageError(T.agentNotFound(forced, agents.join(", ")));
+    let plan;
+    try {
+      plan = planImport(parsePlan(JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""))), state.snapshot.tasks.map((task) => task.id), agents, agents[0]!, forced);
+    } catch (error) {
+      if (error instanceof PlanError || error instanceof SyntaxError) throw new UsageError(T.badPlan(path, error.message));
+      throw error;
+    }
+    const dryRun = has(ctx.options, "--dry-run");
+    if (!dryRun) {
+      const created: string[] = [];
+      try { for (const draft of plan.drafts) { service.createTask(draft); created.push(draft.id); } }
+      catch (error) {
+        // All or nothing: a half-imported plan has dangling dependencies.
+        for (const id of created.reverse()) { try { service.deleteTask(id); } catch { /* best effort */ } }
+        throw error;
+      }
+    }
+    if (ctx.json) return emit(ctx, { imported: !dryRun, tasks: plan.drafts.map((draft) => draft.id), renamed: plan.renamed, reassigned: plan.reassigned });
+    ctx.out(`${dryRun ? c.dim("○") : c.green("✓")} ${dryRun ? T.wouldImport(plan.drafts.length) : T.imported(plan.drafts.length)}`);
+    for (const draft of plan.drafts) ctx.out(`  ${c.accent("•")} ${c.bold(draft.id)}  ${truncate(draft.title, 56)} ${c.dim(`· ${draft.agentId}${draft.dependsOn.length ? ` · ← ${draft.dependsOn.join(", ")}` : ""}`)}`);
+    for (const [from, to] of Object.entries(plan.renamed)) ctx.out(`  ${c.yellow("!")} ${T.renamedId(from, to)}`);
+    for (const [from, to] of Object.entries(plan.reassigned)) ctx.out(`  ${c.yellow("!")} ${T.reassignedAgent(from, to)}`);
+    if (!dryRun) ctx.out(`  ${c.dim(T.hintRun)}`);
   },
 
   usage(ctx) {

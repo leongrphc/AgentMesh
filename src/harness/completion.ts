@@ -31,6 +31,8 @@ export const SPEC: CompletionSpec = {
     approve: { flags: ["--all"], takesTaskId: true },
     changes: { flags: ["--message"], takesTaskId: true },
     usage: {},
+    export: { flags: ["--output"] },
+    import: { flags: ["--agent", "--dry-run"] },
     apply: {},
     commit: { flags: ["--message"] },
     agents: { subcommands: ["check"] },
