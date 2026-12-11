@@ -60,6 +60,14 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 21. Masaüstü: komut paletinde "Planı dışa aktar…" / "Plan içe aktar…" (plan-file modülü, kaydet/aç dialogları, IPC doğrulaması).
 - [x] 22. CLI: `agentmesh import -` (stdin) ve `export` çıktısının `import`'a boru ile verilebilmesi; docs.
 
+## Faz 2c backlog
+
+- [ ] 23. CHANGELOG: faz 2b maddeleri (tek örnek, CLI paketi, plan dışa/içe aktarma, stdin, ipucu aksiyonu).
+- [ ] 24. CLI: `agentmesh settings [get|set key=value…]` — testCommand, autoContinue, maxCostUsd, maxTokens, taskTimeoutSec, autoReviewAgentId; orkestratör doğrulaması; `--json`. Bütçe şu an yalnız masaüstünden ayarlanabiliyor.
+- [ ] 25. CLI: `status` bütçe satırı (sınır varsa yüzde + çubuk; `usage` ile aynı hesap) ve `--json`'da `budget`.
+- [ ] 26. Masaüstü welcome: artık var olmayan son proje klasörünü gri göster, "Listeden kaldır" düğmesi (IPC, yalnız kayıtlı yollar).
+- [ ] 27. Masaüstü "Ne yapmalı" ipucu ve aksiyon düğmesi UI dili İngilizceyken İngilizce (desktop/i18n.ts; sınıflandırıcı türü üzerinden).
+
 ## Açık sorular
 
 - `agentmesh watch` (madde 15) çekirdekte salt-okunur journal + `replayOnly` orkestratör gerektiriyor (docs/watch-design.md). Gece kuralı "büyük riskli değişiklik yok" nedeniyle uygulanmadı; onaylarsanız tasarıma göre yapılır.
@@ -98,7 +106,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T02:44:26+03:00
+Heartbeat: 2026-12-12T02:45:55+03:00
 
 ## Durum
 
