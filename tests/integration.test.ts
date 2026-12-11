@@ -167,7 +167,7 @@ test("SQLite eski JSONL geçmişini taşır; proje/mesaj/context ve tek-yazar ki
     const db = join(f.root, "data.sqlite");
     const first = new SqliteJournal(db, join(f.root, "legacy.jsonl"));
     assert.equal(first.all().length, 2);
-    assert.throws(() => new SqliteJournal(db), /başka bir işlem/);
+    assert.throws(() => new SqliteJournal(db), (error: Error) => error.name === "JournalLockedError" && /başka bir agentmesh komutunda açık/.test(error.message));
     first.append({
       type: "context.updated", projectId: "p",
       fact: { key: "api", value: "v1", sourceTaskId: "one", updatedAt: new Date().toISOString() },

@@ -17,6 +17,7 @@ import type { PermissionRequest } from "../core/permissions.js";
 import { listCodexProfiles } from "../adapters/codex-profiles.js";
 import { safeLog } from "../core/safe-log.js";
 import { classifyProviderError } from "../core/provider-errors.js";
+import { JournalLockedError } from "../core/sqlite-journal.js";
 import { completionScript, SHELLS } from "./completion.js";
 import { exportPlan, parsePlan, PlanError, planImport } from "./plan-file.js";
 import { devElectron, findLauncher } from "./launcher.js";
@@ -121,7 +122,8 @@ export async function runCli(argv: readonly string[], io = { out: (text = "") =>
     if (has(options, "--help")) { io.out(help()); return 0; }
     return await handler(ctx) ?? 0;
   } catch (error) {
-    const message = safeLog(error instanceof Error ? error.message : String(error));
+    const message = safeLog(error instanceof JournalLockedError ? T.projectLocked(error.pid, error.owner)
+      : error instanceof Error ? error.message : String(error));
     if (json) io.out(JSON.stringify({ error: message }));
     else io.err(`${c.red(T.error)} ${message}`);
     return error instanceof UsageError ? 2 : 1;

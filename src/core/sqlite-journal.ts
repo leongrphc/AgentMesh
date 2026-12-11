@@ -1,11 +1,31 @@
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, lstatSync, realpathSync, unlinkSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import type { DomainEvent, StoredEvent, ContextConflict, MessageDelivery } from "./contracts.js";
 import type { EventStore, StoredMessageReference } from "./journal.js";
 import { fingerprintEvents, verifyJournalArchive } from "./journal-archive.js";
+
+/** Who holds a project's journal: the desktop app (Electron) or a command-line process. */
+export type LockOwner = "desktop" | "cli";
+
+/** Another live process holds the journal lock; carries enough to tell the user what to close. */
+export class JournalLockedError extends Error {
+  constructor(readonly pid: number, readonly owner: LockOwner | undefined, readonly lockPath: string) {
+    super(owner === "desktop"
+      ? `Bu proje masaüstü uygulamasında açık (PID ${pid}). Önce uygulamayı kapatın ya da işi orada sürdürün.`
+      : owner === "cli"
+        ? `Bu proje başka bir agentmesh komutunda açık (PID ${pid}). O bitince yeniden deneyin.`
+        : `Bu proje başka bir AgentMesh işleminde açık (PID ${pid}). Önce onu kapatın. Kilit: ${lockPath}`);
+    this.name = "JournalLockedError";
+  }
+}
+
+/** Electron reports process.versions.electron; the packaged app is AgentMesh.exe. */
+export function currentLockOwner(): LockOwner {
+  return process.versions.electron || /agentmesh/i.test(basename(process.execPath)) ? "desktop" : "cli";
+}
 
 /** Single-writer SQLite journal. A lock file prevents two orchestration processes writing concurrently. */
 export class SqliteJournal implements EventStore {
@@ -476,17 +496,21 @@ export class SqliteJournal implements EventStore {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const fd = openSync(this.lockPath, "wx");
-        writeFileSync(fd, JSON.stringify({ pid: process.pid, created: new Date().toISOString() }));
+        writeFileSync(fd, JSON.stringify({ pid: process.pid, owner: currentLockOwner(), created: new Date().toISOString() }));
         return fd;
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
         let pid: number | undefined;
-        try { pid = (JSON.parse(readFileSync(this.lockPath, "utf8")) as { pid?: number }).pid; }
-        catch { /* broken lock is handled explicitly */ }
+        let owner: LockOwner | undefined;
+        try {
+          const lock = JSON.parse(readFileSync(this.lockPath, "utf8")) as { pid?: number; owner?: string };
+          pid = lock.pid;
+          owner = lock.owner === "desktop" || lock.owner === "cli" ? lock.owner : undefined;
+        } catch { /* broken lock is handled explicitly */ }
         if (!pid || !Number.isInteger(pid) || pid < 1) throw new Error(`SQLite kilidi incelenmeli: ${this.lockPath}`);
         try {
           process.kill(pid, 0);
-          throw new Error(`SQLite başka bir işlem tarafından kullanılıyor (PID ${pid}): ${this.lockPath}`);
+          throw new JournalLockedError(pid, owner, this.lockPath);
         } catch (processError) {
           if ((processError as NodeJS.ErrnoException).code !== "ESRCH") throw processError;
           rmSync(this.lockPath, { force: true });

@@ -28,6 +28,10 @@ const tr = {
   error: "Hata:",
   unknownCommand: (name: string) => `Bilinmeyen komut: ${name}. Komutlar için: agentmesh help`,
   folderNotFound: (dir: string) => `Klasör bulunamadı: ${dir}`,
+  projectLocked: (pid: number, owner?: "desktop" | "cli"): string => owner === "desktop"
+    ? `Bu proje masaüstü uygulamasında açık (PID ${pid}). Önce uygulamayı kapatın ya da işi orada sürdürün.`
+    : owner === "cli" ? `Bu proje başka bir agentmesh komutunda açık (PID ${pid}). O bitince yeniden deneyin.`
+      : `Bu proje başka bir AgentMesh işleminde açık (PID ${pid}). Önce onu kapatın.`,
   notRepo: (dir: string) => `${dir} commit'li bir Git deposu değil. Önce: agentmesh init`,
 
   hintReview: (id: string) => `İncele: agentmesh review ${id} --diff   ·   onayla: agentmesh approve ${id}`,
@@ -211,6 +215,10 @@ const en: Messages = {
   error: "Error:",
   unknownCommand: (name) => `Unknown command: ${name}. For commands: agentmesh help`,
   folderNotFound: (dir) => `Folder not found: ${dir}`,
+  projectLocked: (pid, owner) => owner === "desktop"
+    ? `This project is open in the desktop app (PID ${pid}). Close the app first, or continue there.`
+    : owner === "cli" ? `This project is open in another agentmesh command (PID ${pid}). Try again when it finishes.`
+      : `This project is open in another AgentMesh process (PID ${pid}). Close it first.`,
   notRepo: (dir) => `${dir} is not a Git repository with a commit. First: agentmesh init`,
 
   hintReview: (id) => `Review: agentmesh review ${id} --diff   ·   approve: agentmesh approve ${id}`,
