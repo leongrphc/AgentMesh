@@ -62,7 +62,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 ## Faz 2c backlog
 
-- [ ] 23. CHANGELOG: faz 2b maddeleri (tek örnek, CLI paketi, plan dışa/içe aktarma, stdin, ipucu aksiyonu).
+- [x] 23. CHANGELOG: faz 2b maddeleri (tek örnek, CLI paketi, plan dışa/içe aktarma, stdin, ipucu aksiyonu).
 - [ ] 24. CLI: `agentmesh settings [get|set key=value…]` — testCommand, autoContinue, maxCostUsd, maxTokens, taskTimeoutSec, autoReviewAgentId; orkestratör doğrulaması; `--json`. Bütçe şu an yalnız masaüstünden ayarlanabiliyor.
 - [ ] 25. CLI: `status` bütçe satırı (sınır varsa yüzde + çubuk; `usage` ile aynı hesap) ve `--json`'da `budget`.
 - [ ] 26. Masaüstü welcome: artık var olmayan son proje klasörünü gri göster, "Listeden kaldır" düğmesi (IPC, yalnız kayıtlı yollar).
@@ -76,6 +76,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 02:45 — Faz 2c (23–27) eklendi; #23 CHANGELOG faz 2b.
 - 2026-12-12 02:45 — #22 `import -` (stdin); `export | import -` gerçek boru ile iki geçici projede denendi; 242/242.
 - 2026-12-12 02:43 — #21 palette "Planı dışa aktar…/Plan içe aktar…" (IPC + dialoglar); plan mantığı DesktopService'e (CLI de onu kullanıyor), geri alma testli; 241/241, smoke yeşil. Dialog akışı elle denenmedi.
 - 2026-12-12 02:39 — #19 "Ne yapmalı" notuna tek aksiyon (kota → devret seçicisine odak; diğerleri → Ajan merkezi). Hatalı görevli görsel denetim yapılamadı (demo'da sınıflanan hata yok). #20 zaten mevcuttu.
