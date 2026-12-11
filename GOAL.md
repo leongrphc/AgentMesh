@@ -58,7 +58,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 20. Masaüstü: bütçe sınırı varsa durum çubuğunda/proje ayarlarında kullanım yüzdesi (CLI `usage` ile aynı hesap; mantık ortak modüle).
   → Zaten vardı: kenar çubuğu altındaki kullanım ölçeri (`usage-meter`, %80 "near", %100 "over"). Ayrı iş gerekmedi.
 - [x] 21. Masaüstü: komut paletinde "Planı dışa aktar…" / "Plan içe aktar…" (plan-file modülü, kaydet/aç dialogları, IPC doğrulaması).
-- [ ] 22. CLI: `agentmesh import -` (stdin) ve `export` çıktısının `import`'a boru ile verilebilmesi; docs.
+- [x] 22. CLI: `agentmesh import -` (stdin) ve `export` çıktısının `import`'a boru ile verilebilmesi; docs.
 
 ## Açık sorular
 
@@ -68,6 +68,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 02:45 — #22 `import -` (stdin); `export | import -` gerçek boru ile iki geçici projede denendi; 242/242.
 - 2026-12-12 02:43 — #21 palette "Planı dışa aktar…/Plan içe aktar…" (IPC + dialoglar); plan mantığı DesktopService'e (CLI de onu kullanıyor), geri alma testli; 241/241, smoke yeşil. Dialog akışı elle denenmedi.
 - 2026-12-12 02:39 — #19 "Ne yapmalı" notuna tek aksiyon (kota → devret seçicisine odak; diğerleri → Ajan merkezi). Hatalı görevli görsel denetim yapılamadı (demo'da sınıflanan hata yok). #20 zaten mevcuttu.
 - 2026-12-12 02:37 — #18 `npm run build:cli` → dist/cli.mjs (esbuild, prepack); bin tsx yoksa paketi kullanır; paket testi (`--version`, `demo --json`); 240/240. Not: önceki günlük saatleri tahmindi, commit saatleriyle düzeltildi.
@@ -97,7 +98,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T02:41:12+03:00
+Heartbeat: 2026-12-12T02:44:26+03:00
 
 ## Durum
 
