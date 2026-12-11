@@ -29,6 +29,7 @@ The app and the CLI see the same tasks. Do not run agents from both at the same 
 | `-C, --dir <dir>` | Project folder (default: current folder). |
 | `--json` | Machine-readable output. `run` and `demo` stream one JSON object per line (`activity`, `permission`) and end with a `result` object. |
 | `--data <dir>` | Data folder (see above). |
+| `--lang tr\|en` | Output language. Default: `AGENTMESH_LANG`, then `LC_ALL`/`LANG`, then the system locale; anything not Turkish is English. Activity and errors coming from agents and the core are shown as they are. |
 | `--no-color` | Plain output. `NO_COLOR` and `FORCE_COLOR` are honoured too. |
 | `-h, --help`, `-v, --version` | Help and version. |
 

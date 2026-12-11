@@ -1,0 +1,348 @@
+/**
+ * Every user-facing string of the agentmesh CLI, in Turkish and English.
+ *
+ * Language: `--lang tr|en`, then AGENTMESH_LANG, then LC_ALL / LC_MESSAGES / LANG, then the
+ * system locale. Anything that does not start with "tr" is English. Messages coming from the
+ * core (service errors, agent reports) are passed through as they are.
+ */
+import type { TaskStatus } from "../core/contracts.js";
+
+export const LANGS = ["tr", "en"] as const;
+export type Lang = (typeof LANGS)[number];
+
+type Paint = (text: string | number) => string;
+export interface HelpColors { bold: Paint; dim: Paint }
+
+const tr = {
+  locale: "tr-TR",
+  status: {
+    pending: "Sırada", running: "Çalışıyor", completed: "Tamamlandı", failed: "Başarısız", blocked: "Engellendi",
+    pending_review: "İnceleme bekliyor", cancelled: "İptal edildi", needs_review: "Kontrol gerekli",
+  } as Record<TaskStatus, string>,
+  groups: { attention: "Dikkat gerekiyor", review: "İnceleme bekliyor", running: "Çalışıyor", pending: "Sırada", completed: "Tamamlandı", cancelled: "Durduruldu" },
+  ms: (n: number) => `${n} ms`, sec: (n: number) => `${n} sn`, minSec: (m: number, s: number) => `${m} dk ${s} sn`,
+
+  needsValue: (name: string) => `${name} bir değer bekliyor`,
+  badLang: "--lang tr veya en olmalı",
+  error: "Hata:",
+  unknownCommand: (name: string) => `Bilinmeyen komut: ${name}. Komutlar için: agentmesh help`,
+  folderNotFound: (dir: string) => `Klasör bulunamadı: ${dir}`,
+  notRepo: (dir: string) => `${dir} commit'li bir Git deposu değil. Önce: agentmesh init`,
+
+  hintReview: (id: string) => `İncele: agentmesh review ${id} --diff   ·   onayla: agentmesh approve ${id}`,
+  hintFailed: (id: string) => `Hatayı gör: agentmesh task show ${id}   ·   yeniden dene: agentmesh task retry ${id}`,
+  hintRun: "Çalıştır: agentmesh run",
+  hintApply: (n: number) => `Projeye uygula: agentmesh apply  (${n} onaylı commit bekliyor)`,
+  hintAdd: 'Görev ekle: agentmesh task add "Başlık" -m "Talimat"   ·   ya da: agentmesh plan "hedef"',
+  noTasks: "Görev yok.",
+
+  projectReady: "Proje hazır:",
+  folder: "Klasör", integration: "Entegrasyon", agents: "Ajanlar", data: "Veri", parallel: "Paralel",
+  waitingCommits: (n: number) => `${n} commit uygulanmayı bekliyor`,
+  upToDate: "güncel",
+  uncommitted: "Depoda commit edilmemiş değişiklik var; ajanlar son commit'ten başlar.",
+
+  idRequired: "Görev kimliği gerekli",
+  taskNotFound: (id: string) => `Görev bulunamadı: ${id}`,
+  titleRequired: 'Başlık gerekli: agentmesh task add "Başlık" -m "Talimat"',
+  agentNotFound: (id: string, all: string) => `Ajan bulunamadı: ${id}. Ajanlar: ${all}`,
+  taskAdded: "Görev eklendi:",
+  id: "Kimlik", agent: "Ajan", deps: "Bağımlılık", scope: "Kapsam", branch: "Dal", usage: "Kullanım",
+  handoff: (from: string) => `(${from} ajanından devralındı)`,
+  usageLine: (runs: number, time: string) => `${runs} çalışma · ${time}`,
+  instruction: "Talimat", feedback: "Geri bildirim", report: "Rapor", crossReview: "Çapraz inceleme",
+  round: (n: number, addressed: boolean) => `tur ${n}${addressed ? " · ele alındı" : ""}`,
+  requeued: (id: string) => `${id} yeniden sıraya alındı.`,
+  agentRequired: "Ajan gerekli: agentmesh task assign <id> <ajan>",
+  deleted: (id: string) => `${id} silindi.`,
+  unknownTaskSub: (sub: string) => `Bilinmeyen görev komutu: ${sub} (add, list, show, retry, assign, rm)`,
+
+  goalRequired: 'Hedef gerekli: agentmesh plan "Giriş sayfasına şifre sıfırlama ekle"',
+  planning: (agent: string) => `${agent} planlıyor… (salt okunur, en çok 4 dk)`,
+  plan: "Plan",
+  nTasks: (n: number) => `${n} görev`,
+  tasksAdded: "Görevler eklendi.",
+  addWithYes: "Eklemek için aynı komutu --yes ile çalıştırın.",
+
+  parallelRange: "--parallel 1–8 arası olmalı",
+  nothingToRun: "Çalıştırılacak görev yok.",
+  starting: "başlıyor",
+  parallelN: (n: number) => `paralel ${n}`,
+  allAllowed: " · tüm izinler açık", filesOnly: " · yalnız dosya izinleri", willAsk: " · izinler sorulacak", denied: " · izinler reddedilir",
+  permissionFailed: "İzin kararı uygulanamadı:",
+  wants: (kind: "command" | "file"): string => kind === "command" ? "komut çalıştırmak istiyor:" : "dosya değiştirmek istiyor:",
+  allow: "İzin verilsin mi?", yesNo: "[e]vet / [h]ayır",
+  filesOnlyReason: "CLI: yalnız dosya düzenlemeye izin verildi",
+  nonInteractiveReason: "CLI etkileşimsiz: --yes veya --allow-files verilmedi",
+  stopping: "Durduruluyor…", forceExit: "(zorla çıkmak için tekrar Ctrl+C)",
+  result: "Sonuç",
+  noActivity: "Etkinlik yok.",
+
+  noPendingReview: "İnceleme bekleyen görev yok.",
+  pendingReviews: "İnceleme bekleyenler",
+  filesChanged: (n: number) => `${n} dosya değişti`,
+  violations: (n: number) => ` · ${n} kapsam ihlali`,
+  tests: "Testler", testsStale: "  (diff değişti, sonuçlar eski)", agentClaim: "  (ajanın beyanı)",
+  conflict: "Çakışma", resolveInApp: "masaüstü uygulamasında çözün.",
+  newFile: "+++ yeni dosya:", binary: "  (ikili dosya)",
+  approveHint: (id: string) => `Onayla: agentmesh approve ${id}   ·   değişiklik iste: agentmesh changes ${id} "..."`,
+  cannotApprove: "Şu an onaylanamaz.",
+  approveIdRequired: "Görev kimliği gerekli: agentmesh approve <id> (ya da --all)",
+  outOfScope: (paths: string) => `kapsam dışı değişiklik: ${paths}`,
+  notApprovable: "onaylanabilir durumda değil",
+  merged: "entegrasyon dalına birleştirildi.",
+  applyHint: "Projeye uygula: agentmesh apply",
+  changesUsage: 'Kullanım: agentmesh changes <id> "geri bildirim"',
+  changesRequested: (id: string) => `${id} için değişiklik istendi.`,
+  applied: (commits: number, branch: string, fastForward: boolean) => `${commits} commit ${branch} dalına ${fastForward ? "eklendi" : "birleştirildi"}`,
+  cleaned: (n: number) => ` · ${n} worktree temizlendi`,
+  committed: (n: number) => `${n} dosya commit edildi.`,
+  nothingToCommit: "Commit edilecek değişiklik yok.",
+  secretsSkipped: (files: string) => `Gizli görünen dosyalar dışarıda bırakıldı: ${files}`,
+
+  checkingAgents: "Ajanlar sınanıyor…",
+  defaultModel: "varsayılan model",
+  checkHint: "Bağlantıyı sınamak için: agentmesh agents check",
+  nodeAdvice: " (22+ önerilir)",
+  gitMissing: "bulunamadı — https://git-scm.com",
+  codexProfiles: "Codex profilleri", noProfiles: "~/.codex-profiles altında profil yok",
+  dataFolder: "Veri klasörü", project: "Proje",
+  notRepoShort: (dir: string) => `${dir} commit'li Git deposu değil (agentmesh init)`,
+  agentCheck: (id: string) => `Ajan ${id}`,
+  untested: "sınanmadı",
+
+  demoInfo: (n: number, agents: string) => `· ${n} görev · ajanlar: ${agents} · model çağrısı yok`,
+  approved: "onaylandı",
+  demoTry: 'Kendi projende: agentmesh init && agentmesh task add "…" && agentmesh run',
+  shellRequired: (shells: string) => `Kabuk gerekli: agentmesh completion ${shells}`,
+
+  help: (c: HelpColors, version: string) => `${c.bold("agentmesh")} ${c.dim(`v${version}`)} — birden çok kodlama ajanını tek depoda, ayrı worktree'lerde çalıştırır.
+
+${c.bold("Kullanım")}
+  agentmesh <komut> [seçenekler]
+
+${c.bold("Proje")}
+  init [klasör]                 Klasörü AgentMesh projesi olarak aç (Git yoksa başlatır)
+  status                        Proje, görevler, entegrasyon ve ajan özeti
+  doctor                        Git, Node, ajan CLI'ları ve oturumları kontrol et
+
+${c.bold("Görevler")}
+  task add <başlık>             Görev ekle  [-m talimat] [-a ajan] [--after id,id] [--paths glob,glob] [--id id] [--model m]
+  task list | tasks             Görevleri duruma göre grupla
+  task show <id>                Görev ayrıntısı, rapor ve hata
+  task retry <id>               Başarısız/iptal görevi yeniden sıraya al
+  task assign <id> <ajan>       Görevi başka ajana devret (aynı worktree'de sürer)
+  task rm <id>                  Görevi sil
+  plan <hedef>                  Ajanın hedefi görevlere bölmesini iste  [-a ajan] [--yes: görevleri ekle]
+
+${c.bold("Çalıştırma")}
+  run                           Hazır görevleri çalıştır, etkinliği canlı göster
+                                  izinler: etkileşimli sorar; --yes hepsine izin; --allow-files yalnız dosya düzenleme
+                                  [--parallel N] [--full: onaylı işi otomatik birleştir ve uygula]
+  log                           Son etkinlik  [-n 40] [--task id]
+
+${c.bold("İnceleme ve birleştirme")}
+  review <id>                   Değişen dosyalar, kapsam ihlalleri, testler  [--diff]
+  approve <id>|--all            İncelenen diff'i entegrasyon dalına birleştir
+  changes <id> <geri bildirim>  Ajandan değişiklik iste
+  apply                         Entegrasyon dalını çalışma dalına uygula
+  commit [-m mesaj]             Bekleyen yerel değişiklikleri commit et (gizli dosyalar hariç)
+
+${c.bold("Ajanlar")}
+  agents                        Ajanları listele
+  agents check                  Ajan bağlantılarını ve oturumlarını sına
+
+${c.bold("Diğer")}
+  demo                          Model çağırmadan tam akışı geçici bir projede göster
+  completion <kabuk>            Kabuk tamamlama betiği: powershell, bash, zsh
+
+${c.bold("Genel seçenekler")}
+  -C, --dir <klasör>            Proje klasörü (varsayılan: geçerli klasör)
+  --json                        Makine okunur çıktı
+  --data <klasör>               Veri klasörü (varsayılan: masaüstü uygulamasıyla aynı; AGENTMESH_DATA)
+  --lang tr|en                  Çıktı dili (varsayılan: AGENTMESH_LANG ya da sistem dili)
+  --no-color, -h/--help, -v/--version
+
+Eski config modu hâlâ çalışır: agentmesh --config agentmesh.config.json [--execute | --review | ...]`,
+};
+
+export type Messages = typeof tr;
+
+const en: Messages = {
+  locale: "en-GB",
+  status: {
+    pending: "Queued", running: "Running", completed: "Completed", failed: "Failed", blocked: "Blocked",
+    pending_review: "Awaiting review", cancelled: "Cancelled", needs_review: "Needs attention",
+  },
+  groups: { attention: "Needs attention", review: "Awaiting review", running: "Running", pending: "Queued", completed: "Completed", cancelled: "Stopped" },
+  ms: (n) => `${n} ms`, sec: (n) => `${n}s`, minSec: (m, s) => `${m}m ${s}s`,
+
+  needsValue: (name) => `${name} expects a value`,
+  badLang: "--lang must be tr or en",
+  error: "Error:",
+  unknownCommand: (name) => `Unknown command: ${name}. For commands: agentmesh help`,
+  folderNotFound: (dir) => `Folder not found: ${dir}`,
+  notRepo: (dir) => `${dir} is not a Git repository with a commit. First: agentmesh init`,
+
+  hintReview: (id) => `Review: agentmesh review ${id} --diff   ·   approve: agentmesh approve ${id}`,
+  hintFailed: (id) => `See the error: agentmesh task show ${id}   ·   retry: agentmesh task retry ${id}`,
+  hintRun: "Run: agentmesh run",
+  hintApply: (n) => `Apply to the project: agentmesh apply  (${n} approved commit(s) waiting)`,
+  hintAdd: 'Add a task: agentmesh task add "Title" -m "Instruction"   ·   or: agentmesh plan "goal"',
+  noTasks: "No tasks.",
+
+  projectReady: "Project ready:",
+  folder: "Folder", integration: "Integration", agents: "Agents", data: "Data", parallel: "Parallel",
+  waitingCommits: (n) => `${n} commit(s) waiting to be applied`,
+  upToDate: "up to date",
+  uncommitted: "The repository has uncommitted changes; agents start from the last commit.",
+
+  idRequired: "Task id required",
+  taskNotFound: (id) => `Task not found: ${id}`,
+  titleRequired: 'Title required: agentmesh task add "Title" -m "Instruction"',
+  agentNotFound: (id, all) => `Agent not found: ${id}. Agents: ${all}`,
+  taskAdded: "Task added:",
+  id: "Id", agent: "Agent", deps: "Depends on", scope: "Scope", branch: "Branch", usage: "Usage",
+  handoff: (from) => `(handed over from ${from})`,
+  usageLine: (runs, time) => `${runs} run(s) · ${time}`,
+  instruction: "Instruction", feedback: "Feedback", report: "Report", crossReview: "Cross-review",
+  round: (n, addressed) => `round ${n}${addressed ? " · addressed" : ""}`,
+  requeued: (id) => `${id} queued again.`,
+  agentRequired: "Agent required: agentmesh task assign <id> <agent>",
+  deleted: (id) => `${id} deleted.`,
+  unknownTaskSub: (sub) => `Unknown task command: ${sub} (add, list, show, retry, assign, rm)`,
+
+  goalRequired: 'Goal required: agentmesh plan "Add password reset to the login page"',
+  planning: (agent) => `${agent} is planning… (read-only, up to 4 min)`,
+  plan: "Plan",
+  nTasks: (n) => `${n} task${n === 1 ? "" : "s"}`,
+  tasksAdded: "Tasks added.",
+  addWithYes: "Run the same command with --yes to add them.",
+
+  parallelRange: "--parallel must be between 1 and 8",
+  nothingToRun: "Nothing to run.",
+  starting: "starting",
+  parallelN: (n) => `parallel ${n}`,
+  allAllowed: " · all permissions granted", filesOnly: " · file edits only", willAsk: " · permissions will be asked", denied: " · permissions denied",
+  permissionFailed: "Could not apply the permission decision:",
+  wants: (kind) => kind === "command" ? "wants to run a command:" : "wants to change a file:",
+  allow: "Allow?", yesNo: "[y]es / [n]o",
+  filesOnlyReason: "CLI: only file edits were allowed",
+  nonInteractiveReason: "CLI non-interactive: neither --yes nor --allow-files was given",
+  stopping: "Stopping…", forceExit: "(press Ctrl+C again to force quit)",
+  result: "Result",
+  noActivity: "No activity.",
+
+  noPendingReview: "No task awaiting review.",
+  pendingReviews: "Awaiting review",
+  filesChanged: (n) => `${n} file${n === 1 ? "" : "s"} changed`,
+  violations: (n) => ` · ${n} scope violation${n === 1 ? "" : "s"}`,
+  tests: "Tests", testsStale: "  (diff changed, results are stale)", agentClaim: "  (reported by the agent)",
+  conflict: "Conflict", resolveInApp: "resolve it in the desktop app.",
+  newFile: "+++ new file:", binary: "  (binary file)",
+  approveHint: (id) => `Approve: agentmesh approve ${id}   ·   request changes: agentmesh changes ${id} "..."`,
+  cannotApprove: "Cannot be approved right now.",
+  approveIdRequired: "Task id required: agentmesh approve <id> (or --all)",
+  outOfScope: (paths) => `changes outside the scope: ${paths}`,
+  notApprovable: "not in an approvable state",
+  merged: "merged into the integration branch.",
+  applyHint: "Apply to the project: agentmesh apply",
+  changesUsage: 'Usage: agentmesh changes <id> "feedback"',
+  changesRequested: (id) => `Changes requested for ${id}.`,
+  applied: (commits, branch, fastForward) => `${commits} commit(s) ${fastForward ? "added to" : "merged into"} ${branch}`,
+  cleaned: (n) => ` · ${n} worktree(s) cleaned up`,
+  committed: (n) => `${n} file(s) committed.`,
+  nothingToCommit: "Nothing to commit.",
+  secretsSkipped: (files) => `Files that look secret were left out: ${files}`,
+
+  checkingAgents: "Checking agents…",
+  defaultModel: "default model",
+  checkHint: "To test the connection: agentmesh agents check",
+  nodeAdvice: " (22+ recommended)",
+  gitMissing: "not found — https://git-scm.com",
+  codexProfiles: "Codex profiles", noProfiles: "no profiles under ~/.codex-profiles",
+  dataFolder: "Data folder", project: "Project",
+  notRepoShort: (dir) => `${dir} is not a Git repository with a commit (agentmesh init)`,
+  agentCheck: (id) => `Agent ${id}`,
+  untested: "not checked",
+
+  demoInfo: (n, agents) => `· ${n} tasks · agents: ${agents} · no model calls`,
+  approved: "approved",
+  demoTry: 'In your own project: agentmesh init && agentmesh task add "…" && agentmesh run',
+  shellRequired: (shells) => `Shell required: agentmesh completion ${shells}`,
+
+  help: (c, version) => `${c.bold("agentmesh")} ${c.dim(`v${version}`)} — runs several coding agents in one repository, each in its own worktree.
+
+${c.bold("Usage")}
+  agentmesh <command> [options]
+
+${c.bold("Project")}
+  init [folder]                 Open the folder as an AgentMesh project (starts Git if needed)
+  status                        Project, tasks, integration and agent summary
+  doctor                        Check Git, Node, agent CLIs and sessions
+
+${c.bold("Tasks")}
+  task add <title>              Add a task  [-m instruction] [-a agent] [--after id,id] [--paths glob,glob] [--id id] [--model m]
+  task list | tasks             Tasks grouped by status
+  task show <id>                Task details, report and error
+  task retry <id>               Queue a failed/cancelled task again
+  task assign <id> <agent>      Hand the task to another agent (continues in the same worktree)
+  task rm <id>                  Delete the task
+  plan <goal>                   Ask an agent to split the goal into tasks  [-a agent] [--yes: add the tasks]
+
+${c.bold("Running")}
+  run                           Run ready tasks and stream their activity
+                                  permissions: asked interactively; --yes allows all; --allow-files file edits only
+                                  [--parallel N] [--full: merge and apply approved work automatically]
+  log                           Recent activity  [-n 40] [--task id]
+
+${c.bold("Review and merge")}
+  review <id>                   Changed files, scope violations, tests  [--diff]
+  approve <id>|--all            Merge the reviewed diff into the integration branch
+  changes <id> <feedback>       Ask the agent for changes
+  apply                         Apply the integration branch to the working branch
+  commit [-m message]           Commit pending local changes (secret files excluded)
+
+${c.bold("Agents")}
+  agents                        List agents
+  agents check                  Test agent connections and sessions
+
+${c.bold("Other")}
+  demo                          Show the whole flow in a temporary project without calling a model
+  completion <shell>            Shell completion script: powershell, bash, zsh
+
+${c.bold("Global options")}
+  -C, --dir <folder>            Project folder (default: current folder)
+  --json                        Machine-readable output
+  --data <folder>               Data folder (default: same as the desktop app; AGENTMESH_DATA)
+  --lang tr|en                  Output language (default: AGENTMESH_LANG or the system language)
+  --no-color, -h/--help, -v/--version
+
+Legacy config mode still works: agentmesh --config agentmesh.config.json [--execute | --review | ...]`,
+};
+
+const DICT: Record<Lang, Messages> = { tr, en };
+
+export function normalizeLang(value?: string): Lang | undefined {
+  if (!value) return undefined;
+  const lower = value.toLowerCase();
+  if (lower.startsWith("tr")) return "tr";
+  if (lower === "c" || lower.startsWith("c.") || lower === "posix") return undefined;
+  return "en";
+}
+
+/** Language from the environment and system, without any --lang flag. */
+export function detectLang(env: NodeJS.ProcessEnv = process.env): Lang {
+  for (const value of [env.AGENTMESH_LANG, env.LC_ALL, env.LC_MESSAGES, env.LANG]) {
+    const lang = normalizeLang(value);
+    if (lang) return lang;
+  }
+  try { return normalizeLang(Intl.DateTimeFormat().resolvedOptions().locale) ?? "en"; } catch { return "en"; }
+}
+
+let current: Lang = detectLang();
+export function setLang(lang: Lang) { current = lang; }
+export function getLang(): Lang { return current; }
+
+/** The current language's messages; read at call time, so setLang applies everywhere. */
+export const T: Messages = new Proxy({} as Messages, { get: (_, key) => DICT[current][key as keyof Messages] });

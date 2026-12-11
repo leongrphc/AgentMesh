@@ -7,7 +7,7 @@ import { parseArgs, runCli, UsageError } from "../src/harness/cli.js";
 
 async function cli(...argv: string[]) {
   const out: string[] = [], err: string[] = [];
-  const code = await runCli(["--no-color", ...argv], { out: (text = "") => { out.push(text); }, err: (text) => { err.push(text); } });
+  const code = await runCli(["--no-color", "--lang", "tr", ...argv], { out: (text = "") => { out.push(text); }, err: (text) => { err.push(text); } });
   return { code, out: out.join("\n"), err: err.join("\n") };
 }
 

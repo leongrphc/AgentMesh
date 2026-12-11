@@ -16,7 +16,7 @@ export interface CompletionSpec {
 }
 
 export const SPEC: CompletionSpec = {
-  globalFlags: ["--dir", "-C", "--data", "--json", "--no-color", "--help", "--version"],
+  globalFlags: ["--dir", "-C", "--data", "--lang", "--json", "--no-color", "--help", "--version"],
   taskIdSubcommands: ["show", "retry", "assign", "rm"],
   commands: {
     init: {},

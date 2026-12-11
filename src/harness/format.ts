@@ -1,5 +1,6 @@
 /** Terminal output helpers for the agentmesh CLI: quiet colors, aligned columns, no dependencies. */
 import type { TaskStatus } from "../core/contracts.js";
+import { T } from "./messages.js";
 
 const enabled = () => !process.env.NO_COLOR && process.env.FORCE_COLOR !== "0" && (!!process.env.FORCE_COLOR || !!process.stdout.isTTY);
 let colorOn = enabled();
@@ -28,10 +29,8 @@ export function table(rows: string[][], indent = "  ", gap = "  "): string {
   return rows.map((row) => indent + row.map((cell, index) => index === row.length - 1 ? cell : pad(cell, widths[index]!)).join(gap).trimEnd()).join("\n");
 }
 
-export const STATUS_TEXT: Record<TaskStatus, string> = {
-  pending: "Sırada", running: "Çalışıyor", completed: "Tamamlandı", failed: "Başarısız", blocked: "Engellendi",
-  pending_review: "İnceleme bekliyor", cancelled: "İptal edildi", needs_review: "Kontrol gerekli",
-};
+/** Every task status, in display order; labels come from the message dictionary. */
+export const STATUSES: TaskStatus[] = ["pending", "running", "completed", "failed", "blocked", "pending_review", "cancelled", "needs_review"];
 
 const GLYPH: Record<TaskStatus, string> = {
   pending: "○", running: "◐", completed: "●", failed: "✕", blocked: "⊘", pending_review: "◆", cancelled: "–", needs_review: "!",
@@ -40,27 +39,27 @@ const GLYPH: Record<TaskStatus, string> = {
 export function statusBadge(status: TaskStatus): string {
   const paint = status === "completed" ? c.green : status === "running" ? c.blue : status === "pending_review" ? c.accent
     : status === "failed" || status === "blocked" || status === "needs_review" ? c.red : c.gray;
-  return `${paint(GLYPH[status])} ${paint(STATUS_TEXT[status])}`;
+  return `${paint(GLYPH[status])} ${paint(T.status[status])}`;
 }
 
-export const TASK_GROUPS: Array<{ label: string; statuses: TaskStatus[] }> = [
-  { label: "Dikkat gerekiyor", statuses: ["failed", "blocked", "needs_review"] },
-  { label: "İnceleme bekliyor", statuses: ["pending_review"] },
-  { label: "Çalışıyor", statuses: ["running"] },
-  { label: "Sırada", statuses: ["pending"] },
-  { label: "Tamamlandı", statuses: ["completed"] },
-  { label: "Durduruldu", statuses: ["cancelled"] },
+export const TASK_GROUPS: Array<{ key: keyof typeof T.groups; statuses: TaskStatus[] }> = [
+  { key: "attention", statuses: ["failed", "blocked", "needs_review"] },
+  { key: "review", statuses: ["pending_review"] },
+  { key: "running", statuses: ["running"] },
+  { key: "pending", statuses: ["pending"] },
+  { key: "completed", statuses: ["completed"] },
+  { key: "cancelled", statuses: ["cancelled"] },
 ];
 
 export function time(at: string | Date) {
   const date = typeof at === "string" ? new Date(at) : at;
-  return date.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return date.toLocaleTimeString(T.locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 export function duration(ms: number) {
-  if (ms < 1000) return `${ms} ms`;
+  if (ms < 1000) return T.ms(ms);
   const seconds = Math.round(ms / 1000);
-  return seconds < 60 ? `${seconds} sn` : `${Math.floor(seconds / 60)} dk ${seconds % 60} sn`;
+  return seconds < 60 ? T.sec(seconds) : T.minSec(Math.floor(seconds / 60), seconds % 60);
 }
 
 /** Colors a unified diff line by line. */

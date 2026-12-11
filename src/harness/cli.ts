@@ -16,7 +16,8 @@ import type { PermissionRequest } from "../core/permissions.js";
 import { listCodexProfiles } from "../adapters/codex-profiles.js";
 import { safeLog } from "../core/safe-log.js";
 import { completionScript, SHELLS } from "./completion.js";
-import { c, colorDiff, duration, setColor, statusBadge, table, TASK_GROUPS, time, truncate, STATUS_TEXT } from "./format.js";
+import { c, colorDiff, duration, setColor, statusBadge, table, TASK_GROUPS, time, truncate, STATUSES } from "./format.js";
+import { detectLang, LANGS, normalizeLang, setLang, T, type Lang } from "./messages.js";
 
 export const VERSION = (() => {
   try { return (JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string }).version; }
@@ -40,7 +41,7 @@ interface Options {
 }
 
 const VALUE_FLAGS = new Set(["-C", "--dir", "--data", "--agent", "-a", "--after", "--paths", "--id", "-m", "--message", "--model",
-  "-n", "--parallel", "--task", "--reviewer", "--timeout"]);
+  "-n", "--parallel", "--task", "--reviewer", "--timeout", "--lang"]);
 const ALIASES: Record<string, string> = { "-C": "--dir", "-a": "--agent", "-m": "--message", "-n": "--limit", "-y": "--yes", "-h": "--help", "-v": "--version", "-f": "--follow" };
 
 export function parseArgs(argv: readonly string[]): Options {
@@ -55,7 +56,7 @@ export function parseArgs(argv: readonly string[]): Options {
     if (inline !== undefined) { flags.set(key, inline); continue; }
     if (VALUE_FLAGS.has(name) || VALUE_FLAGS.has(key) || key === "--limit") {
       const value = argv[index + 1];
-      if (value === undefined || (value.startsWith("-") && value !== "-")) throw new UsageError(`${name} bir değer bekliyor`);
+      if (value === undefined || (value.startsWith("-") && value !== "-")) throw new UsageError(T.needsValue(name));
       flags.set(key, value); index += 1;
     } else flags.set(key, true);
   }
@@ -76,76 +77,36 @@ interface Context {
   service?: DesktopService;
 }
 
-const HELP = `${c.bold("agentmesh")} ${c.dim(`v${VERSION}`)} — birden çok kodlama ajanını tek depoda, ayrı worktree'lerde çalıştırır.
-
-${c.bold("Kullanım")}
-  agentmesh <komut> [seçenekler]
-
-${c.bold("Proje")}
-  init [klasör]                 Klasörü AgentMesh projesi olarak aç (Git yoksa başlatır)
-  status                        Proje, görevler, entegrasyon ve ajan özeti
-  doctor                        Git, Node, ajan CLI'ları ve oturumları kontrol et
-
-${c.bold("Görevler")}
-  task add <başlık>             Görev ekle  [-m talimat] [-a ajan] [--after id,id] [--paths glob,glob] [--id id] [--model m]
-  task list | tasks             Görevleri duruma göre grupla
-  task show <id>                Görev ayrıntısı, rapor ve hata
-  task retry <id>               Başarısız/iptal görevi yeniden sıraya al
-  task assign <id> <ajan>       Görevi başka ajana devret (aynı worktree'de sürer)
-  task rm <id>                  Görevi sil
-  plan <hedef>                  Ajanın hedefi görevlere bölmesini iste  [-a ajan] [--yes: görevleri ekle]
-
-${c.bold("Çalıştırma")}
-  run                           Hazır görevleri çalıştır, etkinliği canlı göster
-                                  izinler: etkileşimli sorar; --yes hepsine izin; --allow-files yalnız dosya düzenleme
-                                  [--parallel N] [--full: onaylı işi otomatik birleştir ve uygula]
-  log                           Son etkinlik  [-n 40] [--task id]
-
-${c.bold("İnceleme ve birleştirme")}
-  review <id>                   Değişen dosyalar, kapsam ihlalleri, testler  [--diff]
-  approve <id>|--all            İncelenen diff'i entegrasyon dalına birleştir
-  changes <id> <geri bildirim>  Ajandan değişiklik iste
-  apply                         Entegrasyon dalını çalışma dalına uygula
-  commit [-m mesaj]             Bekleyen yerel değişiklikleri commit et (gizli dosyalar hariç)
-
-${c.bold("Ajanlar")}
-  agents                        Ajanları listele
-  agents check                  Ajan bağlantılarını ve oturumlarını sına
-
-${c.bold("Diğer")}
-  demo                          Model çağırmadan tam akışı geçici bir projede göster
-  completion <kabuk>            Kabuk tamamlama betiği: powershell, bash, zsh
-
-${c.bold("Genel seçenekler")}
-  -C, --dir <klasör>            Proje klasörü (varsayılan: geçerli klasör)
-  --json                        Makine okunur çıktı
-  --data <klasör>               Veri klasörü (varsayılan: masaüstü uygulamasıyla aynı; AGENTMESH_DATA)
-  --no-color, -h/--help, -v/--version
-
-Eski config modu hâlâ çalışır: agentmesh --config agentmesh.config.json [--execute | --review | ...]`;
+const help = () => T.help(c, VERSION);
 
 export async function runCli(argv: readonly string[], io = { out: (text = "") => console.log(text), err: (text: string) => console.error(text) }): Promise<number> {
+  const langIndex = argv.findIndex((arg) => arg === "--lang" || arg.startsWith("--lang="));
+  const langArg = langIndex < 0 ? undefined : argv[langIndex]!.includes("=") ? argv[langIndex]!.slice(7) : argv[langIndex + 1];
+  const lang = langArg === undefined ? detectLang() : (LANGS as readonly string[]).includes(langArg.toLowerCase()) ? langArg.toLowerCase() as Lang : undefined;
+  setLang(lang ?? normalizeLang(langArg) ?? "en");
   let options: Options;
-  try { options = parseArgs(argv); }
-  catch (error) { io.err(c.red(`Hata: ${(error as Error).message}`)); return 2; }
+  try {
+    options = parseArgs(argv);
+    if (langIndex >= 0 && !lang) throw new UsageError(T.badLang);
+  } catch (error) { io.err(c.red(`${T.error} ${(error as Error).message}`)); return 2; }
   if (has(options, "--no-color")) setColor(false);
   const json = has(options, "--json");
   if (json) setColor(false);
   const [command, ...rest] = options.positional;
   if (has(options, "--version")) { io.out(json ? JSON.stringify({ version: VERSION }) : VERSION); return 0; }
-  if (!command || command === "help" || (has(options, "--help") && !command)) { io.out(HELP); return 0; }
+  if (!command || command === "help" || (has(options, "--help") && !command)) { io.out(help()); return 0; }
   const ctx: Context = { options: { ...options, positional: rest }, json, out: io.out, err: io.err,
     dataRoot: str(options, "--data") ? resolve(str(options, "--data")!) : defaultDataRoot(),
     dir: resolve(str(options, "--dir") ?? process.cwd()) };
   const handler = COMMANDS[command];
   try {
-    if (!handler) throw new UsageError(`Bilinmeyen komut: ${command}. Komutlar için: agentmesh help`);
-    if (has(options, "--help")) { io.out(HELP); return 0; }
+    if (!handler) throw new UsageError(T.unknownCommand(command));
+    if (has(options, "--help")) { io.out(help()); return 0; }
     return await handler(ctx) ?? 0;
   } catch (error) {
     const message = safeLog(error instanceof Error ? error.message : String(error));
     if (json) io.out(JSON.stringify({ error: message }));
-    else io.err(`${c.red("Hata:")} ${message}`);
+    else io.err(`${c.red(T.error)} ${message}`);
     return error instanceof UsageError ? 2 : 1;
   } finally {
     await ctx.service?.close();
@@ -156,11 +117,11 @@ type Handler = (ctx: Context) => Promise<number | void> | number | void;
 
 /** Opens the project for the working folder; only `init` may turn a plain folder into a repository. */
 function open(ctx: Context, allowCreate = false): DesktopState {
-  if (!existsSync(ctx.dir)) throw new UsageError(`Klasör bulunamadı: ${ctx.dir}`);
+  if (!existsSync(ctx.dir)) throw new UsageError(T.folderNotFound(ctx.dir));
   if (!allowCreate) {
     let ok = false;
     try { execFileSync("git", ["-C", ctx.dir, "rev-parse", "--verify", "HEAD"], { stdio: "ignore" }); ok = true; } catch { ok = false; }
-    if (!ok) throw new UsageError(`${ctx.dir} commit'li bir Git deposu değil. Önce: agentmesh init`);
+    if (!ok) throw new UsageError(T.notRepo(ctx.dir));
   }
   ctx.service = new DesktopService(ctx.dataRoot);
   return ctx.service.openFolder(ctx.dir);
@@ -177,21 +138,21 @@ function taskSummary(task: TaskRecord) {
 function nextHint(state: DesktopState): string | undefined {
   const tasks = state.snapshot.tasks;
   const review = tasks.find((task) => task.status === "pending_review");
-  if (review) return `İncele: agentmesh review ${review.id} --diff   ·   onayla: agentmesh approve ${review.id}`;
+  if (review) return T.hintReview(review.id);
   const failed = tasks.find((task) => task.status === "failed" || task.status === "needs_review");
-  if (failed) return `Hatayı gör: agentmesh task show ${failed.id}   ·   yeniden dene: agentmesh task retry ${failed.id}`;
-  if (tasks.some((task) => task.status === "pending")) return "Çalıştır: agentmesh run";
-  if (state.integrationPending > 0) return `Projeye uygula: agentmesh apply  (${state.integrationPending} onaylı commit bekliyor)`;
-  if (!tasks.length) return 'Görev ekle: agentmesh task add "Başlık" -m "Talimat"   ·   ya da: agentmesh plan "hedef"';
+  if (failed) return T.hintFailed(failed.id);
+  if (tasks.some((task) => task.status === "pending")) return T.hintRun;
+  if (state.integrationPending > 0) return T.hintApply(state.integrationPending);
+  if (!tasks.length) return T.hintAdd;
   return undefined;
 }
 
 function printTasks(ctx: Context, tasks: TaskRecord[]) {
-  if (!tasks.length) { ctx.out(c.dim("  Görev yok.")); return; }
+  if (!tasks.length) { ctx.out(c.dim(`  ${T.noTasks}`)); return; }
   for (const group of TASK_GROUPS) {
     const items = tasks.filter((task) => group.statuses.includes(task.status));
     if (!items.length) continue;
-    ctx.out(`  ${c.bold(group.label)} ${c.dim(String(items.length))}`);
+    ctx.out(`  ${c.bold(T.groups[group.key])} ${c.dim(String(items.length))}`);
     ctx.out(table(items.map((task) => [statusBadge(task.status).split(" ")[0]!, c.bold(task.id), truncate(task.title, 56), c.dim(task.agentId),
       task.dependsOn.length ? c.dim(`← ${task.dependsOn.join(", ")}`) : ""]), "    "));
   }
@@ -203,9 +164,9 @@ const COMMANDS: Record<string, Handler> = {
     const state = open(ctx, true);
     if (ctx.json) return emit(ctx, { projectId: state.snapshot.project.id, root: state.snapshot.project.workspaceRoot,
       integrationBranch: state.integrationBranch, agents: state.agents.map((agent) => agent.id), notice: state.openNotice });
-    ctx.out(`${c.green("✓")} Proje hazır: ${c.bold(state.snapshot.project.id)}`);
-    ctx.out(table([[c.dim("Klasör"), state.snapshot.project.workspaceRoot], [c.dim("Entegrasyon"), state.integrationBranch ?? "—"],
-      [c.dim("Ajanlar"), state.agents.map((agent) => agent.id).join(", ")], [c.dim("Veri"), ctx.dataRoot]]));
+    ctx.out(`${c.green("✓")} ${T.projectReady} ${c.bold(state.snapshot.project.id)}`);
+    ctx.out(table([[c.dim(T.folder), state.snapshot.project.workspaceRoot], [c.dim(T.integration), state.integrationBranch ?? "—"],
+      [c.dim(T.agents), state.agents.map((agent) => agent.id).join(", ")], [c.dim(T.data), ctx.dataRoot]]));
     if (state.openNotice) ctx.out(`\n  ${c.yellow("!")} ${state.openNotice}`);
     ctx.out(`\n  ${c.dim(nextHint(state) ?? "")}`);
   },
@@ -216,16 +177,16 @@ const COMMANDS: Record<string, Handler> = {
     if (ctx.json) return emit(ctx, { projectId: state.snapshot.project.id, root: state.snapshot.project.workspaceRoot,
       integrationBranch: state.integrationBranch, integrationPending: state.integrationPending, uncommittedChanges: state.uncommittedChanges,
       maxParallel: state.maxParallel, fullMode: !!state.snapshot.project.settings?.fullMode, agents: state.agents.map((agent) => ({ id: agent.id, provider: agent.provider, model: agent.model })),
-      counts: Object.fromEntries(Object.keys(STATUS_TEXT).map((status) => [status, tasks.filter((task) => task.status === status).length])),
+      counts: Object.fromEntries(STATUSES.map((status) => [status, tasks.filter((task) => task.status === status).length])),
       tasks: tasks.map(taskSummary), next: nextHint(state) });
     ctx.out(`${c.accent("◆")} ${c.bold(state.snapshot.project.id)}  ${c.dim(state.snapshot.project.workspaceRoot)}`);
-    const integration = state.integrationBranch ? `${state.integrationBranch}${state.integrationPending ? c.yellow(`  ${state.integrationPending} commit uygulanmayı bekliyor`) : c.dim("  güncel")}` : "—";
+    const integration = state.integrationBranch ? `${state.integrationBranch}${state.integrationPending ? c.yellow(`  ${T.waitingCommits(state.integrationPending)}`) : c.dim(`  ${T.upToDate}`)}` : "—";
     ctx.out(table([
-      [c.dim("Entegrasyon"), integration],
-      [c.dim("Ajanlar"), state.agents.map((agent) => `${agent.id}${agent.model ? c.dim(`/${agent.model}`) : ""}`).join(", ")],
-      [c.dim("Paralel"), String(state.maxParallel) + (state.snapshot.project.settings?.fullMode ? c.yellow("  · Full Mode") : "")],
+      [c.dim(T.integration), integration],
+      [c.dim(T.agents), state.agents.map((agent) => `${agent.id}${agent.model ? c.dim(`/${agent.model}`) : ""}`).join(", ")],
+      [c.dim(T.parallel), String(state.maxParallel) + (state.snapshot.project.settings?.fullMode ? c.yellow("  · Full Mode") : "")],
     ]));
-    if (state.uncommittedChanges) ctx.out(`\n  ${c.yellow("!")} Depoda commit edilmemiş değişiklik var; ajanlar son commit'ten başlar. ${c.dim("agentmesh commit")}`);
+    if (state.uncommittedChanges) ctx.out(`\n  ${c.yellow("!")} ${T.uncommitted} ${c.dim("agentmesh commit")}`);
     ctx.out("");
     printTasks(ctx, tasks);
     const hint = nextHint(state);
@@ -239,9 +200,9 @@ const COMMANDS: Record<string, Handler> = {
     const state = open(ctx);
     const service = ctx.service!;
     const find = (id?: string) => {
-      if (!id) throw new UsageError("Görev kimliği gerekli");
+      if (!id) throw new UsageError(T.idRequired);
       const task = service.state().snapshot.tasks.find((item) => item.id === id);
-      if (!task) throw new UsageError(`Görev bulunamadı: ${id}`);
+      if (!task) throw new UsageError(T.taskNotFound(id));
       return task;
     };
     switch (sub) {
@@ -252,9 +213,9 @@ const COMMANDS: Record<string, Handler> = {
       }
       case "add": case "new": {
         const title = args.join(" ").trim();
-        if (!title) throw new UsageError('Başlık gerekli: agentmesh task add "Başlık" -m "Talimat"');
+        if (!title) throw new UsageError(T.titleRequired);
         const agentId = str(ctx.options, "--agent") ?? state.agents[0]?.id;
-        if (!agentId || !state.agents.some((agent) => agent.id === agentId)) throw new UsageError(`Ajan bulunamadı: ${agentId}. Ajanlar: ${state.agents.map((agent) => agent.id).join(", ")}`);
+        if (!agentId || !state.agents.some((agent) => agent.id === agentId)) throw new UsageError(T.agentNotFound(String(agentId), state.agents.map((agent) => agent.id).join(", ")));
         const taken = new Set(state.snapshot.tasks.map((task) => task.id));
         let id = str(ctx.options, "--id") ?? slug(title);
         if (!str(ctx.options, "--id")) for (let n = 2; taken.has(id); n += 1) id = `${slug(title)}-${n}`;
@@ -265,8 +226,8 @@ const COMMANDS: Record<string, Handler> = {
           ...(str(ctx.options, "--model") ? { model: str(ctx.options, "--model") } : {}) };
         service.createTask(draft);
         if (ctx.json) return emit(ctx, taskSummary(find(id)));
-        ctx.out(`${c.green("✓")} Görev eklendi: ${c.bold(id)} ${c.dim(`· ${agentId}${dependsOn.length ? ` · ← ${dependsOn.join(", ")}` : ""}`)}`);
-        ctx.out(`  ${c.dim("Çalıştır: agentmesh run")}`);
+        ctx.out(`${c.green("✓")} ${T.taskAdded} ${c.bold(id)} ${c.dim(`· ${agentId}${dependsOn.length ? ` · ← ${dependsOn.join(", ")}` : ""}`)}`);
+        ctx.out(`  ${c.dim(T.hintRun)}`);
         return;
       }
       case "show": case "view": {
@@ -274,16 +235,16 @@ const COMMANDS: Record<string, Handler> = {
         if (ctx.json) return emit(ctx, { ...taskSummary(task), instruction: task.instruction, tests: task.tests, crossReview: task.crossReview });
         ctx.out(`${statusBadge(task.status)}  ${c.bold(task.title)}`);
         ctx.out(table([
-          [c.dim("Kimlik"), task.id], [c.dim("Ajan"), task.agentId + (task.model ? c.dim(` / ${task.model}`) : "") + (task.handoff ? c.dim(`  (${task.handoff.from} ajanından devralındı)`) : "")],
-          [c.dim("Bağımlılık"), task.dependsOn.join(", ") || "—"], [c.dim("Kapsam"), task.allowedPaths.join(", ")],
-          [c.dim("Dal"), task.worktree?.branch ?? "—"],
-          ...(task.usage ? [[c.dim("Kullanım"), `${task.usage.runs} çalışma · ${duration(task.usage.durationMs)}${task.usage.costUsd ? ` · $${task.usage.costUsd.toFixed(4)}` : ""}`]] : []),
+          [c.dim(T.id), task.id], [c.dim(T.agent), task.agentId + (task.model ? c.dim(` / ${task.model}`) : "") + (task.handoff ? c.dim(`  ${T.handoff(task.handoff.from)}`) : "")],
+          [c.dim(T.deps), task.dependsOn.join(", ") || "—"], [c.dim(T.scope), task.allowedPaths.join(", ")],
+          [c.dim(T.branch), task.worktree?.branch ?? "—"],
+          ...(task.usage ? [[c.dim(T.usage), `${T.usageLine(task.usage.runs, duration(task.usage.durationMs))}${task.usage.costUsd ? ` · $${task.usage.costUsd.toFixed(4)}` : ""}`]] : []),
         ]));
-        ctx.out(`\n  ${c.bold("Talimat")}\n${indent(task.instruction)}`);
-        if (task.feedback) ctx.out(`\n  ${c.bold("Geri bildirim")} ${c.dim(`tur ${task.feedback.round}${task.feedback.addressed ? " · ele alındı" : ""}`)}\n${indent(task.feedback.text)}`);
-        if (task.error) ctx.out(`\n  ${c.red(c.bold("Hata"))}\n${indent(task.error)}`);
-        if (task.summary) ctx.out(`\n  ${c.bold("Rapor")}\n${indent(task.summary)}`);
-        if (task.crossReview) ctx.out(`\n  ${c.bold("Çapraz inceleme")} ${c.dim(task.crossReview.reviewerAgentId)}\n${indent(task.crossReview.summary)}`);
+        ctx.out(`\n  ${c.bold(T.instruction)}\n${indent(task.instruction)}`);
+        if (task.feedback) ctx.out(`\n  ${c.bold(T.feedback)} ${c.dim(T.round(task.feedback.round, !!task.feedback.addressed))}\n${indent(task.feedback.text)}`);
+        if (task.error) ctx.out(`\n  ${c.red(c.bold(T.error.replace(":", "")))}\n${indent(task.error)}`);
+        if (task.summary) ctx.out(`\n  ${c.bold(T.report)}\n${indent(task.summary)}`);
+        if (task.crossReview) ctx.out(`\n  ${c.bold(T.crossReview)} ${c.dim(task.crossReview.reviewerAgentId)}\n${indent(task.crossReview.summary)}`);
         const hint = task.status === "pending_review" ? `agentmesh review ${task.id} --diff` : task.status === "failed" || task.status === "cancelled" ? `agentmesh task retry ${task.id}` : undefined;
         if (hint) ctx.out(`\n  ${c.dim("→")} ${hint}`);
         return;
@@ -292,12 +253,12 @@ const COMMANDS: Record<string, Handler> = {
         const task = find(args[0]);
         service.retry(task.id);
         if (ctx.json) return emit(ctx, taskSummary(find(task.id)));
-        ctx.out(`${c.green("✓")} ${c.bold(task.id)} yeniden sıraya alındı. ${c.dim("agentmesh run")}`);
+        ctx.out(`${c.green("✓")} ${T.requeued(c.bold(task.id))} ${c.dim("agentmesh run")}`);
         return;
       }
       case "assign": {
         const task = find(args[0]);
-        if (!args[1]) throw new UsageError("Ajan gerekli: agentmesh task assign <id> <ajan>");
+        if (!args[1]) throw new UsageError(T.agentRequired);
         service.reassignTask(task.id, args[1]);
         if (ctx.json) return emit(ctx, taskSummary(find(task.id)));
         ctx.out(`${c.green("✓")} ${c.bold(task.id)} → ${args[1]}`);
@@ -307,29 +268,29 @@ const COMMANDS: Record<string, Handler> = {
         const task = find(args[0]);
         service.deleteTask(task.id);
         if (ctx.json) return emit(ctx, { deleted: task.id });
-        ctx.out(`${c.green("✓")} ${c.bold(task.id)} silindi.`);
+        ctx.out(`${c.green("✓")} ${T.deleted(c.bold(task.id))}`);
         return;
       }
-      default: throw new UsageError(`Bilinmeyen görev komutu: ${sub} (add, list, show, retry, assign, rm)`);
+      default: throw new UsageError(T.unknownTaskSub(sub));
     }
   },
 
   async plan(ctx) {
     const goal = ctx.options.positional.join(" ").trim();
-    if (!goal) throw new UsageError('Hedef gerekli: agentmesh plan "Giriş sayfasına şifre sıfırlama ekle"');
+    if (!goal) throw new UsageError(T.goalRequired);
     const state = open(ctx);
     const agentId = str(ctx.options, "--agent") ?? state.agents[0]!.id;
-    if (!ctx.json) ctx.err(c.dim(`${agentId} planlıyor… (salt okunur, en çok 4 dk)`));
+    if (!ctx.json) ctx.err(c.dim(T.planning(agentId)));
     const drafts = await ctx.service!.planTasks(goal, agentId);
     const create = has(ctx.options, "--yes");
     if (create) for (const draft of drafts) ctx.service!.createTask(draft);
     if (ctx.json) return emit(ctx, { created: create, tasks: drafts });
-    ctx.out(`${c.bold("Plan")} ${c.dim(`${drafts.length} görev`)}`);
+    ctx.out(`${c.bold(T.plan)} ${c.dim(T.nTasks(drafts.length))}`);
     for (const draft of drafts) {
       ctx.out(`  ${c.accent("•")} ${c.bold(draft.id)}  ${draft.title} ${c.dim(`· ${draft.agentId}${draft.dependsOn.length ? ` · ← ${draft.dependsOn.join(", ")}` : ""}`)}`);
       ctx.out(c.dim(indent(truncate(draft.instruction.replace(/\s+/g, " "), 160), "      ")));
     }
-    ctx.out(create ? `\n${c.green("✓")} Görevler eklendi. ${c.dim("agentmesh run")}` : `\n  ${c.dim("Eklemek için aynı komutu --yes ile çalıştırın.")}`);
+    ctx.out(create ? `\n${c.green("✓")} ${T.tasksAdded} ${c.dim("agentmesh run")}` : `\n  ${c.dim(T.addWithYes)}`);
   },
 
   async run(ctx) {
@@ -338,7 +299,7 @@ const COMMANDS: Record<string, Handler> = {
     const parallel = str(ctx.options, "--parallel");
     if (parallel) {
       const value = Number(parallel);
-      if (!Number.isInteger(value) || value < 1 || value > 8) throw new UsageError("--parallel 1–8 arası olmalı");
+      if (!Number.isInteger(value) || value < 1 || value > 8) throw new UsageError(T.parallelRange);
       service.setParallelism(value);
     }
     if (has(ctx.options, "--full") && !state.snapshot.project.settings?.fullMode) {
@@ -347,7 +308,7 @@ const COMMANDS: Record<string, Handler> = {
     const runnable = state.snapshot.tasks.filter((task) => task.status === "pending");
     if (!runnable.length) {
       if (ctx.json) return emit(ctx, { started: false, reason: "no_pending_tasks", tasks: state.snapshot.tasks.map(taskSummary) });
-      ctx.out(c.dim("Çalıştırılacak görev yok."));
+      ctx.out(c.dim(T.nothingToRun));
       const hint = nextHint(state);
       if (hint) ctx.out(`  ${c.dim("→")} ${hint}`);
       return;
@@ -357,7 +318,7 @@ const COMMANDS: Record<string, Handler> = {
     const interactive = !allowAll && !ctx.json && !!process.stdin.isTTY;
     const started = Date.now();
     const before = new Map(state.snapshot.tasks.map((task) => [task.id, task.status]));
-    if (!ctx.json) ctx.out(`${c.accent("▶")} ${c.bold(`${runnable.length} görev`)} başlıyor ${c.dim(`· paralel ${service.state().maxParallel}${allowAll ? " · tüm izinler açık" : allowFiles ? " · yalnız dosya izinleri" : interactive ? " · izinler sorulacak" : " · izinler reddedilir"}`)}\n`);
+    if (!ctx.json) ctx.out(`${c.accent("▶")} ${c.bold(T.nTasks(runnable.length))} ${T.starting} ${c.dim(`· ${T.parallelN(service.state().maxParallel)}${allowAll ? T.allAllowed : allowFiles ? T.filesOnly : interactive ? T.willAsk : T.denied}`)}\n`);
 
     const asked = new Set<string>();
     const queue: PermissionRequest[] = [];
@@ -365,7 +326,7 @@ const COMMANDS: Record<string, Handler> = {
     const rl = interactive ? createInterface({ input: process.stdin, output: process.stderr }) : undefined;
     const decide = (request: PermissionRequest, allow: boolean, reason?: string) => {
       try { service.decidePermission(request.id, request.executionId, request.digest, allow ? "allow_once" : "deny", reason); }
-      catch (error) { ctx.err(c.dim(`İzin kararı uygulanamadı: ${(error as Error).message}`)); }
+      catch (error) { ctx.err(c.dim(`${T.permissionFailed} ${(error as Error).message}`)); }
     };
     const pump = async () => {
       if (prompting || !rl) return;
@@ -373,7 +334,7 @@ const COMMANDS: Record<string, Handler> = {
       while (queue.length) {
         const request = queue.shift()!;
         if (!service.state().permissions.some((item) => item.id === request.id)) continue;
-        const answer = (await rl.question(`\n${c.yellow("?")} ${c.bold(request.taskId)} ${request.kind === "command" ? "komut çalıştırmak" : "dosya değiştirmek"} istiyor:\n  ${request.description}\n  İzin verilsin mi? ${c.dim("[e]vet / [h]ayır")} `)).trim().toLowerCase();
+        const answer = (await rl.question(`\n${c.yellow("?")} ${c.bold(request.taskId)} ${T.wants(request.kind === "command" ? "command" : "file")}\n  ${request.description}\n  ${T.allow} ${c.dim(T.yesNo)} `)).trim().toLowerCase();
         decide(request, answer === "e" || answer === "evet" || answer === "y" || answer === "yes");
       }
       prompting = false;
@@ -398,15 +359,15 @@ const COMMANDS: Record<string, Handler> = {
         asked.add(request.id);
         if (ctx.json) ctx.out(JSON.stringify({ type: "permission", ...request }));
         if (allowAll) decide(request, true);
-        else if (allowFiles) decide(request, request.kind === "file", request.kind === "file" ? undefined : "CLI: yalnız dosya düzenlemeye izin verildi");
+        else if (allowFiles) decide(request, request.kind === "file", request.kind === "file" ? undefined : T.filesOnlyReason);
         else if (interactive) { queue.push(request); void pump(); }
-        else decide(request, false, "CLI etkileşimsiz: --yes veya --allow-files verilmedi");
+        else decide(request, false, T.nonInteractiveReason);
       }
     });
     let interrupts = 0;
     const onSigint = () => {
       interrupts += 1;
-      if (interrupts === 1) { ctx.err(`\n${c.yellow("■")} Durduruluyor… ${c.dim("(zorla çıkmak için tekrar Ctrl+C)")}`); service.cancel(); }
+      if (interrupts === 1) { ctx.err(`\n${c.yellow("■")} ${T.stopping} ${c.dim(T.forceExit)}`); service.cancel(); }
       else process.exit(130);
     };
     process.on("SIGINT", onSigint);
@@ -422,7 +383,7 @@ const COMMANDS: Record<string, Handler> = {
     const touched = after.snapshot.tasks.filter((task) => before.get(task.id) !== task.status || runnable.some((item) => item.id === task.id));
     if (ctx.json) emit(ctx, { type: "result", durationMs: Date.now() - started, cancelled: interrupts > 0, tasks: touched.map(taskSummary), integrationPending: after.integrationPending, next: nextHint(after) });
     else {
-      ctx.out(`\n${c.bold("Sonuç")} ${c.dim(duration(Date.now() - started))}`);
+      ctx.out(`\n${c.bold(T.result)} ${c.dim(duration(Date.now() - started))}`);
       ctx.out(table(touched.map((task) => [statusBadge(task.status), c.bold(task.id), truncate(task.error ?? task.title, 70)])));
       const hint = nextHint(after);
       if (hint) ctx.out(`\n  ${c.dim("→")} ${hint}`);
@@ -437,7 +398,7 @@ const COMMANDS: Record<string, Handler> = {
     const taskId = str(ctx.options, "--task") ?? ctx.options.positional[0];
     const events = state.events.filter((event) => !taskId || event.taskId === taskId).slice(-Math.max(1, limit));
     if (ctx.json) return emit(ctx, events);
-    if (!events.length) { ctx.out(c.dim("Etkinlik yok.")); return; }
+    if (!events.length) { ctx.out(c.dim(T.noActivity)); return; }
     for (const event of events) {
       ctx.out(`${c.dim(time(event.at))}  ${event.taskId ? c.bold(truncate(event.taskId, 18).padEnd(18)) : " ".repeat(18)}  ${event.kind === "error" ? c.red(event.text) : event.text.replace(/\s+/g, " ")}`);
     }
@@ -449,8 +410,8 @@ const COMMANDS: Record<string, Handler> = {
     if (!id) {
       const pending = state.snapshot.tasks.filter((task) => task.status === "pending_review");
       if (ctx.json) return emit(ctx, pending.map(taskSummary));
-      if (!pending.length) { ctx.out(c.dim("İnceleme bekleyen görev yok.")); return; }
-      ctx.out(c.bold("İnceleme bekleyenler"));
+      if (!pending.length) { ctx.out(c.dim(T.noPendingReview)); return; }
+      ctx.out(c.bold(T.pendingReviews));
       ctx.out(table(pending.map((task) => [c.accent("◆"), c.bold(task.id), truncate(task.title, 60), c.dim(task.agentId)])));
       ctx.out(`\n  ${c.dim("→")} agentmesh review <id> --diff`);
       return;
@@ -461,22 +422,22 @@ const COMMANDS: Record<string, Handler> = {
       violations: inspection.violations, tests: review.tests, testsStale: review.testsStale, merge: review.merge,
       ...(has(ctx.options, "--diff") ? { diff: inspection.trackedDiff, untracked: inspection.untrackedPreviews } : {}) });
     ctx.out(`${c.bold(review.title)} ${c.dim(id)}`);
-    ctx.out(`  ${inspection.changedPaths.length} dosya değişti${inspection.violations.length ? c.red(` · ${inspection.violations.length} kapsam ihlali`) : ""}`);
+    ctx.out(`  ${T.filesChanged(inspection.changedPaths.length)}${inspection.violations.length ? c.red(T.violations(inspection.violations.length)) : ""}`);
     for (const path of inspection.changedPaths) ctx.out(`    ${inspection.violations.includes(path) ? c.red("✕") : c.green("~")} ${path}`);
     if (review.tests?.length) {
-      ctx.out(`\n  ${c.bold("Testler")}${review.testsStale ? c.yellow("  (diff değişti, sonuçlar eski)") : ""}`);
-      for (const test of review.tests) ctx.out(`    ${test.status === "passed" ? c.green("✓") : test.status === "failed" ? c.red("✕") : c.dim("·")} ${test.name}${test.command ? c.dim(`  ${test.command}`) : ""}${test.source === "agentmesh" ? "" : c.dim("  (ajanın beyanı)")}`);
+      ctx.out(`\n  ${c.bold(T.tests)}${review.testsStale ? c.yellow(T.testsStale) : ""}`);
+      for (const test of review.tests) ctx.out(`    ${test.status === "passed" ? c.green("✓") : test.status === "failed" ? c.red("✕") : c.dim("·")} ${test.name}${test.command ? c.dim(`  ${test.command}`) : ""}${test.source === "agentmesh" ? "" : c.dim(T.agentClaim)}`);
     }
-    if (review.merge?.unresolved.length) ctx.out(`\n  ${c.red("Çakışma")}: ${review.merge.unresolved.join(", ")} — masaüstü uygulamasında çözün.`);
+    if (review.merge?.unresolved.length) ctx.out(`\n  ${c.red(T.conflict)}: ${review.merge.unresolved.join(", ")} — ${T.resolveInApp}`);
     if (has(ctx.options, "--diff")) {
       ctx.out("");
       if (inspection.trackedDiff) ctx.out(colorDiff(inspection.trackedDiff));
       for (const file of inspection.untrackedPreviews) {
-        ctx.out(c.bold(`+++ yeni dosya: ${file.path}`));
-        ctx.out(file.binary ? c.dim("  (ikili dosya)") : colorDiff(file.preview.split("\n").map((line) => `+${line}`).join("\n")) + (file.truncated ? c.dim("\n  …") : ""));
+        ctx.out(c.bold(`${T.newFile} ${file.path}`));
+        ctx.out(file.binary ? c.dim(T.binary) : colorDiff(file.preview.split("\n").map((line) => `+${line}`).join("\n")) + (file.truncated ? c.dim("\n  …") : ""));
       }
     }
-    ctx.out(`\n  ${review.canApprove ? `${c.dim("→")} Onayla: agentmesh approve ${id}   ·   değişiklik iste: agentmesh changes ${id} "..."` : c.yellow("Şu an onaylanamaz.")}`);
+    ctx.out(`\n  ${review.canApprove ? `${c.dim("→")} ${T.approveHint(id)}` : c.yellow(T.cannotApprove)}`);
   },
 
   approve(ctx) {
@@ -484,15 +445,15 @@ const COMMANDS: Record<string, Handler> = {
     const ids = has(ctx.options, "--all")
       ? state.snapshot.tasks.filter((task) => task.status === "pending_review").map((task) => task.id)
       : ctx.options.positional;
-    if (!ids.length) throw new UsageError("Görev kimliği gerekli: agentmesh approve <id> (ya da --all)");
+    if (!ids.length) throw new UsageError(T.approveIdRequired);
     const results: Array<{ id: string; ok: boolean; error?: string }> = [];
     for (const id of ids) {
       try {
         const review = ctx.service!.review(id);
-        if (!review.canApprove) throw new Error(review.inspection.violations.length ? `kapsam dışı değişiklik: ${review.inspection.violations.join(", ")}` : "onaylanabilir durumda değil");
+        if (!review.canApprove) throw new Error(review.inspection.violations.length ? T.outOfScope(review.inspection.violations.join(", ")) : T.notApprovable);
         ctx.service!.approve(id, review.inspection.digest);
         results.push({ id, ok: true });
-        if (!ctx.json) ctx.out(`${c.green("✓")} ${c.bold(id)} entegrasyon dalına birleştirildi.`);
+        if (!ctx.json) ctx.out(`${c.green("✓")} ${c.bold(id)} ${T.merged}`);
       } catch (error) {
         results.push({ id, ok: false, error: (error as Error).message });
         if (!ctx.json) ctx.err(`${c.red("✕")} ${c.bold(id)}: ${(error as Error).message}`);
@@ -500,40 +461,40 @@ const COMMANDS: Record<string, Handler> = {
     }
     const after = ctx.service!.state();
     if (ctx.json) emit(ctx, { results, integrationPending: after.integrationPending });
-    else if (after.integrationPending) ctx.out(`  ${c.dim("→")} Projeye uygula: agentmesh apply`);
+    else if (after.integrationPending) ctx.out(`  ${c.dim("→")} ${T.applyHint}`);
     return results.every((item) => item.ok) ? 0 : 1;
   },
 
   changes(ctx) {
     const [id, ...words] = ctx.options.positional;
     const feedback = (str(ctx.options, "--message") ?? words.join(" ")).trim();
-    if (!id || !feedback) throw new UsageError('Kullanım: agentmesh changes <id> "geri bildirim"');
+    if (!id || !feedback) throw new UsageError(T.changesUsage);
     open(ctx);
     ctx.service!.requestChanges(id, feedback);
     if (ctx.json) return emit(ctx, { taskId: id, requested: true });
-    ctx.out(`${c.green("✓")} ${c.bold(id)} için değişiklik istendi. ${c.dim("agentmesh run")}`);
+    ctx.out(`${c.green("✓")} ${T.changesRequested(c.bold(id))} ${c.dim("agentmesh run")}`);
   },
 
   apply(ctx) {
     open(ctx);
     const result = ctx.service!.applyIntegration();
     if (ctx.json) return emit(ctx, result);
-    ctx.out(`${c.green("✓")} ${result.commits} commit ${c.bold(result.branch)} dalına ${result.fastForward ? "eklendi" : "birleştirildi"}${result.cleaned ? c.dim(` · ${result.cleaned} worktree temizlendi`) : ""}.`);
+    ctx.out(`${c.green("✓")} ${T.applied(result.commits, c.bold(result.branch), result.fastForward)}${result.cleaned ? c.dim(T.cleaned(result.cleaned)) : ""}.`);
   },
 
   commit(ctx) {
     open(ctx);
     const result = ctx.service!.commitChanges();
     if (ctx.json) return emit(ctx, result);
-    ctx.out(result.files ? `${c.green("✓")} ${result.files} dosya commit edildi.` : c.dim("Commit edilecek değişiklik yok."));
-    if (result.skipped.length) ctx.out(`  ${c.yellow("!")} Gizli görünen dosyalar dışarıda bırakıldı: ${result.skipped.join(", ")}`);
+    ctx.out(result.files ? `${c.green("✓")} ${T.committed(result.files)}` : c.dim(T.nothingToCommit));
+    if (result.skipped.length) ctx.out(`  ${c.yellow("!")} ${T.secretsSkipped(result.skipped.join(", "))}`);
   },
 
   async agents(ctx) {
     const state = open(ctx);
     const checking = ctx.options.positional[0] === "check";
     if (checking) {
-      if (!ctx.json) ctx.err(c.dim("Ajanlar sınanıyor…"));
+      if (!ctx.json) ctx.err(c.dim(T.checkingAgents));
       await ctx.service!.checkAgents();
     }
     const current = ctx.service!.state();
@@ -542,34 +503,34 @@ const COMMANDS: Record<string, Handler> = {
     ctx.out(table(current.agents.map((agent) => {
       const health = current.health[agent.id];
       const mark = !health ? c.dim("·") : health.status === "configured" ? c.green("✓") : health.status === "installed" ? c.yellow("~") : c.red("✕");
-      return [mark, c.bold(agent.id), `${agent.provider}${c.dim(`/${agent.transport ?? "exec"}`)}`, agent.model ?? c.dim("varsayılan model"),
+      return [mark, c.bold(agent.id), `${agent.provider}${c.dim(`/${agent.transport ?? "exec"}`)}`, agent.model ?? c.dim(T.defaultModel),
         health ? c.dim(truncate(health.detail.replace(/\s+/g, " "), 70)) : agent.codexHome ? c.dim(agent.codexHome) : ""];
     })));
-    if (!checking) ctx.out(`\n  ${c.dim("Bağlantıyı sınamak için: agentmesh agents check")}`);
+    if (!checking) ctx.out(`\n  ${c.dim(T.checkHint)}`);
     void state;
   },
 
   async doctor(ctx) {
     const checks: Array<{ name: string; ok: boolean | "warn"; detail: string }> = [];
     const major = Number(process.versions.node.split(".")[0]);
-    checks.push({ name: "Node.js", ok: major >= 22 ? true : "warn", detail: `v${process.versions.node}${major >= 22 ? "" : " (22+ önerilir)"}` });
+    checks.push({ name: "Node.js", ok: major >= 22 ? true : "warn", detail: `v${process.versions.node}${major >= 22 ? "" : T.nodeAdvice}` });
     try { checks.push({ name: "Git", ok: true, detail: execFileSync("git", ["--version"], { encoding: "utf8" }).trim() }); }
-    catch { checks.push({ name: "Git", ok: false, detail: "bulunamadı — https://git-scm.com" }); }
+    catch { checks.push({ name: "Git", ok: false, detail: T.gitMissing }); }
     const profiles = listCodexProfiles();
-    checks.push({ name: "Codex profilleri", ok: profiles.length ? true : "warn", detail: profiles.length ? profiles.map((item) => item.name).join(", ") : "~/.codex-profiles altında profil yok" });
-    checks.push({ name: "Veri klasörü", ok: true, detail: ctx.dataRoot });
+    checks.push({ name: T.codexProfiles, ok: profiles.length ? true : "warn", detail: profiles.length ? profiles.map((item) => item.name).join(", ") : T.noProfiles });
+    checks.push({ name: T.dataFolder, ok: true, detail: ctx.dataRoot });
     let isRepo = false;
     try { execFileSync("git", ["-C", ctx.dir, "rev-parse", "--verify", "HEAD"], { stdio: "ignore" }); isRepo = true; } catch { isRepo = false; }
-    checks.push({ name: "Proje", ok: isRepo ? true : "warn", detail: isRepo ? ctx.dir : `${ctx.dir} commit'li Git deposu değil (agentmesh init)` });
+    checks.push({ name: T.project, ok: isRepo ? true : "warn", detail: isRepo ? ctx.dir : T.notRepoShort(ctx.dir) });
     if (isRepo) {
       open(ctx);
-      if (!ctx.json) ctx.err(c.dim("Ajanlar sınanıyor…"));
+      if (!ctx.json) ctx.err(c.dim(T.checkingAgents));
       await ctx.service!.checkAgents();
       const state = ctx.service!.state();
       for (const agent of state.agents) {
         const health = state.health[agent.id];
-        checks.push({ name: `Ajan ${agent.id}`, ok: health?.status === "configured" ? true : health?.status === "installed" || health?.status === "needs_login" ? "warn" : false,
-          detail: health ? health.detail.replace(/\s+/g, " ") : "sınanmadı" });
+        checks.push({ name: T.agentCheck(agent.id), ok: health?.status === "configured" ? true : health?.status === "installed" || health?.status === "needs_login" ? "warn" : false,
+          detail: health ? health.detail.replace(/\s+/g, " ") : T.untested });
       }
     }
     if (ctx.json) return emit(ctx, checks);
@@ -580,7 +541,7 @@ const COMMANDS: Record<string, Handler> = {
   completion(ctx) {
     const shell = ctx.options.positional[0];
     const script = shell ? completionScript(shell) : undefined;
-    if (!script) throw new UsageError(`Kabuk gerekli: agentmesh completion ${SHELLS.join("|")}`);
+    if (!script) throw new UsageError(T.shellRequired(SHELLS.join("|")));
     ctx.out(script.trimEnd());
   },
 
@@ -599,7 +560,7 @@ const COMMANDS: Record<string, Handler> = {
     const service = ctx.service;
     try {
       let state = service.openDemo();
-      if (!ctx.json) ctx.out(`${c.accent("◆")} ${c.bold("Demo")} ${c.dim(`· ${state.snapshot.tasks.length} görev · ajanlar: ${state.agents.map((agent) => agent.id).join(", ")} · model çağrısı yok`)}\n`);
+      if (!ctx.json) ctx.out(`${c.accent("◆")} ${c.bold("Demo")} ${c.dim(T.demoInfo(state.snapshot.tasks.length, state.agents.map((agent) => agent.id).join(", ")))}\n`);
       let printed = state.events.length;
       service.subscribe((current) => {
         for (const event of current.events.slice(printed)) {
@@ -619,16 +580,16 @@ const COMMANDS: Record<string, Handler> = {
           const review = service.review(task.id);
           if (review.canApprove) {
             service.approve(task.id, review.inspection.digest);
-            if (!ctx.json) ctx.out(`${c.green("✓")} ${c.bold(task.id)} onaylandı ${c.dim(`(${review.inspection.changedPaths.join(", ")})`)}`);
+            if (!ctx.json) ctx.out(`${c.green("✓")} ${c.bold(task.id)} ${T.approved} ${c.dim(`(${review.inspection.changedPaths.join(", ")})`)}`);
           }
         }
       }
       state = service.state();
       if (ctx.json) emit(ctx, { type: "result", tasks: state.snapshot.tasks.map(taskSummary) });
       else {
-        ctx.out(`\n${c.bold("Sonuç")}`);
+        ctx.out(`\n${c.bold(T.result)}`);
         ctx.out(table(state.snapshot.tasks.map((task) => [statusBadge(task.status), c.bold(task.id), truncate(task.title, 60)])));
-        ctx.out(`\n  ${c.dim("Kendi projende: agentmesh init && agentmesh task add \"…\" && agentmesh run")}`);
+        ctx.out(`\n  ${c.dim(T.demoTry)}`);
       }
     } finally {
       await service.close();
