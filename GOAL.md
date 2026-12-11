@@ -51,7 +51,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 ## Faz 2b backlog (faz 2 bitince eklendi, 2026-12-12 gece)
 
-- [ ] 16. README: yeni CLI komutları (completion, usage, ui, task edit, export/import, --lang) ve masaüstü yenilikleri; docs/cli.md ile tutarlı.
+- [x] 16. README: yeni CLI komutları (completion, usage, ui, task edit, export/import, --lang) ve masaüstü yenilikleri; docs/cli.md ile tutarlı.
 - [ ] 17. Masaüstü tek örnek: `app.requestSingleInstanceLock()`; ikinci açılış (ör. `agentmesh ui`) mevcut pencereyi öne getirir ve `--open` klasörünü açar (şu an ikinci örnek journal kilidine çarpar).
 - [ ] 18. CLI paketleme: `tsx` devDependency olduğu için `npm i -g` sonrası `agentmesh` çalışmaz. esbuild ile `dist/cli.mjs` üret; bin önce onu, yoksa tsx'i kullansın. Test: paketlenmiş CLI `--version` ve `demo --json`.
 - [ ] 19. Masaüstü "Ne yapmalı" notuna tek aksiyon: kota → başka ajana devret alanına odak, CLI yok/giriş → Ajan merkezi, zaman aşımı → Proje ayarları.
@@ -67,6 +67,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 05:55 — #16 README (tr/en) yeni komutlar, dil, tamamlama, kısayollar.
 - 2026-12-12 05:45 — #15 `watch` riskli → docs/watch-design.md, Açık sorular'a yazıldı. Faz 2 listesi bitti; faz 2b (16–22) eklendi.
 - 2026-12-12 05:35 — #14 kilit dosyası sahibi (desktop/cli) kaydediyor; `JournalLockedError` → "masaüstü uygulamasında açık, önce kapatın" (tr/en); 238/238, smoke yeşil.
 - 2026-12-12 05:15 — #13 `export`/`import` (sürümlü agentmesh-tasks JSON; çakışan kimlik yeniden adlandırma, bilinmeyen ajan yedeği, topolojik sıra, ya hep ya hiç, `--dry-run`); 237/237.
