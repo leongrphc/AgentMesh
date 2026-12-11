@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
 import { STATUS_LABEL } from "./status.js";
+import { Keys } from "./shortcut-help.js";
 import "./styles/dialogs.css";
 
 export type PaletteMode = "commands" | "files";
@@ -9,7 +10,8 @@ export interface PaletteAction {
   id: string;
   label: string;
   hint?: string;
-  shortcut?: string;
+  /** Keys shown as badges, e.g. ["Ctrl", "N"]. */
+  shortcut?: string[];
   disabled?: boolean;
   run: () => void;
 }
@@ -66,6 +68,7 @@ export function CommandPalette({ state, api, taskId, initialMode, actions, onSel
           title: path.split("/").pop() ?? path,
           subtitle: path,
           meta: "dosya",
+          keys: undefined as string[] | undefined,
           run: () => { onOpenFile(path); onClose(); },
         }));
     }
@@ -75,7 +78,8 @@ export function CommandPalette({ state, api, taskId, initialMode, actions, onSel
         id: action.id,
         title: action.label,
         subtitle: action.hint,
-        meta: action.shortcut ?? "",
+        meta: "",
+        keys: action.shortcut,
         run: () => { onClose(); action.run(); },
       }));
     const taskEntries = state.snapshot.tasks.map((task) => ({
@@ -83,6 +87,7 @@ export function CommandPalette({ state, api, taskId, initialMode, actions, onSel
       title: `Göreve geç: ${task.title}`,
       subtitle: `@${task.agentId} · ${task.id}`,
       meta: STATUS_LABEL[task.status],
+      keys: undefined as string[] | undefined,
       run: () => { onSelectTask(task.id); onClose(); },
     }));
     const all = [...actionEntries, ...taskEntries];
@@ -131,7 +136,7 @@ export function CommandPalette({ state, api, taskId, initialMode, actions, onSel
             <strong>{item.title}</strong>
             {item.subtitle && <small>{item.subtitle}</small>}
           </span>
-          {item.meta && <span className="palette-item-meta">{item.meta}</span>}
+          {item.keys?.length ? <Keys keys={item.keys} /> : item.meta && <span className="palette-item-meta">{item.meta}</span>}
         </button>
       </li>)}
     </ul>

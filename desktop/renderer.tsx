@@ -10,6 +10,7 @@ import { Icon } from "./icons.js";
 import { laneStyle } from "./lanes.js";
 import { PermissionPanel } from "./permission-panel.js";
 import { applyPreferences, readPreferences, writePreferences, type LocalePreference, type UiPreferences } from "./preferences.js";
+import { isTyping, matchShortcut, shortcutKeys } from "./shortcuts.js";
 import { Sidebar } from "./sidebar.js";
 import { STATUS_LABEL } from "./status.js";
 import { TaskActions, TaskDetail, TaskProperties } from "./task-detail.js";
@@ -24,6 +25,7 @@ const AgentCenter = lazy(() => import("./agent-center.js").then((module) => ({ d
 const PlanDialog = lazy(() => import("./plan-dialog.js").then((module) => ({ default: module.PlanDialog })));
 const ReviewDialog = lazy(() => import("./review-dialog.js").then((module) => ({ default: module.ReviewDialog })));
 const TaskForm = lazy(() => import("./task-form.js").then((module) => ({ default: module.TaskForm })));
+const ShortcutHelp = lazy(() => import("./shortcut-help.js").then((module) => ({ default: module.ShortcutHelp })));
 const PreferencesDialog = lazy(() => import("./preferences-dialog.js").then((module) => ({ default: module.PreferencesDialog })));
 const CommandPalette = lazy(() => import("./command-palette.js").then((module) => ({ default: module.CommandPalette })));
 const SearchPanel = lazy(() => import("./search-panel.js").then((module) => ({ default: module.SearchPanel })));
@@ -67,7 +69,7 @@ function Onboarding({ state, onCreate, onPlan, onOpenFolder, disabled, locale }:
         <button disabled={disabled} onClick={onPlan}><Icon.Sparkle />Hedefi planlat</button>
         {state.demo && <button className="ghost" disabled={disabled} onClick={onOpenFolder}>{t(locale, "app.openOwnProject")}</button>}
       </div>
-      <p className="hint"><kbd>Ctrl K</kbd> komutlar · <kbd>Ctrl N</kbd> yeni görev · <kbd>Ctrl B</kbd> kenar çubuğu</p>
+      <p className="hint"><kbd>Ctrl K</kbd> komutlar · <kbd>Ctrl N</kbd> yeni görev · <kbd>?</kbd> tüm kısayollar</p>
     </div>
   </section>;
 }
@@ -123,6 +125,7 @@ function App() {
   const [agentCenter, setAgentCenter] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [paletteMode, setPaletteMode] = useState<"commands" | "files">();
   const [searchOpen, setSearchOpen] = useState(false);
   const [openTarget, setOpenTarget] = useState<{ taskId: string; path: string; line?: number; column?: number; seq: number }>();
@@ -141,15 +144,18 @@ function App() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-      const key = event.key.toLowerCase();
-      if (event.shiftKey && key === "f") { event.preventDefault(); setSearchOpen(true); return; }
-      if (event.shiftKey) return;
-      if (key === "b") { event.preventDefault(); setSidebar((value) => !value); }
-      else if (key === "j") { event.preventDefault(); setView("code"); setTerminal((value) => !value); }
-      else if (key === "k") { event.preventDefault(); setPaletteMode("commands"); }
-      else if (key === "p") { event.preventDefault(); setPaletteMode("files"); }
-      else if (key === "n") { event.preventDefault(); setCreating(true); }
+      const shortcut = matchShortcut(event, isTyping(event.target));
+      if (!shortcut) return;
+      // `?` must not open help on top of another dialog.
+      if (shortcut === "help" && document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      if (shortcut === "search") setSearchOpen(true);
+      else if (shortcut === "sidebar") setSidebar((value) => !value);
+      else if (shortcut === "terminal") { setView("code"); setTerminal((value) => !value); }
+      else if (shortcut === "palette") setPaletteMode("commands");
+      else if (shortcut === "files") setPaletteMode("files");
+      else if (shortcut === "newTask") setCreating(true);
+      else if (shortcut === "help") setHelpOpen(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -354,13 +360,14 @@ function App() {
       {storageOpen && <StoragePanel state={state} api={api}
         onChanged={async () => setState(await api.state())} onClose={() => setStorageOpen(false)} />}
       {dagOpen && <DagView state={state} selectedId={task?.id} onSelect={select} onClose={() => setDagOpen(false)} />}
+      {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
       {prefsOpen && <PreferencesDialog prefs={prefs} onChange={updatePrefs} onClose={() => setPrefsOpen(false)} />}
       {paletteMode && <CommandPalette state={state} api={api} taskId={task?.id} initialMode={paletteMode}
         onClose={() => setPaletteMode(undefined)}
         onSelectTask={select}
         onOpenFile={(path) => { if (task) { setView("code"); setOpenTarget({ taskId: task.id, path, seq: (openTarget?.seq ?? 0) + 1 }); } }}
         actions={[
-          { id: "new-task", label: "Yeni görev oluştur", shortcut: "^N", disabled: state.busy || pending, run: () => setCreating(true) },
+          { id: "new-task", label: "Yeni görev oluştur", shortcut: shortcutKeys("newTask"), disabled: state.busy || pending, run: () => setCreating(true) },
           { id: "workflow-presets", label: "İş akışı şablonları", disabled: state.busy || pending, run: () => setPresetsOpen(true) },
           { id: "plan", label: "Hedefi ajanlara planlat", disabled: state.busy || pending, run: () => setPlanning(true) },
           { id: "start", label: "Ajanları başlat", disabled: state.busy || !ready || pending || !!contextPending, run: start },
@@ -372,11 +379,12 @@ function App() {
           { id: "integration-pr", label: "Entegrasyon geçmişi ve PR özeti", run: () => setIntegrationOpen(true) },
           { id: "dag-view", label: "Bağımlılık haritası (DAG)", disabled: !tasks.length, run: () => setDagOpen(true) },
           { id: "storage", label: "Depolama ve bakım tanısı", run: () => setStorageOpen(true) },
-          { id: "search", label: "Çalışma alanında ara", shortcut: "^⇧F", disabled: !task, run: () => setSearchOpen(true) },
+          { id: "search", label: "Çalışma alanında ara", shortcut: shortcutKeys("search"), disabled: !task, run: () => setSearchOpen(true) },
           { id: "agents", label: "Ajan merkezi ve bağlantılar", run: () => setAgentCenter(true) },
           { id: "prefs", label: "Tema, yazı boyutu ve dil tercihleri", run: () => setPrefsOpen(true) },
-          { id: "toggle-sidebar", label: "Kenar çubuğunu aç/kapat", shortcut: "^B", run: () => setSidebar((v) => !v) },
-          { id: "toggle-panel", label: "Terminali aç/kapat", shortcut: "^J", run: () => { setView("code"); setTerminal((v) => !v); } },
+          { id: "toggle-sidebar", label: "Kenar çubuğunu aç/kapat", shortcut: shortcutKeys("sidebar"), run: () => setSidebar((v) => !v) },
+          { id: "toggle-panel", label: "Terminali aç/kapat", shortcut: shortcutKeys("terminal"), run: () => { setView("code"); setTerminal((v) => !v); } },
+          { id: "shortcuts", label: "Klavye kısayolları", shortcut: shortcutKeys("help"), run: () => setHelpOpen(true) },
         ]} />}
       {searchOpen && task && <SearchPanel api={api} taskId={task.id} onClose={() => setSearchOpen(false)}
         onOpenMatch={(path, line, column) => { setView("code"); setOpenTarget({ taskId: task.id, path, line, column, seq: (openTarget?.seq ?? 0) + 1 }); }} />}

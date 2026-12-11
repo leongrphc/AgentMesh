@@ -318,6 +318,20 @@ async function createWindow() {
       })()`);
       writeFileSync(join(root, "desktop-test-reports.png"), (await window.capturePage()).toPNG());
       writeFileSync(join(root, "desktop-smoke.png"), (await window.capturePage()).toPNG());
+      await window.webContents.executeJavaScript(`new Promise((resolve, reject) => {
+        document.activeElement?.blur?.();
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true }));
+        const timeout = setTimeout(() => reject(new Error('Kısayol yardımı açılmadı')), 5000);
+        const check = setInterval(() => {
+          const dialog = document.querySelector('dialog.shortcut-dialog[open]');
+          if (!dialog) return;
+          clearInterval(check); clearTimeout(timeout);
+          if (dialog.querySelectorAll('dd kbd').length < 8) reject(new Error('Kısayol rozetleri eksik'));
+          else requestAnimationFrame(() => requestAnimationFrame(resolve));
+        }, 50);
+      })`);
+      writeFileSync(join(root, "desktop-shortcuts.png"), (await window.capturePage()).toPNG());
+      await window.webContents.executeJavaScript(`(() => { document.querySelector('dialog.shortcut-dialog [aria-label="Kapat"]').click(); })()`);
       await window.webContents.executeJavaScript(`(async () => {
         document.querySelector('[data-testid="view-code"]').click();
         await new Promise(resolve => { const timer = setTimeout(resolve, 400); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(); })); });
