@@ -3,6 +3,7 @@ import type React from "react";
 import { createRoot } from "react-dom/client";
 import type { TaskRecord } from "../src/core/contracts.js";
 import type { DesktopAPI, DesktopReview, DesktopState, TaskDraft } from "../src/desktop/contracts.js";
+import type { RecentProject } from "../src/desktop/folder-project.js";
 import { Activity } from "./activity.js";
 import { t } from "./i18n.js";
 import { Icon } from "./icons.js";
@@ -71,9 +72,12 @@ function Onboarding({ state, onCreate, onPlan, onOpenFolder, disabled, locale }:
   </section>;
 }
 
-function Welcome({ error, pending, onOpenFolder, onOpenConfig, onOpenDemo, locale }: {
-  error: string; pending: boolean; onOpenFolder: () => void; onOpenConfig: () => void; onOpenDemo: () => void; locale: LocalePreference;
+function Welcome({ error, pending, onOpenFolder, onOpenConfig, onOpenDemo, onOpenRecent, loadRecent, locale }: {
+  error: string; pending: boolean; onOpenFolder: () => void; onOpenConfig: () => void; onOpenDemo: () => void;
+  onOpenRecent: (path: string) => void; loadRecent?: () => Promise<RecentProject[]>; locale: LocalePreference;
 }) {
+  const [recent, setRecent] = useState<RecentProject[]>([]);
+  useEffect(() => { void loadRecent?.().then((items) => setRecent(items.slice(0, 5)), () => setRecent([])); }, [loadRecent]);
   return <main className="welcome" data-testid="welcome">
     <div className="welcome-card">
       <Icon.Logo />
@@ -85,6 +89,14 @@ function Welcome({ error, pending, onOpenFolder, onOpenConfig, onOpenDemo, local
         <button disabled={pending} onClick={onOpenConfig}>{t(locale, "app.openConfig")}</button>
         <button className="ghost" disabled={pending} onClick={onOpenDemo}><Icon.Sparkle />Demoyu dene</button>
       </div>
+      {!!recent.length && <nav className="welcome-recent" aria-label={t(locale, "app.recent")}>
+        <h2>{t(locale, "app.recent")}</h2>
+        <ul>{recent.map((item) => <li key={item.path}>
+          <button className="ghost" disabled={pending} onClick={() => onOpenRecent(item.path)} title={item.path}>
+            <Icon.Folder /><b>{item.name}</b><small>{item.path}</small>
+          </button>
+        </li>)}</ul>
+      </nav>}
     </div>
   </main>;
 }
@@ -178,7 +190,8 @@ function App() {
     ? <main className="boot"><Icon.Logo /><p>{error || t(locale, "app.openingWorkspace")}</p></main>
     : <Welcome error={error} pending={pending} locale={locale}
       onOpenFolder={() => void act(() => api.openFolder())} onOpenConfig={() => void act(() => api.openConfig())}
-      onOpenDemo={() => void act(() => api.openDemo())} />;
+      onOpenDemo={() => void act(() => api.openDemo())} onOpenRecent={(path) => void act(() => api.openRecent(path))}
+      loadRecent={api.recentProjects} />;
 
   const { tasks, project } = state.snapshot;
   const contextPending = state.snapshot.contextConflicts.filter((conflict) => conflict.status === "pending").length;

@@ -13,6 +13,7 @@ test("desktop startup stays empty when there is no recent project", async () => 
   try {
     assert.equal(service.openLastProject(), false);
     assert.equal(service.currentState(), undefined);
+    assert.deepEqual(service.recentProjects(), [], "the welcome screen can list recent projects before any project is open");
     assert.throws(() => service.state(), /Önce proje açın/);
     service.openDemo();
     assert.equal(service.currentState()?.demo, true);

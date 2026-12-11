@@ -111,6 +111,8 @@ async function createWindow() {
           }, 50);
         })`);
         if (service.currentState()) throw new Error("Ana ekranda proje açık olmamalı");
+        const recent = await window.webContents.executeJavaScript("window.agentmesh.recentProjects()");
+        if (!Array.isArray(recent)) throw new Error("Son projeler ana ekrandan okunamadı");
         const opened = await window.webContents.executeJavaScript(`(async () => {
           const state = await window.agentmesh.openDemo();
           return state.demo;
@@ -474,9 +476,10 @@ app.whenReady().then(async () => {
     if (typeof path !== "string") throw new Error("Geçersiz proje yolu");
     if (service.currentState()?.busy) throw new Error("Proje açmadan önce çalışmayı durdurun");
     // Only paths the service itself remembered can be reopened from the renderer.
-    if (!service.state().recent.some((item) => item.path === path)) throw new Error("Proje son açılanlar listesinde yok");
+    if (!service.recentProjects().some((item) => item.path === path)) throw new Error("Proje son açılanlar listesinde yok");
     return service.openFolder(path);
   });
+  handle("mesh:recent", () => service.recentProjects());
   handle("mesh:apply-integration", () => service.applyIntegration());
   handle("mesh:commit-changes", () => service.commitChanges());
   handle("mesh:integration-history", () => service.integrationHistory());

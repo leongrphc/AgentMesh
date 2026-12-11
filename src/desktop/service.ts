@@ -27,7 +27,7 @@ import { CopilotSdkAdapter } from "../adapters/copilot-sdk.js";
 import { listProviderModels, type ModelOption } from "../adapters/model-catalog.js";
 import { buildPlanPrompt, parsePlan, projectOverview } from "./planner.js";
 import { describeEventEntry, describeOutputEntry, eventTaskId, type StructuredActivity } from "./event-text.js";
-import { DEFAULT_ALLOWED_PATHS, folderConfig, commitWorkingChanges, hasUncommittedChanges, readRecent, rememberRecent, prepareRepository, repositoryKey } from "./folder-project.js";
+import { type RecentProject, DEFAULT_ALLOWED_PATHS, folderConfig, commitWorkingChanges, hasUncommittedChanges, readRecent, rememberRecent, prepareRepository, repositoryKey } from "./folder-project.js";
 
 export class DesktopService {
   readonly terminals = new Terminals();
@@ -168,6 +168,11 @@ export class DesktopService {
     rememberRecent(this.dataRoot, root);
     this.openNotice = notice;
     return this.state();
+  }
+
+  /** Recently opened folders that still exist, newest first. */
+  recentProjects(): RecentProject[] {
+    return readRecent(this.dataRoot);
   }
 
   /** Reopens the most recent folder project; returns false when there is none or it can no longer be opened. */

@@ -11,6 +11,12 @@ body.resizing, body.resizing * { cursor: row-resize !important; user-select: non
 .welcome-card, .onboarding-card { -webkit-app-region: no-drag; width: min(520px, 100%); display: grid; gap: var(--s-4); animation: rise .25s var(--ease); }
 .welcome-card .logo-mark, .onboarding-card .logo-mark { width: 40px; height: 40px; }
 .welcome-card h1, .onboarding-card h1 { font: 600 24px/1.25 var(--font-display); letter-spacing: -.02em; }
+.welcome-recent { display: grid; gap: 6px; margin-top: var(--s-2); padding-top: var(--s-4); border-top: 1px solid var(--line); }
+.welcome-recent h2 { font-size: var(--fs-xs); font-weight: 500; color: var(--text-3); }
+.welcome-recent ul { list-style: none; display: grid; gap: 2px; margin: 0; padding: 0; }
+.welcome-recent button { width: 100%; justify-content: flex-start; gap: 8px; height: auto; min-height: 30px; padding: 4px 8px; }
+.welcome-recent button b { font-weight: 500; color: var(--text); white-space: nowrap; }
+.welcome-recent button small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--fs-xs); }
 .lede { color: var(--text-2); font-size: var(--fs-lg); line-height: 1.55; }
 .lede code { color: var(--text); }
 .onboarding-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
