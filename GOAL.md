@@ -54,8 +54,9 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 16. README: yeni CLI komutları (completion, usage, ui, task edit, export/import, --lang) ve masaüstü yenilikleri; docs/cli.md ile tutarlı.
 - [x] 17. Masaüstü tek örnek: `app.requestSingleInstanceLock()`; ikinci açılış (ör. `agentmesh ui`) mevcut pencereyi öne getirir ve `--open` klasörünü açar (şu an ikinci örnek journal kilidine çarpar).
 - [x] 18. CLI paketleme: `tsx` devDependency olduğu için `npm i -g` sonrası `agentmesh` çalışmaz. esbuild ile `dist/cli.mjs` üret; bin önce onu, yoksa tsx'i kullansın. Test: paketlenmiş CLI `--version` ve `demo --json`.
-- [ ] 19. Masaüstü "Ne yapmalı" notuna tek aksiyon: kota → başka ajana devret alanına odak, CLI yok/giriş → Ajan merkezi, zaman aşımı → Proje ayarları.
-- [ ] 20. Masaüstü: bütçe sınırı varsa durum çubuğunda/proje ayarlarında kullanım yüzdesi (CLI `usage` ile aynı hesap; mantık ortak modüle).
+- [x] 19. Masaüstü "Ne yapmalı" notuna tek aksiyon: kota → başka ajana devret alanına odak, CLI yok/giriş → Ajan merkezi, zaman aşımı → Proje ayarları.
+- [x] 20. Masaüstü: bütçe sınırı varsa durum çubuğunda/proje ayarlarında kullanım yüzdesi (CLI `usage` ile aynı hesap; mantık ortak modüle).
+  → Zaten vardı: kenar çubuğu altındaki kullanım ölçeri (`usage-meter`, %80 "near", %100 "over"). Ayrı iş gerekmedi.
 - [ ] 21. Masaüstü: komut paletinde "Planı dışa aktar…" / "Plan içe aktar…" (plan-file modülü, kaydet/aç dialogları, IPC doğrulaması).
 - [ ] 22. CLI: `agentmesh import -` (stdin) ve `export` çıktısının `import`'a boru ile verilebilmesi; docs.
 
@@ -67,6 +68,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 02:39 — #19 "Ne yapmalı" notuna tek aksiyon (kota → devret seçicisine odak; diğerleri → Ajan merkezi). Hatalı görevli görsel denetim yapılamadı (demo'da sınıflanan hata yok). #20 zaten mevcuttu.
 - 2026-12-12 02:37 — #18 `npm run build:cli` → dist/cli.mjs (esbuild, prepack); bin tsx yoksa paketi kullanır; paket testi (`--version`, `demo --json`); 240/240. Not: önceki günlük saatleri tahmindi, commit saatleriyle düzeltildi.
 - 2026-12-12 02:34 — #17 tek örnek kilidi + second-instance `--open` (smoke'ta atlanır). İkinci örnek davranışı kullanıcı verisine dokunmamak için gerçek pencereyle denenmedi; argüman ayrıştırma testli; smoke yeşil.
 - 2026-12-12 02:31 — #16 README (tr/en) yeni komutlar, dil, tamamlama, kısayollar.
@@ -94,7 +96,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T02:35:45+03:00
+Heartbeat: 2026-12-12T02:37:27+03:00
 
 ## Durum
 
