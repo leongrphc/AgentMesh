@@ -53,7 +53,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 - [x] 16. README: yeni CLI komutları (completion, usage, ui, task edit, export/import, --lang) ve masaüstü yenilikleri; docs/cli.md ile tutarlı.
 - [x] 17. Masaüstü tek örnek: `app.requestSingleInstanceLock()`; ikinci açılış (ör. `agentmesh ui`) mevcut pencereyi öne getirir ve `--open` klasörünü açar (şu an ikinci örnek journal kilidine çarpar).
-- [ ] 18. CLI paketleme: `tsx` devDependency olduğu için `npm i -g` sonrası `agentmesh` çalışmaz. esbuild ile `dist/cli.mjs` üret; bin önce onu, yoksa tsx'i kullansın. Test: paketlenmiş CLI `--version` ve `demo --json`.
+- [x] 18. CLI paketleme: `tsx` devDependency olduğu için `npm i -g` sonrası `agentmesh` çalışmaz. esbuild ile `dist/cli.mjs` üret; bin önce onu, yoksa tsx'i kullansın. Test: paketlenmiş CLI `--version` ve `demo --json`.
 - [ ] 19. Masaüstü "Ne yapmalı" notuna tek aksiyon: kota → başka ajana devret alanına odak, CLI yok/giriş → Ajan merkezi, zaman aşımı → Proje ayarları.
 - [ ] 20. Masaüstü: bütçe sınırı varsa durum çubuğunda/proje ayarlarında kullanım yüzdesi (CLI `usage` ile aynı hesap; mantık ortak modüle).
 - [ ] 21. Masaüstü: komut paletinde "Planı dışa aktar…" / "Plan içe aktar…" (plan-file modülü, kaydet/aç dialogları, IPC doğrulaması).
@@ -67,23 +67,24 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
-- 2026-12-12 06:10 — #17 tek örnek kilidi + second-instance `--open` (smoke'ta atlanır). İkinci örnek davranışı kullanıcı verisine dokunmamak için gerçek pencereyle denenmedi; argüman ayrıştırma testli; smoke yeşil.
-- 2026-12-12 05:55 — #16 README (tr/en) yeni komutlar, dil, tamamlama, kısayollar.
-- 2026-12-12 05:45 — #15 `watch` riskli → docs/watch-design.md, Açık sorular'a yazıldı. Faz 2 listesi bitti; faz 2b (16–22) eklendi.
-- 2026-12-12 05:35 — #14 kilit dosyası sahibi (desktop/cli) kaydediyor; `JournalLockedError` → "masaüstü uygulamasında açık, önce kapatın" (tr/en); 238/238, smoke yeşil.
-- 2026-12-12 05:15 — #13 `export`/`import` (sürümlü agentmesh-tasks JSON; çakışan kimlik yeniden adlandırma, bilinmeyen ajan yedeği, topolojik sıra, ya hep ya hiç, `--dry-run`); 237/237.
-- 2026-12-12 05:00 — #12 `task edit` (yalnız verilen alanlar; `--json` changed) + `task add --file`; 233/233.
-- 2026-12-12 04:45 — #11 CHANGELOG.md + docs/architecture.md CLI/harness bölümü.
-- 2026-12-12 04:35 — #10 .github/workflows/ci.yml (Windows+Ubuntu, Node 24, npm ci/typecheck/test/mock demo; Electron indirilmez). Push edilmedi, GitHub'da hiç çalışmadı.
-- 2026-12-12 04:25 — #9 erişilebilirlik: odak halkaları zaten vardı; `--text-3` (iki tema) ve açık tema ok/warn/danger AA'ya çekildi + kontrast testi; 2 etiketsiz input; smoke artık adsız denetimde düşüyor; 232/232.
-- 2026-12-12 04:05 — #8 `?` kısayol penceresi + palette `<kbd>` rozetleri; kısayollar tek tabloda (desktop/shortcuts.ts); smoke açıp dist/desktop-shortcuts.png alıyor; 231/231.
-- 2026-12-12 03:45 — #7 welcome ekranında son projeler (yeni `recentProjects` IPC; welcome'dan son projeyi açma artık "Önce proje açın" hatası vermiyor). Diğer boş durumlar zaten tek cümle + aksiyon; welcome smoke genişletildi. Son projeli welcome görsel olarak denetlenmedi.
-- 2026-12-12 03:25 — #6 bildirimler: izin/inceleme/hata zaten vardı; "Çalışma bitti" özeti eklendi, mantık src/desktop/alerts.ts (AlertTracker) + test; 228/228, smoke yeşil.
-- 2026-12-12 03:10 — #5 `agentmesh ui` (+ masaüstünde `--open <klasör>`, `--dry-run`); gerçek pencere açılmadı (kullanıcı verisine dokunmamak için), yalnız dry-run + birim test; 224/224, smoke yeşil.
-- 2026-12-12 02:55 — #4 `agentmesh usage` (ajan/görev tablosu, bütçe çubuğu, `--json`); 221/221 test.
-- 2026-12-12 02:40 — #3 sağlayıcı hata sınıflandırması (src/core/provider-errors.ts) → görev ayrıntısında "Ne yapmalı" notu + `task show` (tr/en, `--json` errorKind/errorHint); 218/218 test, smoke yeşil.
-- 2026-12-12 02:20 — #2 CLI tr/en (`--lang`, AGENTMESH_LANG, LC_ALL/LANG, sistem dili); çekirdekten gelen etkinlik metinleri olduğu gibi kalır; 214/214 test.
-- 2026-12-12 02:05 — #1 completion (powershell/bash/zsh, gizli `__ids` ile canlı görev kimlikleri); 210/210 test.
+- 2026-12-12 02:37 — #18 `npm run build:cli` → dist/cli.mjs (esbuild, prepack); bin tsx yoksa paketi kullanır; paket testi (`--version`, `demo --json`); 240/240. Not: önceki günlük saatleri tahmindi, commit saatleriyle düzeltildi.
+- 2026-12-12 02:34 — #17 tek örnek kilidi + second-instance `--open` (smoke'ta atlanır). İkinci örnek davranışı kullanıcı verisine dokunmamak için gerçek pencereyle denenmedi; argüman ayrıştırma testli; smoke yeşil.
+- 2026-12-12 02:31 — #16 README (tr/en) yeni komutlar, dil, tamamlama, kısayollar.
+- 2026-12-12 02:31 — #15 `watch` riskli → docs/watch-design.md, Açık sorular'a yazıldı. Faz 2 listesi bitti; faz 2b (16–22) eklendi.
+- 2026-12-12 02:30 — #14 kilit dosyası sahibi (desktop/cli) kaydediyor; `JournalLockedError` → "masaüstü uygulamasında açık, önce kapatın" (tr/en); 238/238, smoke yeşil.
+- 2026-12-12 02:26 — #13 `export`/`import` (sürümlü agentmesh-tasks JSON; çakışan kimlik yeniden adlandırma, bilinmeyen ajan yedeği, topolojik sıra, ya hep ya hiç, `--dry-run`); 237/237.
+- 2026-12-12 02:24 — #12 `task edit` (yalnız verilen alanlar; `--json` changed) + `task add --file`; 233/233.
+- 2026-12-12 02:22 — #11 CHANGELOG.md + docs/architecture.md CLI/harness bölümü.
+- 2026-12-12 02:21 — #10 .github/workflows/ci.yml (Windows+Ubuntu, Node 24, npm ci/typecheck/test/mock demo; Electron indirilmez). Push edilmedi, GitHub'da hiç çalışmadı.
+- 2026-12-12 02:21 — #9 erişilebilirlik: odak halkaları zaten vardı; `--text-3` (iki tema) ve açık tema ok/warn/danger AA'ya çekildi + kontrast testi; 2 etiketsiz input; smoke artık adsız denetimde düşüyor; 232/232.
+- 2026-12-12 02:18 — #8 `?` kısayol penceresi + palette `<kbd>` rozetleri; kısayollar tek tabloda (desktop/shortcuts.ts); smoke açıp dist/desktop-shortcuts.png alıyor; 231/231.
+- 2026-12-12 02:14 — #7 welcome ekranında son projeler (yeni `recentProjects` IPC; welcome'dan son projeyi açma artık "Önce proje açın" hatası vermiyor). Diğer boş durumlar zaten tek cümle + aksiyon; welcome smoke genişletildi. Son projeli welcome görsel olarak denetlenmedi.
+- 2026-12-12 02:10 — #6 bildirimler: izin/inceleme/hata zaten vardı; "Çalışma bitti" özeti eklendi, mantık src/desktop/alerts.ts (AlertTracker) + test; 228/228, smoke yeşil.
+- 2026-12-12 02:07 — #5 `agentmesh ui` (+ masaüstünde `--open <klasör>`, `--dry-run`); gerçek pencere açılmadı (kullanıcı verisine dokunmamak için), yalnız dry-run + birim test; 224/224, smoke yeşil.
+- 2026-12-12 02:03 — #4 `agentmesh usage` (ajan/görev tablosu, bütçe çubuğu, `--json`); 221/221 test.
+- 2026-12-12 02:00 — #3 sağlayıcı hata sınıflandırması (src/core/provider-errors.ts) → görev ayrıntısında "Ne yapmalı" notu + `task show` (tr/en, `--json` errorKind/errorHint); 218/218 test, smoke yeşil.
+- 2026-12-12 01:56 — #2 CLI tr/en (`--lang`, AGENTMESH_LANG, LC_ALL/LANG, sistem dili); çekirdekten gelen etkinlik metinleri olduğu gibi kalır; 214/214 test.
+- 2026-12-12 01:51 — #1 completion (powershell/bash/zsh, gizli `__ids` ile canlı görev kimlikleri); 210/210 test.
 - 2026-12-12 01:20 — Faz 2 hedefi yazıldı; zamanlanmış görev sürekli geliştirme moduna alındı (30 dk'da bir kontrol).
 - 2026-12-12 — Faz 1 tamam: CLI harness, gerçek Claude ile run→review→approve→apply doğrulandı, 207/207 test, desktop smoke, README/docs.
 
@@ -93,7 +94,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T02:32:19+03:00
+Heartbeat: 2026-12-12T02:35:45+03:00
 
 ## Durum
 
