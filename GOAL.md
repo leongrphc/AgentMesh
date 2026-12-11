@@ -68,6 +68,14 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 26. Masaüstü welcome: artık var olmayan son proje klasörünü gri göster, "Listeden kaldır" düğmesi (IPC, yalnız kayıtlı yollar).
 - [x] 27. Masaüstü "Ne yapmalı" ipucu ve aksiyon düğmesi UI dili İngilizceyken İngilizce (desktop/i18n.ts; sınıflandırıcı türü üzerinden).
 
+## Faz 2d backlog
+
+- [ ] 28. CHANGELOG: faz 2c (settings, status bütçe, welcome kaldır/bulunamadı, ipucu i18n).
+- [ ] 29. Completion: `settings set` için anahtar adları (`maxCostUsd=` …), `import` için dosya tamamlama.
+- [ ] 30. Smoke görsel kanıt: smoke verisine sahte "usage limit" hatalı görev ve son proje tohumla; "Ne yapmalı" notu ve welcome son projeler ekran görüntüsü (dist/*.png) + DOM doğrulaması.
+- [ ] 31. `agentmesh doctor`: CLI kaynağı (tsx / dist/cli.mjs) ve masaüstü uygulaması bulunuyor mu (launcher ile) satırları; testli.
+- [ ] 32. docs/cli.md "Sorun giderme": proje kilitli, giriş yok, kota, CLI PATH'te yok, completion kurulumu, `--lang`.
+
 ## Açık sorular
 
 - `agentmesh watch` (madde 15) çekirdekte salt-okunur journal + `replayOnly` orkestratör gerektiriyor (docs/watch-design.md). Gece kuralı "büyük riskli değişiklik yok" nedeniyle uygulanmadı; onaylarsanız tasarıma göre yapılır.
@@ -76,6 +84,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 02:56 — Faz 2d (28–32) eklendi. Oturum bağlam sınırı nedeniyle temiz kapatıldı; sonraki zamanlanmış çalıştırma #28'den sürer. Dal: 246/246 test, smoke yeşil, push yok.
 - 2026-12-12 02:56 — #27 "Ne yapmalı" ipucu/aksiyonu i18n (tr metni çekirdek ipucuyla birebir, testli); 246/246, smoke yeşil. Faz 2c bitti.
 - 2026-12-12 02:53 — #26 welcome: olmayan klasör "bulunamadı" + "Listeden kaldır" (IPC yalnız kayıtlı yollar; klasöre dokunmaz); servis testi; 245/245, smoke yeşil. Son projeli welcome görsel denetlenmedi.
 - 2026-12-12 02:49 — #25 `status` bütçe satırı + `--json` budget (çubuk `usage` ile ortak); 244/244.
@@ -111,7 +120,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T02:56:21+03:00
+Heartbeat: 2026-12-12T02:56:31+03:00
 
 ## Durum
 
