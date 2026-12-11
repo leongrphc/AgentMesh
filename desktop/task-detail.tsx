@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type { TaskRecord } from "../src/core/contracts.js";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
-import { classifyProviderError } from "../src/core/provider-errors.js";
+import { classifyProviderError, providerName } from "../src/core/provider-errors.js";
+import { t } from "./i18n.js";
+import type { LocalePreference } from "./preferences.js";
 import { formatCost, formatDuration, formatTokens } from "../src/desktop/event-text.js";
 import { ContextPackages } from "./context-packages.js";
 import { laneStyle, taskLaneStyle } from "./lanes.js";
@@ -99,24 +101,27 @@ export function TaskProperties({ task, state, api, pending, act }: { task: TaskR
 }
 
 /** Main column of the overview tab: what happened and what to do next. */
-export function TaskDetail({ task, state, api, onOpenAgents }: { task: TaskRecord; state: DesktopState; api: DesktopAPI; onOpenAgents?: () => void }) {
+export function TaskDetail({ task, state, api, onOpenAgents, locale = "tr" }: { task: TaskRecord; state: DesktopState; api: DesktopAPI; onOpenAgents?: () => void; locale?: LocalePreference }) {
   const { project } = state.snapshot;
   const hint = nextStep(task, state.busy);
   const recent = state.events.filter((event) => event.taskId === task.id).slice(-4).reverse();
-  const advice = ["failed", "blocked", "needs_review"].includes(task.status)
-    ? classifyProviderError(task.error, state.agents.find((agent) => agent.id === task.agentId)?.provider) : undefined;
+  const provider = state.agents.find((agent) => agent.id === task.agentId)?.provider;
+  const advice = ["failed", "blocked", "needs_review"].includes(task.status) ? classifyProviderError(task.error, provider) : undefined;
+  const adviceText = advice && t(locale, `advice.${advice.kind}`)
+    .replace("{name}", providerName(provider) ?? t(locale, "advice.agent"))
+    .replace("{command}", advice.command ? `: ${locale === "en" ? advice.command.replace("(sonra /login)", "(then /login)") : advice.command}` : "");
   return <section className="task-detail" aria-label="Seçili görev">
     {hint && <p className={`next-step ${task.status}`}>{hint}</p>}
     {task.feedback && !task.feedback.addressed && <div className="note warn"><b>Geri bildiriminiz ({task.feedback.round}. tur)</b><p className="feedback-note">{task.feedback.text}</p></div>}
     {task.handoff && <p className="handoff-note">{task.handoff.from} ajanından devralındı · {new Date(task.handoff.at).toLocaleString("tr-TR")}</p>}
     {task.error && <pre className="task-error">{task.error}</pre>}
     {advice && <div className="note warn error-advice" role="note">
-      <b>Ne yapmalı</b><p>{advice.hint}</p>
+      <b>{t(locale, "advice.title")}</b><p>{adviceText}</p>
       {(() => {
         const canHandOff = advice.kind === "quota" && REASSIGNABLE.includes(task.status) && state.agents.length > 1;
-        if (canHandOff) return <button type="button" className="small" onClick={() => document.querySelector<HTMLSelectElement>(".handoff select")?.focus()}>Başka ajana devret</button>;
+        if (canHandOff) return <button type="button" className="small" onClick={() => document.querySelector<HTMLSelectElement>(".handoff select")?.focus()}>{t(locale, "advice.handoff")}</button>;
         if (!onOpenAgents) return null;
-        return <button type="button" className="small" onClick={onOpenAgents}>{advice.kind === "timeout" ? "Zaman aşımını ayarla" : "Ajan merkezini aç"}</button>;
+        return <button type="button" className="small" onClick={onOpenAgents}>{t(locale, advice.kind === "timeout" ? "advice.setTimeout" : "advice.openAgents")}</button>;
       })()}
     </div>}
 
