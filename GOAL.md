@@ -66,7 +66,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 24. CLI: `agentmesh settings [get|set key=value…]` — testCommand, autoContinue, maxCostUsd, maxTokens, taskTimeoutSec, autoReviewAgentId; orkestratör doğrulaması; `--json`. Bütçe şu an yalnız masaüstünden ayarlanabiliyor.
 - [x] 25. CLI: `status` bütçe satırı (sınır varsa yüzde + çubuk; `usage` ile aynı hesap) ve `--json`'da `budget`.
 - [x] 26. Masaüstü welcome: artık var olmayan son proje klasörünü gri göster, "Listeden kaldır" düğmesi (IPC, yalnız kayıtlı yollar).
-- [ ] 27. Masaüstü "Ne yapmalı" ipucu ve aksiyon düğmesi UI dili İngilizceyken İngilizce (desktop/i18n.ts; sınıflandırıcı türü üzerinden).
+- [x] 27. Masaüstü "Ne yapmalı" ipucu ve aksiyon düğmesi UI dili İngilizceyken İngilizce (desktop/i18n.ts; sınıflandırıcı türü üzerinden).
 
 ## Açık sorular
 
@@ -76,6 +76,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 02:56 — #27 "Ne yapmalı" ipucu/aksiyonu i18n (tr metni çekirdek ipucuyla birebir, testli); 246/246, smoke yeşil. Faz 2c bitti.
 - 2026-12-12 02:53 — #26 welcome: olmayan klasör "bulunamadı" + "Listeden kaldır" (IPC yalnız kayıtlı yollar; klasöre dokunmaz); servis testi; 245/245, smoke yeşil. Son projeli welcome görsel denetlenmedi.
 - 2026-12-12 02:49 — #25 `status` bütçe satırı + `--json` budget (çubuk `usage` ile ortak); 244/244.
 - 2026-12-12 02:47 — #24 `agentmesh settings get|set|unset` (tip ayrıştırma, orkestratör aralık kontrolü, izin kuralları yalnız masaüstünde); 244/244.
@@ -110,7 +111,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T02:50:41+03:00
+Heartbeat: 2026-12-12T02:53:47+03:00
 
 ## Durum
 
