@@ -44,13 +44,14 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 11. CHANGELOG.md (faz 1 + faz 2), docs/architecture.md'ye CLI/harness katmanı.
 - [x] 12. CLI: `agentmesh task edit <id>` (başlık/talimat/ajan/bağımlılık/kapsam) ve `task add --file talimat.md`.
 - [x] 13. CLI: `agentmesh export` / `import` — görev listesini JSON olarak dışa/içe aktar (plan paylaşımı).
-- [ ] 14. Sağlamlık: SqliteJournal zaten özel kilit (`events.sqlite.lock`) alıyor; masaüstü açıkken CLI'nin aldığı kilit hatasını anlaşılır Türkçe mesaja çevir ("Bu proje masaüstü uygulamasında açık; önce kapatın") + test.
+- [x] 14. Sağlamlık: SqliteJournal zaten özel kilit (`events.sqlite.lock`) alıyor; masaüstü açıkken CLI'nin aldığı kilit hatasını anlaşılır Türkçe mesaja çevir ("Bu proje masaüstü uygulamasında açık; önce kapatın") + test.
 - [ ] 15. CLI: `agentmesh watch` — canlı durum panosu. Journal kilidi özel olduğu için okuma-yalnız mod gerekir: `DatabaseSync(path, { readOnly: true })` ile kilitsiz okuyup Orchestrator'u yan etkisiz (emit yok, kurtarma olayı yok) replay eden ayrı bir okuyucu. Riskliyse yalnız tasarım notu yaz, atla.
 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 05:35 — #14 kilit dosyası sahibi (desktop/cli) kaydediyor; `JournalLockedError` → "masaüstü uygulamasında açık, önce kapatın" (tr/en); 238/238, smoke yeşil.
 - 2026-12-12 05:15 — #13 `export`/`import` (sürümlü agentmesh-tasks JSON; çakışan kimlik yeniden adlandırma, bilinmeyen ajan yedeği, topolojik sıra, ya hep ya hiç, `--dry-run`); 237/237.
 - 2026-12-12 05:00 — #12 `task edit` (yalnız verilen alanlar; `--json` changed) + `task add --file`; 233/233.
 - 2026-12-12 04:45 — #11 CHANGELOG.md + docs/architecture.md CLI/harness bölümü.
@@ -73,7 +74,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T02:25:34+03:00
+Heartbeat: 2026-12-12T02:28:11+03:00
 
 ## Durum
 
