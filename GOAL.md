@@ -41,7 +41,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 8. Masaüstü: klavye kısayolu yardım penceresi (`?`), palette komutların kısayol rozetleri.
 - [x] 9. Masaüstü erişilebilirlik turu: odak halkaları, aria-label'lar, sekme sırası, kontrast (açık tema dahil).
 - [x] 10. CI: `.github/workflows/ci.yml` — Windows + Ubuntu'da `npm ci`, typecheck, test (gerçek ajan yok). Yalnız dosya; push yok.
-- [ ] 11. CHANGELOG.md (faz 1 + faz 2), docs/architecture.md'ye CLI/harness katmanı.
+- [x] 11. CHANGELOG.md (faz 1 + faz 2), docs/architecture.md'ye CLI/harness katmanı.
 - [ ] 12. CLI: `agentmesh task edit <id>` (başlık/talimat/ajan/bağımlılık/kapsam) ve `task add --file talimat.md`.
 - [ ] 13. CLI: `agentmesh export` / `import` — görev listesini JSON olarak dışa/içe aktar (plan paylaşımı).
 - [ ] 14. Sağlamlık: SqliteJournal zaten özel kilit (`events.sqlite.lock`) alıyor; masaüstü açıkken CLI'nin aldığı kilit hatasını anlaşılır Türkçe mesaja çevir ("Bu proje masaüstü uygulamasında açık; önce kapatın") + test.
@@ -51,6 +51,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 04:45 — #11 CHANGELOG.md + docs/architecture.md CLI/harness bölümü.
 - 2026-12-12 04:35 — #10 .github/workflows/ci.yml (Windows+Ubuntu, Node 24, npm ci/typecheck/test/mock demo; Electron indirilmez). Push edilmedi, GitHub'da hiç çalışmadı.
 - 2026-12-12 04:25 — #9 erişilebilirlik: odak halkaları zaten vardı; `--text-3` (iki tema) ve açık tema ok/warn/danger AA'ya çekildi + kontrast testi; 2 etiketsiz input; smoke artık adsız denetimde düşüyor; 232/232.
 - 2026-12-12 04:05 — #8 `?` kısayol penceresi + palette `<kbd>` rozetleri; kısayollar tek tabloda (desktop/shortcuts.ts); smoke açıp dist/desktop-shortcuts.png alıyor; 231/231.
@@ -70,7 +71,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T02:20:16+03:00
+Heartbeat: 2026-12-12T02:22:03+03:00
 
 ## Durum
 
