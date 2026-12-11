@@ -36,7 +36,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 3. UX-3: Sağlayıcı hata sınıflandırması (giriş yok, kota/limit, ağ, CLI bulunamadı, zaman aşımı) → görev hatasında net "ne yapmalı" ipucu; masaüstü görev ayrıntısında ve `agentmesh task show`'da. Birim testleri.
 - [x] 4. CLI: `agentmesh usage` — görev/ajan bazında süre, token, maliyet özeti; bütçe sınırlarına göre yüzde. `--json`.
 - [x] 5. CLI: `agentmesh ui` — masaüstü uygulamasını açar (dev: scripts/run-desktop.mjs; paketli exe varsa onu).
-- [ ] 6. Masaüstü: işler bitince / izin beklerken işletim sistemi bildirimi (pencere odakta değilse); tercihlerden kapatılabilir.
+- [x] 6. Masaüstü: işler bitince / izin beklerken işletim sistemi bildirimi (pencere odakta değilse); tercihlerden kapatılabilir.
 - [ ] 7. Masaüstü: boş durumlar ve ilk kullanım cilası (görev yok, inceleme yok, ajan bağlı değil) — tek cümle + tek aksiyon; welcome ekranında son projeler.
 - [ ] 8. Masaüstü: klavye kısayolu yardım penceresi (`?`), palette komutların kısayol rozetleri.
 - [ ] 9. Masaüstü erişilebilirlik turu: odak halkaları, aria-label'lar, sekme sırası, kontrast (açık tema dahil).
@@ -51,6 +51,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 03:25 — #6 bildirimler: izin/inceleme/hata zaten vardı; "Çalışma bitti" özeti eklendi, mantık src/desktop/alerts.ts (AlertTracker) + test; 228/228, smoke yeşil.
 - 2026-12-12 03:10 — #5 `agentmesh ui` (+ masaüstünde `--open <klasör>`, `--dry-run`); gerçek pencere açılmadı (kullanıcı verisine dokunmamak için), yalnız dry-run + birim test; 224/224, smoke yeşil.
 - 2026-12-12 02:55 — #4 `agentmesh usage` (ajan/görev tablosu, bütçe çubuğu, `--json`); 221/221 test.
 - 2026-12-12 02:40 — #3 sağlayıcı hata sınıflandırması (src/core/provider-errors.ts) → görev ayrıntısında "Ne yapmalı" notu + `task show` (tr/en, `--json` errorKind/errorHint); 218/218 test, smoke yeşil.
@@ -65,7 +66,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T02:04:50+03:00
+Heartbeat: 2026-12-12T02:08:15+03:00
 
 ## Durum
 
