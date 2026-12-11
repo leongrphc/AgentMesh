@@ -55,8 +55,22 @@ The app and the CLI see the same tasks. Do not run agents from both at the same 
 | `agents [check]` | Lists agents; `check` probes each CLI and login. |
 | `doctor` | Node, Git, Codex profiles, data folder, project and agent checks. Exit code 1 when something required is missing. |
 | `demo` | Runs the built-in demo project in a temporary folder with mock agents; no model is called. |
+| `completion <powershell\|bash\|zsh>` | Prints a shell completion script: commands, subcommands, flags and live task ids. |
 
 Exit codes: `0` success, `1` failure (a task failed, an approval or check did not pass), `2` usage error, `130` cancelled.
+
+## Shell completion
+
+```powershell
+agentmesh completion powershell >> $PROFILE
+```
+
+```bash
+agentmesh completion bash >> ~/.bashrc
+agentmesh completion zsh > "${fpath[1]}/_agentmesh"
+```
+
+Task ids are completed from the current folder's project (`agentmesh __ids`, silent on error).
 
 ## Typical session
 

@@ -15,6 +15,7 @@ import type { TaskRecord } from "../core/contracts.js";
 import type { PermissionRequest } from "../core/permissions.js";
 import { listCodexProfiles } from "../adapters/codex-profiles.js";
 import { safeLog } from "../core/safe-log.js";
+import { completionScript, SHELLS } from "./completion.js";
 import { c, colorDiff, duration, setColor, statusBadge, table, TASK_GROUPS, time, truncate, STATUS_TEXT } from "./format.js";
 
 export const VERSION = (() => {
@@ -113,6 +114,7 @@ ${c.bold("Ajanlar")}
 
 ${c.bold("Diğer")}
   demo                          Model çağırmadan tam akışı geçici bir projede göster
+  completion <kabuk>            Kabuk tamamlama betiği: powershell, bash, zsh
 
 ${c.bold("Genel seçenekler")}
   -C, --dir <klasör>            Proje klasörü (varsayılan: geçerli klasör)
@@ -573,6 +575,22 @@ const COMMANDS: Record<string, Handler> = {
     if (ctx.json) return emit(ctx, checks);
     for (const check of checks) ctx.out(`  ${check.ok === true ? c.green("✓") : check.ok === "warn" ? c.yellow("!") : c.red("✕")} ${check.name.padEnd(18)} ${c.dim(truncate(check.detail, 100))}`);
     return checks.some((check) => check.ok === false) ? 1 : 0;
+  },
+
+  completion(ctx) {
+    const shell = ctx.options.positional[0];
+    const script = shell ? completionScript(shell) : undefined;
+    if (!script) throw new UsageError(`Kabuk gerekli: agentmesh completion ${SHELLS.join("|")}`);
+    ctx.out(script.trimEnd());
+  },
+
+  /** Hidden: task ids one per line for shell completion; silent on any failure. */
+  __ids(ctx) {
+    try {
+      execFileSync("git", ["-C", ctx.dir, "rev-parse", "--verify", "HEAD"], { stdio: "ignore" });
+      ctx.service = new DesktopService(ctx.dataRoot);
+      for (const task of ctx.service.openFolder(ctx.dir).snapshot.tasks) ctx.out(task.id);
+    } catch { /* completion must never print errors */ }
   },
 
   async demo(ctx) {
