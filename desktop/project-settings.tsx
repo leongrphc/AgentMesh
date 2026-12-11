@@ -103,7 +103,7 @@ export function ProjectSettings({ state, api }: { state: DesktopState; api: Desk
             <option value="ask">Daima sor</option>
             <option value="deny">Engelle</option>
           </select>
-          <input value={rulePattern} maxLength={300} disabled={state.busy || saving}
+          <input value={rulePattern} aria-label="Kural deseni" maxLength={300} disabled={state.busy || saving}
             placeholder="ör. *npm test* veya *git push*"
             onChange={(e) => setRulePattern(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRule(); } }} />

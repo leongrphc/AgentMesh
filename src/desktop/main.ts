@@ -318,6 +318,13 @@ async function createWindow() {
       })()`);
       writeFileSync(join(root, "desktop-test-reports.png"), (await window.capturePage()).toPNG());
       writeFileSync(join(root, "desktop-smoke.png"), (await window.capturePage()).toPNG());
+      const unnamed = await window.webContents.executeJavaScript(`(() => {
+        const named = (el) => (el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || '').trim()
+          || (el.id && document.querySelector('label[for="' + el.id + '"]')) || el.closest('label') || el.getAttribute('aria-labelledby') || el.getAttribute('placeholder');
+        return [...document.querySelectorAll('button, [role="button"], input:not([type="hidden"]), select, textarea')]
+          .filter((el) => el.offsetParent !== null && !named(el)).map((el) => el.outerHTML.slice(0, 120));
+      })()`) as string[];
+      if (unnamed.length) throw new Error(`Erişilebilir adı olmayan denetimler: ${unnamed.join(" | ")}`);
       await window.webContents.executeJavaScript(`new Promise((resolve, reject) => {
         document.activeElement?.blur?.();
         document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true }));

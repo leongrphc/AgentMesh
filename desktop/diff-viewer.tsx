@@ -83,7 +83,7 @@ export function DiffViewer({ api, taskId, paths, digest, comments = [], onAddCom
     </div>
     {draftLine !== undefined && onAddComment && <div className="diff-comment-draft">
       <code>{selected}:{draftLine}</code>
-      <input autoFocus maxLength={500} value={draftText} placeholder="Bu satır için inceleme notu yazın…"
+      <input autoFocus maxLength={500} value={draftText} aria-label="Satır için inceleme notu" placeholder="Bu satır için inceleme notu yazın…"
         onChange={(e) => setDraftText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") { e.preventDefault(); saveInlineComment(); }
