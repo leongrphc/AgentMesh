@@ -69,7 +69,7 @@ const TR = {
   "prefs.localeTr": "Türkçe",
   "prefs.localeEn": "English",
   "prefs.notifications": "Pencere arka plandayken masaüstü bildirimi ve görev çubuğu uyarısı göster",
-  "prefs.notificationsNote": "İzin isteği, inceleme hazır olduğunda ve hata durumunda tetiklenir.",
+  "prefs.notificationsNote": "İzin isteğinde, inceleme hazır olduğunda, hata durumunda ve çalışma bitince tetiklenir.",
   "prefs.reset": "Varsayılana dön",
   "prefs.close": "Kapat",
 } as const;
@@ -145,7 +145,7 @@ const EN: Record<I18nKey, string> = {
   "prefs.localeTr": "Türkçe",
   "prefs.localeEn": "English",
   "prefs.notifications": "Show desktop notifications and flash taskbar when unfocused",
-  "prefs.notificationsNote": "Triggers on permission requests, ready reviews, and task failures.",
+  "prefs.notificationsNote": "Triggers on permission requests, ready reviews, task failures, and when a run finishes.",
   "prefs.reset": "Reset defaults",
   "prefs.close": "Close",
 };

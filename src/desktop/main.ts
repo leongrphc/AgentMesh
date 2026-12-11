@@ -3,6 +3,7 @@ import { resolve, relative, isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { DesktopService } from "./service.js";
+import { AlertTracker } from "./alerts.js";
 import { safeLog } from "../core/safe-log.js";
 import type { TaskDraft } from "./contracts.js";
 import type { AgentConfig } from "../core/config.js";
@@ -629,9 +630,7 @@ app.whenReady().then(async () => {
     if (typeof enabled !== "boolean") throw new Error("Geçersiz bildirim tercihi");
     notificationsEnabled = enabled;
   });
-  let lastProjectId: string | undefined;
-  const seenPermissions = new Set<string>();
-  const seenTaskStatus = new Map<string, string>();
+  const alerts = new AlertTracker();
   const pushDesktopAlert = (title: string, body: string) => {
     if (smoke || !notificationsEnabled || !window || window.isDestroyed() || window.isFocused()) return;
     window.flashFrame(true);
@@ -651,30 +650,8 @@ app.whenReady().then(async () => {
       updateTimer = undefined;
       const current = service.currentState();
       if (current) {
-        const pid = current.snapshot.project.id;
-        if (pid !== lastProjectId) {
-          lastProjectId = pid;
-          seenPermissions.clear();
-          seenTaskStatus.clear();
-          for (const req of current.permissions) seenPermissions.add(req.id);
-          for (const task of current.snapshot.tasks) seenTaskStatus.set(task.id, task.status);
-        } else {
-          const activePermIds = new Set(current.permissions.map((req) => req.id));
-          for (const id of [...seenPermissions]) if (!activePermIds.has(id)) seenPermissions.delete(id);
-          for (const req of current.permissions) {
-            if (!seenPermissions.has(req.id)) {
-              seenPermissions.add(req.id);
-              pushDesktopAlert("AgentMesh · İzin bekleniyor", `${req.taskId} (${req.kind})`);
-            }
-          }
-          for (const task of current.snapshot.tasks) {
-            const prev = seenTaskStatus.get(task.id);
-            seenTaskStatus.set(task.id, task.status);
-            if (prev && prev !== task.status) {
-              if (task.status === "pending_review") pushDesktopAlert("AgentMesh · İnceleme hazır", task.title);
-              else if (task.status === "failed") pushDesktopAlert("AgentMesh · Görev başarısız", task.title);
-            }
-          }
+        for (const alert of alerts.next({ projectId: current.snapshot.project.id, busy: current.busy, permissions: current.permissions, tasks: current.snapshot.tasks })) {
+          pushDesktopAlert(alert.title, alert.body);
         }
       }
       if (window && !window.isDestroyed()) window.webContents.send("mesh:changed", current ?? service.state());
