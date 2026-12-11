@@ -164,7 +164,7 @@ ${c.bold("Görevler")}
   task rm <id>                  Görevi sil
   plan <hedef>                  Ajanın hedefi görevlere bölmesini iste  [-a ajan] [--yes: görevleri ekle]
   export [-o plan.json]         Görev listesini JSON olarak dışa aktar (durum ve raporlar hariç)
-  import <plan.json>            Görev listesini içe aktar  [-a ajan: hepsini ona ver] [--dry-run]
+  import <plan.json|->          Görev listesini içe aktar (- = stdin)  [-a ajan: hepsini ona ver] [--dry-run]
 
 ${c.bold("Çalıştırma")}
   run                           Hazır görevleri çalıştır, etkinliği canlı göster
@@ -360,7 +360,7 @@ ${c.bold("Tasks")}
   task rm <id>                  Delete the task
   plan <goal>                   Ask an agent to split the goal into tasks  [-a agent] [--yes: add the tasks]
   export [-o plan.json]         Export the task list as JSON (no status or reports)
-  import <plan.json>            Import a task list  [-a agent: give all to it] [--dry-run]
+  import <plan.json|->          Import a task list (- = stdin)  [-a agent: give all to it] [--dry-run]
 
 ${c.bold("Running")}
   run                           Run ready tasks and stream their activity

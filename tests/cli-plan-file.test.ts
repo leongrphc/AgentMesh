@@ -103,3 +103,25 @@ test("desktop service import is all or nothing and honours dry runs", async () =
     assert.deepEqual(service.state().snapshot.tasks.map((task) => task.id), ["one", "two"]);
   } finally { await service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });
+
+test("import - reads the plan from standard input", async () => {
+  const root = mkdtempSync(join(tmpdir(), "agentmesh-plan-stdin-"));
+  try {
+    const data = join(root, "d"), project = join(root, "p");
+    mkdirSync(project);
+    writeFileSync(join(project, "a.txt"), "a\n");
+    const run = async (stdin: string | undefined, ...argv: string[]) => {
+      const out: string[] = [], err: string[] = [];
+      const code = await runCli(["--no-color", "--lang", "en", "--dir", project, "--data", data, ...argv],
+        { out: (text = "") => { out.push(text); }, err: (text) => { err.push(text); }, ...(stdin === undefined ? {} : { stdin: () => stdin }) });
+      return { code, out: out.join("\n"), err: err.join("\n") };
+    };
+    assert.equal((await run(undefined, "init")).code, 0);
+    const exported = await run(undefined, "export");
+    assert.deepEqual(JSON.parse(exported.out).tasks, [], "export without -o prints the plan");
+    const piped = await run(JSON.stringify(plan([{ id: "from-pipe", agentId: "x" }])), "--json", "import", "-");
+    assert.equal(piped.code, 0, piped.err);
+    assert.deepEqual(JSON.parse(piped.out).tasks, ["from-pipe"]);
+    assert.match((await run("nope", "import", "-")).err, /Invalid plan file stdin/);
+  } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+});

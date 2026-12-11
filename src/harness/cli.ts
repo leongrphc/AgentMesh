@@ -103,11 +103,15 @@ interface Context {
   dataRoot: string;
   dir: string;
   service?: DesktopService;
+  /** Whole standard input (for `import -`); injectable for tests. */
+  stdin: () => string;
 }
 
 const help = () => T.help(c, VERSION);
 
-export async function runCli(argv: readonly string[], io = { out: (text = "") => console.log(text), err: (text: string) => console.error(text) }): Promise<number> {
+export interface CliIO { out: (text?: string) => void; err: (text: string) => void; stdin?: () => string }
+
+export async function runCli(argv: readonly string[], io: CliIO = { out: (text = "") => console.log(text), err: (text: string) => console.error(text) }): Promise<number> {
   const langIndex = argv.findIndex((arg) => arg === "--lang" || arg.startsWith("--lang="));
   const langArg = langIndex < 0 ? undefined : argv[langIndex]!.includes("=") ? argv[langIndex]!.slice(7) : argv[langIndex + 1];
   const lang = langArg === undefined ? detectLang() : (LANGS as readonly string[]).includes(langArg.toLowerCase()) ? langArg.toLowerCase() as Lang : undefined;
@@ -125,7 +129,7 @@ export async function runCli(argv: readonly string[], io = { out: (text = "") =>
   if (!command || command === "help" || (has(options, "--help") && !command)) { io.out(help()); return 0; }
   const ctx: Context = { options: { ...options, positional: rest }, json, out: io.out, err: io.err,
     dataRoot: str(options, "--data") ? resolve(str(options, "--data")!) : defaultDataRoot(),
-    dir: resolve(str(options, "--dir") ?? process.cwd()) };
+    dir: resolve(str(options, "--dir") ?? process.cwd()), stdin: io.stdin ?? (() => readFileSync(0, "utf8")) };
   const handler = COMMANDS[command];
   try {
     if (!handler) throw new UsageError(T.unknownCommand(command));
@@ -475,8 +479,9 @@ const COMMANDS: Record<string, Handler> = {
   import(ctx) {
     const file = ctx.options.positional[0];
     if (!file) throw new UsageError(T.importUsage);
-    const path = resolve(ctx.dir, file);
-    if (!existsSync(path)) throw new UsageError(T.fileNotFound(path));
+    const path = file === "-" ? "stdin" : resolve(ctx.dir, file);
+    if (file !== "-" && !existsSync(path)) throw new UsageError(T.fileNotFound(path));
+    const text = file === "-" ? ctx.stdin() : readFileSync(path, "utf8");
     const state = open(ctx);
     const agents = state.agents.map((agent) => agent.id);
     const forced = str(ctx.options, "--agent");
@@ -484,7 +489,7 @@ const COMMANDS: Record<string, Handler> = {
     const dryRun = has(ctx.options, "--dry-run");
     let plan;
     try {
-      plan = ctx.service!.importPlan(parsePlan(JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""))), { agentId: forced, dryRun });
+      plan = ctx.service!.importPlan(parsePlan(JSON.parse(text.replace(/^\uFEFF/, ""))), { agentId: forced, dryRun });
     } catch (error) {
       if (error instanceof PlanError || error instanceof SyntaxError) throw new UsageError(T.badPlan(path, error.message));
       throw error;
