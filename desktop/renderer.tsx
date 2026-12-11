@@ -71,8 +71,8 @@ function Onboarding({ state, onCreate, onPlan, onOpenFolder, disabled, locale }:
   </section>;
 }
 
-function Welcome({ error, pending, onOpenFolder, onOpenConfig, locale }: {
-  error: string; pending: boolean; onOpenFolder: () => void; onOpenConfig: () => void; locale: LocalePreference;
+function Welcome({ error, pending, onOpenFolder, onOpenConfig, onOpenDemo, locale }: {
+  error: string; pending: boolean; onOpenFolder: () => void; onOpenConfig: () => void; onOpenDemo: () => void; locale: LocalePreference;
 }) {
   return <main className="welcome" data-testid="welcome">
     <div className="welcome-card">
@@ -83,6 +83,7 @@ function Welcome({ error, pending, onOpenFolder, onOpenConfig, locale }: {
       <div className="onboarding-actions">
         <button className="primary" disabled={pending} onClick={onOpenFolder}><Icon.Folder />{t(locale, "app.openFolder")}</button>
         <button disabled={pending} onClick={onOpenConfig}>{t(locale, "app.openConfig")}</button>
+        <button className="ghost" disabled={pending} onClick={onOpenDemo}><Icon.Sparkle />Demoyu dene</button>
       </div>
     </div>
   </main>;
@@ -176,7 +177,8 @@ function App() {
   if (!state) return !loaded
     ? <main className="boot"><Icon.Logo /><p>{error || t(locale, "app.openingWorkspace")}</p></main>
     : <Welcome error={error} pending={pending} locale={locale}
-      onOpenFolder={() => void act(() => api.openFolder())} onOpenConfig={() => void act(() => api.openConfig())} />;
+      onOpenFolder={() => void act(() => api.openFolder())} onOpenConfig={() => void act(() => api.openConfig())}
+      onOpenDemo={() => void act(() => api.openDemo())} />;
 
   const { tasks, project } = state.snapshot;
   const contextPending = state.snapshot.contextConflicts.filter((conflict) => conflict.status === "pending").length;

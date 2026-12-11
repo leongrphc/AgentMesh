@@ -17,7 +17,7 @@ export function Activity({ state, api, taskId, tab, onTab, locale = "tr" }: {
   onTab: (tab: Tab) => void;
   locale?: LocalePreference;
 }) {
-  const [selectedOnly, setSelectedOnly] = useState(false);
+  const [selectedOnly, setSelectedOnly] = useState(!!taskId);
   const { project, context } = state.snapshot;
   const events = [...state.events].reverse().filter((event) => !selectedOnly || event.taskId === taskId);
   const tabs: Array<[Tab, string, number]> = [

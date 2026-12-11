@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
+import { STATUS_LABEL } from "./status.js";
 import "./styles/dialogs.css";
 
 export type PaletteMode = "commands" | "files";
@@ -81,7 +82,7 @@ export function CommandPalette({ state, api, taskId, initialMode, actions, onSel
       id: `task:${task.id}`,
       title: `Göreve geç: ${task.title}`,
       subtitle: `@${task.agentId} · ${task.id}`,
-      meta: task.status,
+      meta: STATUS_LABEL[task.status],
       run: () => { onSelectTask(task.id); onClose(); },
     }));
     const all = [...actionEntries, ...taskEntries];
