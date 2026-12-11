@@ -19,6 +19,18 @@ const windowSmoke = process.argv.includes("--window-smoke-test");
 const nativeTuiSmoke = process.argv.includes("--opencode-tui-smoke-test");
 const editorSmokeOnly = process.argv.includes("--editor-smoke-test");
 const smoke = process.argv.includes("--smoke-test") || windowSmoke || nativeTuiSmoke || welcomeSmoke;
+/** `--open <folder>` (from `agentmesh ui`): open that project instead of the last one; falls back when it cannot be opened. */
+const openArg = (() => {
+  const index = process.argv.findIndex((arg) => arg === "--open" || arg.startsWith("--open="));
+  if (index < 0) return undefined;
+  const raw = process.argv[index]!;
+  return raw.includes("=") ? raw.slice(raw.indexOf("=") + 1) : process.argv[index + 1];
+})();
+function openRequested(): boolean {
+  if (!openArg) return false;
+  try { service.openFolder(openArg); return true; }
+  catch (error) { console.error(safeLog(`--open ${openArg}: ${String(error)}`)); return service.openLastProject(); }
+}
 if (smoke) {
   const smokeProfile = resolve(".agentmesh", "desktop-smoke", String(process.pid), "electron-profile");
   mkdirSync(smokeProfile, { recursive: true });
@@ -409,7 +421,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   service = new DesktopService(smoke ? smokeDataRoot : join(app.getPath("userData"), "projects"));
   if (smoke && !welcomeSmoke) service.openDemo();
-  else service.openLastProject();
+  else if (!openRequested()) service.openLastProject();
   const rendererRoot = resolve(__dirname, "../renderer");
   protocol.handle("agentmesh", (request) => {
     const url = new URL(request.url);

@@ -122,6 +122,9 @@ const tr = {
   approved: "onaylandı",
   demoTry: 'Kendi projende: agentmesh init && agentmesh task add "…" && agentmesh run',
   shellRequired: (shells: string) => `Kabuk gerekli: agentmesh completion ${shells}`,
+  noApp: "Masaüstü uygulaması bulunamadı. Kurun ya da depoda npm install çalıştırın; özel yol için AGENTMESH_APP.",
+  buildingApp: "Masaüstü paketi derleniyor…",
+  appStarted: "Masaüstü uygulaması açılıyor",
 
   help: (c: HelpColors, version: string) => `${c.bold("agentmesh")} ${c.dim(`v${version}`)} — birden çok kodlama ajanını tek depoda, ayrı worktree'lerde çalıştırır.
 
@@ -161,6 +164,7 @@ ${c.bold("Ajanlar")}
   agents check                  Ajan bağlantılarını ve oturumlarını sına
 
 ${c.bold("Diğer")}
+  ui                            Masaüstü uygulamasını bu projeyle aç  [--dry-run]
   demo                          Model çağırmadan tam akışı geçici bir projede göster
   completion <kabuk>            Kabuk tamamlama betiği: powershell, bash, zsh
 
@@ -293,6 +297,9 @@ const en: Messages = {
   approved: "approved",
   demoTry: 'In your own project: agentmesh init && agentmesh task add "…" && agentmesh run',
   shellRequired: (shells) => `Shell required: agentmesh completion ${shells}`,
+  noApp: "Desktop app not found. Install it, or run npm install in the repository; set AGENTMESH_APP for a custom path.",
+  buildingApp: "Building the desktop bundle…",
+  appStarted: "Opening the desktop app",
 
   help: (c, version) => `${c.bold("agentmesh")} ${c.dim(`v${version}`)} — runs several coding agents in one repository, each in its own worktree.
 
@@ -332,6 +339,7 @@ ${c.bold("Agents")}
   agents check                  Test agent connections and sessions
 
 ${c.bold("Other")}
+  ui                            Open the desktop app on this project  [--dry-run]
   demo                          Show the whole flow in a temporary project without calling a model
   completion <shell>            Shell completion script: powershell, bash, zsh
 

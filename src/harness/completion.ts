@@ -34,6 +34,7 @@ export const SPEC: CompletionSpec = {
     apply: {},
     commit: { flags: ["--message"] },
     agents: { subcommands: ["check"] },
+    ui: { flags: ["--dry-run"] },
     demo: {},
     completion: { subcommands: [...SHELLS] },
     help: {},

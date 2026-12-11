@@ -5,10 +5,11 @@
  * journal, worktrees and review rules. A folder opened here shows up in the app and back.
  */
 import { createInterface } from "node:readline/promises";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { DesktopService } from "../desktop/service.js";
 import type { DesktopState, TaskDraft } from "../desktop/contracts.js";
 import type { TaskRecord } from "../core/contracts.js";
@@ -17,6 +18,7 @@ import { listCodexProfiles } from "../adapters/codex-profiles.js";
 import { safeLog } from "../core/safe-log.js";
 import { classifyProviderError } from "../core/provider-errors.js";
 import { completionScript, SHELLS } from "./completion.js";
+import { devElectron, findLauncher } from "./launcher.js";
 import { costText, tokenText, usageReport, type UsageRow } from "./usage.js";
 import { c, colorDiff, duration, setColor, statusBadge, table, TASK_GROUPS, time, truncate, STATUSES } from "./format.js";
 import { detectLang, LANGS, normalizeLang, setLang, T, type Lang } from "./messages.js";
@@ -567,6 +569,26 @@ const COMMANDS: Record<string, Handler> = {
     if (ctx.json) return emit(ctx, checks);
     for (const check of checks) ctx.out(`  ${check.ok === true ? c.green("✓") : check.ok === "warn" ? c.yellow("!") : c.red("✕")} ${check.name.padEnd(18)} ${c.dim(truncate(check.detail, 100))}`);
     return checks.some((check) => check.ok === false) ? 1 : 0;
+  },
+
+  ui(ctx) {
+    const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+    let isRepo = false;
+    try { execFileSync("git", ["-C", ctx.dir, "rev-parse", "--verify", "HEAD"], { stdio: "ignore" }); isRepo = true; } catch { isRepo = false; }
+    const launcher = findLauncher({ env: process.env, platform: process.platform, repoRoot, exists: existsSync, electron: devElectron(repoRoot) }, isRepo ? ctx.dir : undefined);
+    if (!launcher) throw new Error(T.noApp);
+    const result = { launched: !has(ctx.options, "--dry-run"), kind: launcher.kind, command: launcher.command, args: launcher.args, open: isRepo ? ctx.dir : undefined };
+    if (!result.launched) return ctx.json ? emit(ctx, result) : ctx.out(`${launcher.command} ${launcher.args.join(" ")}`);
+    if (launcher.needsBuild) {
+      if (!ctx.json) ctx.err(c.dim(T.buildingApp));
+      execFileSync(process.execPath, [join(repoRoot, "scripts", "build-desktop.mjs")], { cwd: repoRoot, stdio: ["ignore", "ignore", "inherit"] });
+    }
+    const env = { ...process.env };
+    delete env.ELECTRON_RUN_AS_NODE;
+    const child = spawn(launcher.command, launcher.args, { cwd: launcher.kind === "dev" ? repoRoot : ctx.dir, env, detached: true, stdio: "ignore", windowsHide: false });
+    child.unref();
+    if (ctx.json) return emit(ctx, result);
+    ctx.out(`${c.green("✓")} ${T.appStarted}${isRepo ? c.dim(` · ${ctx.dir}`) : ""}`);
   },
 
   completion(ctx) {

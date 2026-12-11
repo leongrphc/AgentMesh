@@ -56,6 +56,7 @@ The app and the CLI see the same tasks. Do not run agents from both at the same 
 | `commit [-m message]` | Commits pending working-tree changes so agents start from them. Files that look like secrets (`.env`, keys, `credentials.json`, …) are left out and listed. |
 | `agents [check]` | Lists agents; `check` probes each CLI and login. |
 | `doctor` | Node, Git, Codex profiles, data folder, project and agent checks. Exit code 1 when something required is missing. |
+| `ui [--dry-run]` | Opens the desktop app on the current project: `AGENTMESH_APP`, then an installed `AgentMesh.exe`, then this checkout's Electron build (built first if missing). `--dry-run` prints the command instead. |
 | `demo` | Runs the built-in demo project in a temporary folder with mock agents; no model is called. |
 | `completion <powershell\|bash\|zsh>` | Prints a shell completion script: commands, subcommands, flags and live task ids. |
 
