@@ -227,6 +227,7 @@ body.resizing, body.resizing * { cursor: row-resize !important; user-select: non
 .note { padding: 10px 12px; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--bg-surface); display: grid; gap: 4px; font-size: var(--fs-sm); }
 .note.warn { border-color: color-mix(in srgb, var(--warn) 30%, transparent); background: var(--warn-soft); }
 .feedback-note { white-space: pre-wrap; color: var(--text-2); }
+.error-advice p { color: var(--text-2); line-height: 1.5; }
 
 .block { display: grid; gap: 8px; }
 .block h4, .test-reports h3 { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }

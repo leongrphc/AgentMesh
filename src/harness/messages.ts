@@ -6,6 +6,7 @@
  * core (service errors, agent reports) are passed through as they are.
  */
 import type { TaskStatus } from "../core/contracts.js";
+import { providerName, type ProviderErrorHint } from "../core/provider-errors.js";
 
 export const LANGS = ["tr", "en"] as const;
 export type Lang = (typeof LANGS)[number];
@@ -52,6 +53,8 @@ const tr = {
   usageLine: (runs: number, time: string) => `${runs} çalışma · ${time}`,
   instruction: "Talimat", feedback: "Geri bildirim", report: "Rapor", crossReview: "Çapraz inceleme",
   round: (n: number, addressed: boolean) => `tur ${n}${addressed ? " · ele alındı" : ""}`,
+  whatToDo: "Ne yapmalı",
+  errorHint: (advice: ProviderErrorHint, _provider?: string): string => advice.hint,
   requeued: (id: string) => `${id} yeniden sıraya alındı.`,
   agentRequired: "Ajan gerekli: agentmesh task assign <id> <ajan>",
   deleted: (id: string) => `${id} silindi.`,
@@ -207,6 +210,17 @@ const en: Messages = {
   usageLine: (runs, time) => `${runs} run(s) · ${time}`,
   instruction: "Instruction", feedback: "Feedback", report: "Report", crossReview: "Cross-review",
   round: (n, addressed) => `round ${n}${addressed ? " · addressed" : ""}`,
+  whatToDo: "What to do",
+  errorHint: (advice, provider) => {
+    const name = providerName(provider) ?? "The agent";
+    switch (advice.kind) {
+      case "missing_cli": return `${name} CLI was not found. Install it or add it to PATH, then: agentmesh agents check`;
+      case "auth": return `${name} is not logged in or the session expired. Log in from a terminal${advice.command ? `: ${advice.command.replace("(sonra /login)", "(then /login)")}` : ""}, then retry the task.`;
+      case "quota": return `${name} hit its usage or rate limit. Retry once the limit resets, or hand the task to another agent: agentmesh task assign <id> <agent>`;
+      case "timeout": return "The task ran past its time limit. Split it into smaller tasks or raise the timeout in the project settings, then retry.";
+      case "network": return `${name} could not reach its provider. Check the internet, proxy or local bridge settings and retry.`;
+    }
+  },
   requeued: (id) => `${id} queued again.`,
   agentRequired: "Agent required: agentmesh task assign <id> <agent>",
   deleted: (id) => `${id} deleted.`,

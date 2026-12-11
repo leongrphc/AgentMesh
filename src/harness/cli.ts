@@ -15,6 +15,7 @@ import type { TaskRecord } from "../core/contracts.js";
 import type { PermissionRequest } from "../core/permissions.js";
 import { listCodexProfiles } from "../adapters/codex-profiles.js";
 import { safeLog } from "../core/safe-log.js";
+import { classifyProviderError } from "../core/provider-errors.js";
 import { completionScript, SHELLS } from "./completion.js";
 import { c, colorDiff, duration, setColor, statusBadge, table, TASK_GROUPS, time, truncate, STATUSES } from "./format.js";
 import { detectLang, LANGS, normalizeLang, setLang, T, type Lang } from "./messages.js";
@@ -232,7 +233,10 @@ const COMMANDS: Record<string, Handler> = {
       }
       case "show": case "view": {
         const task = find(args[0]);
-        if (ctx.json) return emit(ctx, { ...taskSummary(task), instruction: task.instruction, tests: task.tests, crossReview: task.crossReview });
+        const provider = state.agents.find((agent) => agent.id === task.agentId)?.provider;
+        const advice = task.status === "failed" || task.status === "needs_review" || task.status === "blocked" ? classifyProviderError(task.error, provider) : undefined;
+        if (ctx.json) return emit(ctx, { ...taskSummary(task), instruction: task.instruction, tests: task.tests, crossReview: task.crossReview,
+          ...(advice ? { errorKind: advice.kind, errorHint: T.errorHint(advice, provider) } : {}) });
         ctx.out(`${statusBadge(task.status)}  ${c.bold(task.title)}`);
         ctx.out(table([
           [c.dim(T.id), task.id], [c.dim(T.agent), task.agentId + (task.model ? c.dim(` / ${task.model}`) : "") + (task.handoff ? c.dim(`  ${T.handoff(task.handoff.from)}`) : "")],
@@ -243,6 +247,7 @@ const COMMANDS: Record<string, Handler> = {
         ctx.out(`\n  ${c.bold(T.instruction)}\n${indent(task.instruction)}`);
         if (task.feedback) ctx.out(`\n  ${c.bold(T.feedback)} ${c.dim(T.round(task.feedback.round, !!task.feedback.addressed))}\n${indent(task.feedback.text)}`);
         if (task.error) ctx.out(`\n  ${c.red(c.bold(T.error.replace(":", "")))}\n${indent(task.error)}`);
+        if (advice) ctx.out(`\n  ${c.yellow(c.bold(T.whatToDo))}\n${indent(T.errorHint(advice, provider))}`);
         if (task.summary) ctx.out(`\n  ${c.bold(T.report)}\n${indent(task.summary)}`);
         if (task.crossReview) ctx.out(`\n  ${c.bold(T.crossReview)} ${c.dim(task.crossReview.reviewerAgentId)}\n${indent(task.crossReview.summary)}`);
         const hint = task.status === "pending_review" ? `agentmesh review ${task.id} --diff` : task.status === "failed" || task.status === "cancelled" ? `agentmesh task retry ${task.id}` : undefined;

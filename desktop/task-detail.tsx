@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { TaskRecord } from "../src/core/contracts.js";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
+import { classifyProviderError } from "../src/core/provider-errors.js";
 import { formatCost, formatDuration, formatTokens } from "../src/desktop/event-text.js";
 import { ContextPackages } from "./context-packages.js";
 import { laneStyle, taskLaneStyle } from "./lanes.js";
@@ -102,11 +103,14 @@ export function TaskDetail({ task, state, api }: { task: TaskRecord; state: Desk
   const { project } = state.snapshot;
   const hint = nextStep(task, state.busy);
   const recent = state.events.filter((event) => event.taskId === task.id).slice(-4).reverse();
+  const advice = ["failed", "blocked", "needs_review"].includes(task.status)
+    ? classifyProviderError(task.error, state.agents.find((agent) => agent.id === task.agentId)?.provider) : undefined;
   return <section className="task-detail" aria-label="Seçili görev">
     {hint && <p className={`next-step ${task.status}`}>{hint}</p>}
     {task.feedback && !task.feedback.addressed && <div className="note warn"><b>Geri bildiriminiz ({task.feedback.round}. tur)</b><p className="feedback-note">{task.feedback.text}</p></div>}
     {task.handoff && <p className="handoff-note">{task.handoff.from} ajanından devralındı · {new Date(task.handoff.at).toLocaleString("tr-TR")}</p>}
     {task.error && <pre className="task-error">{task.error}</pre>}
+    {advice && <div className="note warn error-advice" role="note"><b>Ne yapmalı</b><p>{advice.hint}</p></div>}
 
     {task.summary && <article className="block result"><h4>Ajanın raporu</h4><div className="block-body"><SafeMarkdown text={task.summary} /></div></article>}
     {task.crossReview && <article className="block cross-review-card">
