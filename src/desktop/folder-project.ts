@@ -135,6 +135,36 @@ export function prepareRepository(folder: string): { root: string; notice?: stri
   return { root: resolveRepository(root), notice };
 }
 
+/** Untracked files that look like secrets or local environment; never committed on the user's behalf. */
+const SECRET_PATTERNS = [/(^|\/)\.env($|\.(?!example$|sample$|template$))/i, /\.(pem|key|p12|pfx|keystore|jks)$/i,
+  /(^|\/)id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$/i, /(^|\/)\.npmrc$/i, /(^|\/)credentials(\.json)?$/i, /(^|\/)secrets?\.(json|ya?ml|toml)$/i];
+
+export function looksSecret(path: string): boolean {
+  return SECRET_PATTERNS.some((pattern) => pattern.test(path.replace(/\\/g, "/")));
+}
+
+/**
+ * Commits the working tree so agents (which start from the last commit) see it. Tracked changes are
+ * staged as they are; untracked files go in unless .gitignore excludes them or they look like
+ * secrets, which are left untouched and reported back.
+ */
+export function commitWorkingChanges(root: string, message = "AgentMesh: çalışma değişiklikleri"): { files: number; skipped: string[] } {
+  const untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z").split("\0").filter(Boolean);
+  const skipped = untracked.filter(looksSecret);
+  const included = untracked.filter((path) => !looksSecret(path));
+  if (included.length > MAX_INITIAL_FILES) {
+    throw new Error(`${included.length.toLocaleString("tr-TR")} izlenmeyen dosya var; büyük klasörleri .gitignore ile dışarıda bırakıp tekrar deneyin.`);
+  }
+  git(root, "add", "-u");
+  for (let index = 0; index < included.length; index += 200) git(root, "add", "--", ...included.slice(index, index + 200));
+  const staged = git(root, "diff", "--cached", "--name-only", "-z").split("\0").filter(Boolean).length;
+  if (!staged) return { files: 0, skipped };
+  let identity: string[] = [];
+  try { git(root, "config", "user.email"); } catch { identity = ["-c", "user.name=AgentMesh", "-c", "user.email=agentmesh@localhost"]; }
+  git(root, ...identity, "commit", "-q", "-m", message);
+  return { files: staged, skipped };
+}
+
 /** True when the repository has uncommitted changes that agents will not see. */
 export function hasUncommittedChanges(root: string): boolean {
   try { return git(root, "status", "--porcelain", "--untracked-files=normal").length > 0; }

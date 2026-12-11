@@ -9,6 +9,7 @@ import type { AgentConfig } from "../core/config.js";
 import type { ProviderMessageInput } from "../adapters/provider-message.js";
 import type { MessageDraft } from "../core/contracts.js";
 import { mergeSmoke } from "./merge-smoke.js";
+import { saveShot } from "./smoke-shot.js";
 import { DEFAULT_FREE_OPENCODE_MODEL } from "../core/model-defaults.js";
 
 protocol.registerSchemesAsPrivileged([{ scheme: "agentmesh", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -30,6 +31,7 @@ let notificationsEnabled = true;
 const smokeAssetRequests = new Set<string>();
 /** Per-run smoke data. scripts/run-desktop.mjs removes it after a successful run; failures keep it for debugging. */
 const smokeDataRoot = resolve(".agentmesh", "desktop-smoke", String(process.pid));
+
 
 /** Native window buttons drawn over the app's own title bar, coloured to match the active theme. */
 const titleBarOverlay = () => nativeTheme.shouldUseDarkColors
@@ -463,6 +465,7 @@ app.whenReady().then(async () => {
     return service.openFolder(path);
   });
   handle("mesh:apply-integration", () => service.applyIntegration());
+  handle("mesh:commit-changes", () => service.commitChanges());
   handle("mesh:integration-history", () => service.integrationHistory());
   handle("mesh:revert-integration", (commit) => {
     if (typeof commit !== "string") throw new Error("Geçersiz commit özeti");

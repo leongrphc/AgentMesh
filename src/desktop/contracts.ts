@@ -104,6 +104,8 @@ export interface DesktopAPI {
   openRecent(path: string): Promise<DesktopState>;
   /** Merges approved work into the checked-out branch. */
   applyIntegration(): Promise<{ branch: string; commits: number; fastForward: boolean; cleaned: number }>;
+  /** Commits the working tree (secret-looking untracked files excluded) so agents start from it. */
+  commitChanges(): Promise<{ files: number; skipped: string[] }>;
   integrationHistory(): Promise<IntegrationCommit[]>;
   revertIntegrationCommit(commit: string): Promise<{ revertCommit: string }>;
   storageStats(): Promise<StorageStats>;

@@ -206,6 +206,12 @@ function App() {
     </div>}
     {state.uncommittedChanges && <div className="banner warn" role="status">
       <p><b>Commit edilmemiş değişiklik var.</b> Ajanlar yalnızca son commit'i görür; ilk çalıştırma temiz depo ister.</p>
+      <button className="small" data-testid="commit-changes" disabled={state.busy || pending} onClick={() => void act(async () => {
+        const result = await api.commitChanges();
+        setNotice(result.files
+          ? `${result.files} dosya commit edildi.${result.skipped.length ? ` Gizli bilgi içerebilecek ${result.skipped.length} dosya dışarıda bırakıldı: ${result.skipped.slice(0, 3).join(", ")}${result.skipped.length > 3 ? "…" : ""}` : ""}`
+          : `Commit edilecek dosya kalmadı.${result.skipped.length ? ` Dışarıda bırakılanlar: ${result.skipped.slice(0, 3).join(", ")}. Bunları kendiniz .gitignore'a ekleyin veya commit edin.` : ""}`);
+      })}>Şimdi commit et</button>
     </div>}
     {!!contextPending && <div className="banner warn context-alert" role="status">
       <p><b>{contextPending} ortak karar çakışıyor.</b> Yeni görevler karar bekliyor.</p>

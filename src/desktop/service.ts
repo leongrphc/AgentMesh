@@ -27,7 +27,7 @@ import { CopilotSdkAdapter } from "../adapters/copilot-sdk.js";
 import { listProviderModels, type ModelOption } from "../adapters/model-catalog.js";
 import { buildPlanPrompt, parsePlan, projectOverview } from "./planner.js";
 import { describeEventEntry, describeOutputEntry, eventTaskId, type StructuredActivity } from "./event-text.js";
-import { DEFAULT_ALLOWED_PATHS, folderConfig, hasUncommittedChanges, readRecent, rememberRecent, prepareRepository, repositoryKey } from "./folder-project.js";
+import { DEFAULT_ALLOWED_PATHS, folderConfig, commitWorkingChanges, hasUncommittedChanges, readRecent, rememberRecent, prepareRepository, repositoryKey } from "./folder-project.js";
 
 export class DesktopService {
   readonly terminals = new Terminals();
@@ -47,6 +47,8 @@ export class DesktopService {
   async listModels(provider: AgentConfig["provider"], codexHome?: string): Promise<ModelOption[]> {
     if (this.running) throw new Error("Model listesini almak için önce çalışmayı durdurun");
     if (codexHome !== undefined && (provider !== "codex" || typeof codexHome !== "string")) throw new Error("Geçersiz model listesi isteği");
+    // Demo agents are local mocks; asking a real provider for its catalog only spawns a CLI for nothing.
+    if (this.demo) return [];
     return listProviderModels(provider, { cwd: this.config?.repoPath ?? process.cwd(), codexHome });
   }
 
@@ -648,6 +650,15 @@ export class DesktopService {
     if (this.demo || !this.config) { this.integrationPending = 0; return; }
     try { this.integrationPending = new WorktreeManager().pendingIntegration(this.config.repoPath); }
     catch { this.integrationPending = 0; }
+  }
+
+  /** Commits the user's working tree so the next agent run starts from it. */
+  commitChanges(): { files: number; skipped: string[] } {
+    if (!this.config || !this.engine) throw new Error("Önce proje açın");
+    if (this.demo) throw new Error("Demo projesinde commit edilecek değişiklik yok");
+    if (this.running) throw new Error("Önce çalışan görevlerin bitmesini bekleyin");
+    try { return commitWorkingChanges(this.config.repoPath); }
+    finally { this.uncommitted = hasUncommittedChanges(this.config.repoPath); this.publish(); }
   }
 
   /** Merges approved work into the user's checked-out branch, so it appears in the selected folder. */

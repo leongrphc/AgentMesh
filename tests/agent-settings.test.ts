@@ -74,3 +74,22 @@ test("persisted agent roles reach task prompts after replay and settings resolve
     assert.equal((await replay.run("p")).tasks[0]?.status, "completed");
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test("re-applying unchanged agent settings does not journal another configuration event", () => {
+  const root = mkdtempSync(join(tmpdir(), "mesh-agents-noop-"));
+  try {
+    const journal = new Journal(join(root, "events.jsonl"));
+    const agents = [{ id: "a", provider: "codex" as const }];
+    const engine = new Orchestrator(journal);
+    engine.createProject({ id: "p", workspaceRoot: root });
+    const count = () => journal.all().filter((event) => event.payload.type === "project.agents.configured").length;
+    engine.configureAgents("p", agents, agents);
+    engine.configureAgents("p", structuredClone(agents), structuredClone(agents));
+    assert.equal(count(), 1);
+    const replay = new Orchestrator(journal);
+    replay.configureAgents("p", agents, agents);
+    assert.equal(count(), 1, "reopening a project with the same agents stays silent");
+    replay.configureAgents("p", [{ ...agents[0]!, role: "Review" }], agents);
+    assert.equal(count(), 2, "real changes are still recorded");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

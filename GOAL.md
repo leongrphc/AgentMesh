@@ -39,7 +39,7 @@ işe buradan başlar, bitirdiği adımı işaretler ve `Heartbeat` satırını g
 Aktif bir oturum çalışırken bu satırı en geç 30 dakikada bir günceller. Zamanlanmış görev, satır
 90 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T00:58:40+03:00
+Heartbeat: 2026-12-12T01:01:26+03:00
 
 ## Durum
 
