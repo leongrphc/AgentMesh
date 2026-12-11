@@ -45,12 +45,29 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 12. CLI: `agentmesh task edit <id>` (başlık/talimat/ajan/bağımlılık/kapsam) ve `task add --file talimat.md`.
 - [x] 13. CLI: `agentmesh export` / `import` — görev listesini JSON olarak dışa/içe aktar (plan paylaşımı).
 - [x] 14. Sağlamlık: SqliteJournal zaten özel kilit (`events.sqlite.lock`) alıyor; masaüstü açıkken CLI'nin aldığı kilit hatasını anlaşılır Türkçe mesaja çevir ("Bu proje masaüstü uygulamasında açık; önce kapatın") + test.
-- [ ] 15. CLI: `agentmesh watch` — canlı durum panosu. Journal kilidi özel olduğu için okuma-yalnız mod gerekir: `DatabaseSync(path, { readOnly: true })` ile kilitsiz okuyup Orchestrator'u yan etkisiz (emit yok, kurtarma olayı yok) replay eden ayrı bir okuyucu. Riskliyse yalnız tasarım notu yaz, atla.
+- [x] 15. CLI: `agentmesh watch` — canlı durum panosu. Journal kilidi özel olduğu için okuma-yalnız mod gerekir: `DatabaseSync(path, { readOnly: true })` ile kilitsiz okuyup Orchestrator'u yan etkisiz (emit yok, kurtarma olayı yok) replay eden ayrı bir okuyucu. Riskliyse yalnız tasarım notu yaz, atla.
+  → Riskli bulundu (journal/orchestrator kurucuları yazıyor, arşiv/checkpoint); yalnız tasarım notu: docs/watch-design.md. Uygulama "Açık sorular"da.
+
+
+## Faz 2b backlog (faz 2 bitince eklendi, 2026-12-12 gece)
+
+- [ ] 16. README: yeni CLI komutları (completion, usage, ui, task edit, export/import, --lang) ve masaüstü yenilikleri; docs/cli.md ile tutarlı.
+- [ ] 17. Masaüstü tek örnek: `app.requestSingleInstanceLock()`; ikinci açılış (ör. `agentmesh ui`) mevcut pencereyi öne getirir ve `--open` klasörünü açar (şu an ikinci örnek journal kilidine çarpar).
+- [ ] 18. CLI paketleme: `tsx` devDependency olduğu için `npm i -g` sonrası `agentmesh` çalışmaz. esbuild ile `dist/cli.mjs` üret; bin önce onu, yoksa tsx'i kullansın. Test: paketlenmiş CLI `--version` ve `demo --json`.
+- [ ] 19. Masaüstü "Ne yapmalı" notuna tek aksiyon: kota → başka ajana devret alanına odak, CLI yok/giriş → Ajan merkezi, zaman aşımı → Proje ayarları.
+- [ ] 20. Masaüstü: bütçe sınırı varsa durum çubuğunda/proje ayarlarında kullanım yüzdesi (CLI `usage` ile aynı hesap; mantık ortak modüle).
+- [ ] 21. Masaüstü: komut paletinde "Planı dışa aktar…" / "Plan içe aktar…" (plan-file modülü, kaydet/aç dialogları, IPC doğrulaması).
+- [ ] 22. CLI: `agentmesh import -` (stdin) ve `export` çıktısının `import`'a boru ile verilebilmesi; docs.
+
+## Açık sorular
+
+- `agentmesh watch` (madde 15) çekirdekte salt-okunur journal + `replayOnly` orkestratör gerektiriyor (docs/watch-design.md). Gece kuralı "büyük riskli değişiklik yok" nedeniyle uygulanmadı; onaylarsanız tasarıma göre yapılır.
 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 05:45 — #15 `watch` riskli → docs/watch-design.md, Açık sorular'a yazıldı. Faz 2 listesi bitti; faz 2b (16–22) eklendi.
 - 2026-12-12 05:35 — #14 kilit dosyası sahibi (desktop/cli) kaydediyor; `JournalLockedError` → "masaüstü uygulamasında açık, önce kapatın" (tr/en); 238/238, smoke yeşil.
 - 2026-12-12 05:15 — #13 `export`/`import` (sürümlü agentmesh-tasks JSON; çakışan kimlik yeniden adlandırma, bilinmeyen ajan yedeği, topolojik sıra, ya hep ya hiç, `--dry-run`); 237/237.
 - 2026-12-12 05:00 — #12 `task edit` (yalnız verilen alanlar; `--json` changed) + `task add --file`; 233/233.
@@ -74,7 +91,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T02:28:11+03:00
+Heartbeat: 2026-12-12T02:31:22+03:00
 
 ## Durum
 
