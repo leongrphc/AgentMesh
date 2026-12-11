@@ -25,6 +25,8 @@ export interface RecentProject {
   path: string;
   name: string;
   openedAt: string;
+  /** Set by DesktopService.recentProjects() when the folder no longer exists. */
+  missing?: boolean;
 }
 
 function git(cwd: string, ...args: string[]): string {
@@ -202,6 +204,17 @@ export function readRecent(dataRoot: string): RecentProject[] {
     return parsed.filter((item): item is RecentProject => !!item && typeof item.path === "string"
       && typeof item.name === "string" && typeof item.openedAt === "string").slice(0, MAX_RECENT);
   } catch { return []; }
+}
+
+/** Drops one folder from the recent list (the folder itself is untouched). */
+export function forgetRecent(dataRoot: string, root: string): RecentProject[] {
+  const same = (path: string) => process.platform === "win32" ? path.toLowerCase() === root.toLowerCase() : path === root;
+  const next = readRecent(dataRoot).filter((item) => !same(item.path));
+  mkdirSync(dataRoot, { recursive: true });
+  const file = recentFile(dataRoot);
+  writeFileSync(`${file}.tmp`, JSON.stringify(next, null, 2), "utf8");
+  renameSync(`${file}.tmp`, file);
+  return next;
 }
 
 export function rememberRecent(dataRoot: string, root: string): RecentProject[] {

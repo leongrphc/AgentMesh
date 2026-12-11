@@ -104,6 +104,8 @@ export interface DesktopAPI {
   openRecent(path: string): Promise<DesktopState>;
   /** Recently opened folders; available before any project is open (welcome screen). */
   recentProjects(): Promise<RecentProject[]>;
+  /** Removes a folder from the recent list and returns the new list. */
+  forgetRecent(path: string): Promise<RecentProject[]>;
   /** Merges approved work into the checked-out branch. */
   applyIntegration(): Promise<{ branch: string; commits: number; fastForward: boolean; cleaned: number }>;
   /** Commits the working tree (secret-looking untracked files excluded) so agents start from it. */

@@ -28,7 +28,7 @@ import { listProviderModels, type ModelOption } from "../adapters/model-catalog.
 import { buildPlanPrompt, parsePlan, projectOverview } from "./planner.js";
 import { describeEventEntry, describeOutputEntry, eventTaskId, type StructuredActivity } from "./event-text.js";
 import { exportPlan, planImport, type ImportPlan, type PlanFile } from "./plan-file.js";
-import { type RecentProject, DEFAULT_ALLOWED_PATHS, folderConfig, commitWorkingChanges, hasUncommittedChanges, readRecent, rememberRecent, prepareRepository, repositoryKey } from "./folder-project.js";
+import { type RecentProject, forgetRecent, DEFAULT_ALLOWED_PATHS, folderConfig, commitWorkingChanges, hasUncommittedChanges, readRecent, rememberRecent, prepareRepository, repositoryKey } from "./folder-project.js";
 
 export class DesktopService {
   readonly terminals = new Terminals();
@@ -171,9 +171,16 @@ export class DesktopService {
     return this.state();
   }
 
-  /** Recently opened folders that still exist, newest first. */
+  /** Recently opened folders, newest first; folders that are gone are marked `missing`. */
   recentProjects(): RecentProject[] {
-    return readRecent(this.dataRoot);
+    return readRecent(this.dataRoot).map((item) => existsSync(item.path) ? item : { ...item, missing: true });
+  }
+
+  /** Removes a folder from the recent list; only paths already in the list are accepted. */
+  forgetRecent(path: string): RecentProject[] {
+    if (!readRecent(this.dataRoot).some((item) => item.path === path)) throw new Error("Proje son açılanlar listesinde yok");
+    forgetRecent(this.dataRoot, path);
+    return this.recentProjects();
   }
 
   /** Reopens the most recent folder project; returns false when there is none or it can no longer be opened. */

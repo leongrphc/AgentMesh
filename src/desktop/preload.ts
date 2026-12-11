@@ -23,6 +23,7 @@ const api: DesktopAPI = {
   openFolder: () => ipcRenderer.invoke("mesh:open-folder"),
   openRecent: (path) => ipcRenderer.invoke("mesh:open-recent", path),
   recentProjects: () => ipcRenderer.invoke("mesh:recent"),
+  forgetRecent: (path) => ipcRenderer.invoke("mesh:forget-recent", path),
   applyIntegration: () => ipcRenderer.invoke("mesh:apply-integration"),
   commitChanges: () => ipcRenderer.invoke("mesh:commit-changes"),
   exportPlan: () => ipcRenderer.invoke("mesh:export-plan"),

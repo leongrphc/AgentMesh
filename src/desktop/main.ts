@@ -531,6 +531,10 @@ app.whenReady().then(async () => {
     return service.openFolder(path);
   });
   handle("mesh:recent", () => service.recentProjects());
+  handle("mesh:forget-recent", (path) => {
+    if (typeof path !== "string") throw new Error("Geçersiz proje yolu");
+    return service.forgetRecent(path);
+  });
   handle("mesh:apply-integration", () => service.applyIntegration());
   handle("mesh:commit-changes", () => service.commitChanges());
   handle("mesh:integration-history", () => service.integrationHistory());
