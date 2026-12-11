@@ -5,7 +5,7 @@ import { DiffViewer, type InlineDiffComment } from "./diff-viewer.js";
 import { SafeMarkdown } from "./markdown.js";
 import { MergeResolution } from "./merge-resolution.js";
 import { TestReports } from "./test-reports.js";
-import "./dialogs.css";
+import "./styles/dialogs.css";
 
 export function ReviewDialog({ review, api, integrationBranch, crossReview, crossReviewing, onRunCrossReview, onReview, onDirty, onClose, onRefresh, onApprove, onRequestChanges, feedback, pending, error }: {
   review: DesktopReview;

@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TaskRecord, TaskStatus } from "../src/core/contracts.js";
 import type { DesktopState } from "../src/desktop/contracts.js";
-import { STATUS_LABEL } from "./task-rail.js";
-import "./dialogs.css";
-import "./overlays.css";
+import { STATUS_LABEL } from "./status.js";
+import "./styles/dialogs.css";
 
 const STATUS_COLOR: Record<TaskStatus, string> = {
   pending: "var(--b2)",
@@ -59,7 +58,7 @@ export function DagView({ state, selectedId, onSelect, onClose }: {
   return <dialog className="review-dialog dag-dialog" ref={dialog} aria-labelledby="dag-title" onCancel={onClose}>
     <header className="review-header">
       <div>
-        <div className="eyebrow">BAĞIMLILIK HARİTASI</div>
+        <div className="eyebrow">Bağımlılık haritası</div>
         <h2 id="dag-title">Görev akış grafiği ({tasks.length})</h2>
       </div>
       <div className="dialog-close-wrap">

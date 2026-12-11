@@ -3,8 +3,7 @@ import type { IntegrationCommit } from "../src/core/worktrees.js";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
 import type { LocalePreference } from "./preferences.js";
 import { buildPrSummary } from "./pr-summary.js";
-import "./dialogs.css";
-import "./overlays.css";
+import "./styles/dialogs.css";
 
 export function IntegrationPanel({ state, api, locale, onChanged, onClose }: {
   state: DesktopState;
@@ -64,7 +63,7 @@ export function IntegrationPanel({ state, api, locale, onChanged, onClose }: {
   return <dialog className="review-dialog ops-dialog" ref={dialog} aria-labelledby="ops-integration-title" onCancel={onClose}>
     <header className="review-header">
       <div>
-        <div className="eyebrow">ENTEGRASYON VE RAPOR</div>
+        <div className="eyebrow">Entegrasyon ve rapor</div>
         <h2 id="ops-integration-title">Entegrasyon geçmişi ve PR özeti</h2>
       </div>
       <div className="dialog-close-wrap">

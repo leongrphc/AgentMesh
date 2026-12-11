@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
-import "./overlays.css";
+import "./styles/dialogs.css";
 
 export type PaletteMode = "commands" | "files";
 

@@ -1,17 +1,21 @@
 import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
 import type React from "react";
 import { createRoot } from "react-dom/client";
-import type { DesktopAPI, DesktopReview, DesktopState } from "../src/desktop/contracts.js";
+import type { TaskRecord } from "../src/core/contracts.js";
+import type { DesktopAPI, DesktopReview, DesktopState, TaskDraft } from "../src/desktop/contracts.js";
 import { Activity } from "./activity.js";
 import { t } from "./i18n.js";
-import { StatusBar } from "./ide-chrome.js";
+import { Icon } from "./icons.js";
+import { laneStyle } from "./lanes.js";
 import { PermissionPanel } from "./permission-panel.js";
 import { applyPreferences, readPreferences, writePreferences, type LocalePreference, type UiPreferences } from "./preferences.js";
-import { TaskGraph } from "./task-board.js";
-import { TaskDetail } from "./task-detail.js";
-import { TaskRail } from "./task-rail.js";
-import { TopBar } from "./top-bar.js";
-import "./style.css";
+import { Sidebar } from "./sidebar.js";
+import { STATUS_LABEL } from "./status.js";
+import { TaskActions, TaskDetail, TaskProperties } from "./task-detail.js";
+import { Toolbar } from "./toolbar.js";
+import "./styles/tokens.css";
+import "./styles/base.css";
+import "./styles/app.css";
 
 const FileEditor = lazy(() => import("./editor.js").then((module) => ({ default: module.FileEditor })));
 const TerminalPanel = lazy(() => import("./terminal.js").then((module) => ({ default: module.TerminalPanel })));
@@ -29,8 +33,10 @@ const DagView = lazy(() => import("./dag-view.js").then((module) => ({ default: 
 
 declare global { interface Window { agentmesh: DesktopAPI } }
 
+type ViewTab = "overview" | "code" | "activity";
+
 /** Panel layout is a per-viewer convenience; storage may be unavailable, so every access is guarded. */
-const LAYOUT_KEY = "agentmesh.layout";
+const LAYOUT_KEY = "agentmesh.layout.v3";
 function readLayout<T>(key: string, fallback: T): T {
   try {
     const value = (JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}") as Record<string, unknown>)[key];
@@ -41,36 +47,45 @@ function writeLayout(value: Record<string, unknown>) {
   try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(value)); } catch { /* Layout simply resets next time. */ }
 }
 
-function Onboarding({ state, onCreate, onOpenFolder, disabled, locale }: {
-  state: DesktopState; onCreate: () => void; onOpenFolder: () => void; disabled: boolean; locale: LocalePreference;
+function Onboarding({ state, onCreate, onPlan, onOpenFolder, disabled, locale }: {
+  state: DesktopState; onCreate: () => void; onPlan: () => void; onOpenFolder: () => void; disabled: boolean; locale: LocalePreference;
 }) {
-  const folder = state.demo ? (locale === "en" ? "your project" : "projenizin") : state.snapshot.project.workspaceRoot.split(/[\\/]/).pop();
-  return <section className="onboarding launchpad">
-    <div className="launchpad-bar">
-      <span className="launchpad-dot" aria-hidden />
-      <span>agentmesh</span>
-      <span className="brand-version">v2.0</span>
-      <span className="launchpad-state">ready</span>
-    </div>
-    <div className="launchpad-body">
-      <div className="welcome-eyebrow">WORKTREE ORKESTRASYONU</div>
+  const folder = state.demo ? "projenizin" : state.snapshot.project.workspaceRoot.split(/[\\/]/).pop();
+  return <section className="onboarding">
+    <div className="onboarding-card">
+      <Icon.Logo />
       <h1>{t(locale, "app.title")}</h1>
-      <p className="lede">Her görev {folder} klasöründeki <code>.agentmesh/</code> altında, kendi dalında çalışır. Siz onaylamadan dosyalarınız değişmez.</p>
-      <ol className="route">
-        <li><b>Görevi yazın</b><span>Ne yapılacağını ve kabul kriterlerini tanımlayın. Bağımlı görevler sırayla bağlanır.</span></li>
-        <li><b>Ajanları başlatın</b><span>Bağımsız görevler farklı ajanlarda paralel çalışır; diğerleri onay bekler.</span></li>
-        <li><b>İnceleyin ve uygulayın</b><span>Değişiklikleri diff olarak görüp onaylayın, sonra <b>Projeme uygula</b> ile dalınıza alın.</span></li>
+      <p className="lede">Her görev {folder} klasöründeki <code>.agentmesh/</code> altında kendi Git dalında çalışır. Siz onaylamadan dosyalarınız değişmez.</p>
+      <ol className="steps">
+        <li><span>1</span><div><b>Görevi yazın</b><p>Ne yapılacağını ve kabul kriterlerini tanımlayın; bağımlı görevler sırayla bağlanır.</p></div></li>
+        <li><span>2</span><div><b>Ajanları başlatın</b><p>Bağımsız görevler farklı ajanlarda paralel çalışır.</p></div></li>
+        <li><span>3</span><div><b>İnceleyin ve uygulayın</b><p>Diff'i onaylayın, sonra <b>Projeme uygula</b> ile dalınıza alın.</p></div></li>
       </ol>
       <div className="onboarding-actions">
-        <button className="primary" disabled={disabled} onClick={onCreate}>{t(locale, "app.firstTask")}</button>
-        {state.demo && <button disabled={disabled} onClick={onOpenFolder}>{t(locale, "app.openOwnProject")}</button>}
+        <button className="primary" disabled={disabled} onClick={onCreate}><Icon.Plus />{t(locale, "app.firstTask")}</button>
+        <button disabled={disabled} onClick={onPlan}><Icon.Sparkle />Hedefi planlat</button>
+        {state.demo && <button className="ghost" disabled={disabled} onClick={onOpenFolder}>{t(locale, "app.openOwnProject")}</button>}
       </div>
-    </div>
-    <div className="launchpad-foot" aria-hidden>
-      <span><kbd>^B</kbd> {t(locale, "nav.tasks")}</span>
-      <span><kbd>^J</kbd> Terminal</span>
+      <p className="hint"><kbd>Ctrl K</kbd> komutlar · <kbd>Ctrl N</kbd> yeni görev · <kbd>Ctrl B</kbd> kenar çubuğu</p>
     </div>
   </section>;
+}
+
+function Welcome({ error, pending, onOpenFolder, onOpenConfig, locale }: {
+  error: string; pending: boolean; onOpenFolder: () => void; onOpenConfig: () => void; locale: LocalePreference;
+}) {
+  return <main className="welcome" data-testid="welcome">
+    <div className="welcome-card">
+      <Icon.Logo />
+      <h1>{t(locale, "app.welcomeTitle")}</h1>
+      <p className="lede">{t(locale, "app.welcomeBody")}</p>
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="onboarding-actions">
+        <button className="primary" disabled={pending} onClick={onOpenFolder}><Icon.Folder />{t(locale, "app.openFolder")}</button>
+        <button disabled={pending} onClick={onOpenConfig}>{t(locale, "app.openConfig")}</button>
+      </div>
+    </div>
+  </main>;
 }
 
 function App() {
@@ -80,13 +95,14 @@ function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState("");
+  const [view, setView] = useState<ViewTab>("overview");
   const [tab, setTab] = useState<"events" | "context" | "messages">("events");
   const [pending, setPending] = useState(false);
   const [review, setReview] = useState<DesktopReview>();
   const [editorDirty, setEditorDirty] = useState(false);
   const [mergeDirty, setMergeDirty] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [taskModal, setTaskModal] = useState<{ mode: "create" | "edit"; initial?: import("../src/desktop/contracts.js").TaskDraft }>();
+  const [taskModal, setTaskModal] = useState<{ mode: "create" | "edit"; initial?: TaskDraft }>();
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [integrationOpen, setIntegrationOpen] = useState(false);
   const [storageOpen, setStorageOpen] = useState(false);
@@ -99,9 +115,9 @@ function App() {
   const [openTarget, setOpenTarget] = useState<{ taskId: string; path: string; line?: number; column?: number; seq: number }>();
   const [prefs, setPrefs] = useState<UiPreferences>(() => readPreferences());
   const [sidebar, setSidebar] = useState(() => readLayout("sidebar", true));
-  const [panel, setPanel] = useState(() => readLayout("panel", true));
-  const [panelHeight, setPanelHeight] = useState(() => readLayout("panelHeight", 280));
-  useEffect(() => { writeLayout({ sidebar, panel, panelHeight }); }, [sidebar, panel, panelHeight]);
+  const [terminal, setTerminal] = useState(() => readLayout("terminal", true));
+  const [terminalHeight, setTerminalHeight] = useState(() => readLayout("terminalHeight", 260));
+  useEffect(() => { writeLayout({ sidebar, terminal, terminalHeight }); }, [sidebar, terminal, terminalHeight]);
   useEffect(() => {
     applyPreferences(prefs);
     void api.setTheme?.(prefs.theme).catch(() => {});
@@ -117,19 +133,20 @@ function App() {
       if (event.shiftKey && key === "f") { event.preventDefault(); setSearchOpen(true); return; }
       if (event.shiftKey) return;
       if (key === "b") { event.preventDefault(); setSidebar((value) => !value); }
-      else if (key === "j") { event.preventDefault(); setPanel((value) => !value); }
+      else if (key === "j") { event.preventDefault(); setView("code"); setTerminal((value) => !value); }
       else if (key === "k") { event.preventDefault(); setPaletteMode("commands"); }
       else if (key === "p") { event.preventDefault(); setPaletteMode("files"); }
+      else if (key === "n") { event.preventDefault(); setCreating(true); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const resizePanel = (height: number) => setPanelHeight(Math.round(Math.min(Math.max(height, 140), window.innerHeight * 0.7)));
+  const resizeTerminal = (height: number) => setTerminalHeight(Math.round(Math.min(Math.max(height, 120), window.innerHeight * 0.7)));
   function startResize(event: React.PointerEvent<HTMLDivElement>) {
     event.preventDefault();
-    const startY = event.clientY, startHeight = panelHeight;
-    const move = (moveEvent: PointerEvent) => resizePanel(startHeight + startY - moveEvent.clientY);
+    const startY = event.clientY, startHeight = terminalHeight;
+    const move = (moveEvent: PointerEvent) => resizeTerminal(startHeight + startY - moveEvent.clientY);
     const stop = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop); document.body.classList.remove("resizing"); };
     document.body.classList.add("resizing");
     window.addEventListener("pointermove", move);
@@ -156,27 +173,10 @@ function App() {
     return !editorDirty || window.confirm("Kaydedilmemiş değişiklikler var. Yerel kurtarma kaydı mevcutsa dönüşte açılır. Yine de devam edilsin mi?");
   }
 
-  if (!state) return <main className="loading">
-    {!loaded ? <div className="loading-boot"><b>agentmesh <span className="brand-version">v2.0</span></b><p>{error || t(locale, "app.openingWorkspace")}</p></div>
-      : <section className="onboarding launchpad" data-testid="welcome">
-        <div className="launchpad-bar">
-          <span className="launchpad-dot" aria-hidden />
-          <span>agentmesh</span>
-          <span className="brand-version">v2.0</span>
-          <span className="launchpad-state">{t(locale, "app.waitingSession")}</span>
-        </div>
-        <div className="launchpad-body">
-          <div className="welcome-eyebrow">ÇOKLU AJAN ÇALIŞMA ALANI</div>
-          <h1>{t(locale, "app.welcomeTitle")}</h1>
-          <p className="lede">{t(locale, "app.welcomeBody")}</p>
-          {error && <p role="alert" className="error">{error}</p>}
-          <div className="onboarding-actions">
-            <button className="primary" disabled={pending} onClick={() => void act(() => api.openFolder())}>{t(locale, "app.openFolder")}</button>
-            <button disabled={pending} onClick={() => void act(() => api.openConfig())}>{t(locale, "app.openConfig")}</button>
-          </div>
-        </div>
-      </section>}
-  </main>;
+  if (!state) return !loaded
+    ? <main className="boot"><Icon.Logo /><p>{error || t(locale, "app.openingWorkspace")}</p></main>
+    : <Welcome error={error} pending={pending} locale={locale}
+      onOpenFolder={() => void act(() => api.openFolder())} onOpenConfig={() => void act(() => api.openConfig())} />;
 
   const { tasks, project } = state.snapshot;
   const contextPending = state.snapshot.contextConflicts.filter((conflict) => conflict.status === "pending").length;
@@ -187,115 +187,119 @@ function App() {
     if (editorDirty) setError("Başlatmadan önce dosya değişikliklerini kaydedin veya dosyayı yeniden açın.");
     else void act(() => api.start());
   };
+  const openReview = (id: string) => void act(async () => setReview(await api.review(id)));
+  const draftOf = (item: TaskRecord, copy = false): TaskDraft => ({
+    id: copy ? "" : item.id, title: copy ? `${item.title} (kopya)` : item.title, instruction: item.instruction, agentId: item.agentId,
+    ...(item.model ? { model: item.model } : {}), dependsOn: item.dependsOn,
+    allowedPaths: item.allowedPaths, ...(item.contextKeys !== undefined ? { contextKeys: item.contextKeys } : {}),
+  });
+  const terminalAvailable = state.demo || !!task?.worktree && !["running", "completed"].includes(task.status);
+  const eventCount = task ? state.events.filter((event) => event.taskId === task.id).length : 0;
 
   const banners = <>
-    {error && <div role="alert" className="error"><span>{error}</span><button className="icon-button" aria-label="Hatayı kapat" onClick={() => setError("")}>×</button></div>}
+    {error && <div role="alert" className="error"><span>{error}</span><button className="icon-button" aria-label="Hatayı kapat" onClick={() => setError("")}><Icon.Close /></button></div>}
     {state.demo && <div className="banner info">
       <p><b>Demo modu.</b> Ajanlar sahte; model çağrılmaz, dosya değişmez.</p>
-      <button disabled={state.busy || pending} onClick={() => { if (canLeaveFile()) void act(() => api.openFolder()); }}>Klasör aç…</button>
+      <button className="small" disabled={state.busy || pending} onClick={() => { if (canLeaveFile()) void act(() => api.openFolder()); }}>Klasör aç…</button>
     </div>}
     {state.uncommittedChanges && <div className="banner warn" role="status">
       <p><b>Commit edilmemiş değişiklik var.</b> Ajanlar yalnızca son commit'i görür; ilk çalıştırma temiz depo ister.</p>
     </div>}
     {!!contextPending && <div className="banner warn context-alert" role="status">
-      <p>{contextPending} ortak karar çakışıyor. Yeni görevler karar bekliyor.</p>
-      <button onClick={() => { setPanel(true); setTab("context"); }}>Kararları incele</button>
+      <p><b>{contextPending} ortak karar çakışıyor.</b> Yeni görevler karar bekliyor.</p>
+      <button className="small" onClick={() => { setView("activity"); setTab("context"); }}>Kararları incele</button>
     </div>}
     {!state.busy && tasks.some((item) => item.status === "completed") && tasks.some((item) => item.status === "pending"
       && item.dependsOn.every((id) => tasks.find((other) => other.id === id)?.status === "completed")) && <div className="banner info" role="status">
       <p><b>Sıradaki görevler hazır.</b> Onayladığınız işlere bağlı görevler başlayabilir.</p>
-      <button className="primary" disabled={pending || !!contextPending} onClick={start}>▶ Devam et</button>
+      <button className="primary small" disabled={pending || !!contextPending} onClick={start}><Icon.Play />Devam et</button>
     </div>}
     {!state.demo && state.integrationPending > 0 && <div className="banner ok" role="status">
       <p><b>{state.integrationPending} onaylı değişiklik uygulanmayı bekliyor.</b> Klasörünüzdeki dosyalar henüz değişmedi.</p>
-      <button className="primary" disabled={state.busy || pending} onClick={() => void act(async () => {
+      <button className="primary small" disabled={state.busy || pending} onClick={() => void act(async () => {
         const result = await api.applyIntegration();
         if (result) setNotice(`${result.commits} onaylı commit "${result.branch}" dalına ${result.fastForward ? "eklendi" : "birleştirildi"}. Dosyalar klasörünüzde.${result.cleaned ? ` Biten ${result.cleaned} görevin çalışma alanı temizlendi.` : ""}`);
       })}>Projeme uygula</button>
     </div>}
     {state.openNotice && <div className="banner info" role="status"><p>{state.openNotice}</p></div>}
-    {notice && <div className="banner ok" role="status"><p>{notice}</p><button className="icon-button" aria-label="Bildirimi kapat" onClick={() => setNotice("")}>×</button></div>}
+    {notice && <div className="banner ok" role="status"><p>{notice}</p><button className="icon-button" aria-label="Bildirimi kapat" onClick={() => setNotice("")}><Icon.Close /></button></div>}
     <PermissionPanel state={state} api={api} pending={pending} act={(action) => void act(action)} />
   </>;
 
-  return <div className="app" style={{ "--panel-h": `${panel ? panelHeight : 0}px` } as CSSProperties}>
-    <TopBar state={state} api={api} pending={pending} ready={ready} blocked={!!contextPending} guard={canLeaveFile}
-      act={(action) => void act(action)} onStart={start}
-      sidebar={sidebar} panel={panel} onSidebar={() => setSidebar((value) => !value)} onPanel={() => setPanel((value) => !value)}
-      onAgents={() => setAgentCenter(true)} onPrefs={() => setPrefsOpen(true)}
-      onSearch={() => setSearchOpen(true)} onPalette={() => setPaletteMode("commands")} canSearch={!!task} locale={locale}
-      agentsNeedAttention={!state.demo && state.agents.some((agent) => !state.health[agent.id])} />
+  const tabs: Array<[ViewTab, string, number | undefined]> = [["overview", "Genel", undefined], ["code", "Kod", undefined], ["activity", "Akış", eventCount || undefined]];
 
-    <div className={`workbench ${sidebar ? "" : "no-sidebar"}`}>
-      <TaskRail state={state} api={api} selected={task} pending={pending} onSelect={select} locale={locale}
-        onCreate={() => setCreating(true)} onPlan={() => setPlanning(true)} onPresets={() => setPresetsOpen(true)}
-        onIntegration={() => setIntegrationOpen(true)}
-        act={(action) => void act(action)} />
+  return <div className={`app ${sidebar ? "" : "no-sidebar"}`} style={{ "--terminal-h": `${terminalHeight}px` } as CSSProperties}>
+    {sidebar && <Sidebar state={state} api={api} selected={task} pending={pending} guard={canLeaveFile} locale={locale}
+      act={(action) => void act(action)} onSelect={select}
+      onCreate={() => setCreating(true)} onPlan={() => setPlanning(true)} onPresets={() => setPresetsOpen(true)}
+      onIntegration={() => setIntegrationOpen(true)} onDag={() => setDagOpen(true)} onAgents={() => setAgentCenter(true)}
+      onPrefs={() => setPrefsOpen(true)} onStorage={() => setStorageOpen(true)} onPalette={() => setPaletteMode("commands")} />}
 
-      <div className={`center-column ${panel ? "" : "panel-closed"}`}>
-        <main className="editor-pane pane" aria-label="Kod">
-          {!task ? <Onboarding state={state} disabled={state.busy || pending} onCreate={() => setCreating(true)} locale={locale}
-            onOpenFolder={() => { if (canLeaveFile()) void act(() => api.openFolder()); }} />
-            : <Suspense fallback={<p className="empty">Editör hazırlanıyor…</p>}>
-              <FileEditor key={`${project.id}:${project.workspaceRoot}:${task.id}:${task.worktree?.path ?? "repo"}`} taskId={task.id}
-                scope={JSON.stringify([project.id, project.workspaceRoot, task.id, task.worktree?.path ?? "repo"])}
-                api={api} busy={state.busy} onDirty={setEditorDirty}
-                openTarget={openTarget?.taskId === task.id ? openTarget : undefined} />
-            </Suspense>}
-        </main>
+    <div className="main">
+      <Toolbar state={state} api={api} task={task} pending={pending} ready={ready} blocked={!!contextPending} locale={locale}
+        act={(action) => void act(action)} onStart={start} onToggleSidebar={() => setSidebar((value) => !value)} onSearch={() => setSearchOpen(true)} />
+      <div className="banners">{banners}</div>
 
-        <div className="panel-resizer" role="separator" aria-orientation="horizontal" aria-label="Alt paneli yeniden boyutlandır"
-          aria-valuenow={panelHeight} tabIndex={0} onPointerDown={startResize}
-          onKeyDown={(event) => {
-            if (event.key === "ArrowUp") { event.preventDefault(); resizePanel(panelHeight + 24); }
-            if (event.key === "ArrowDown") { event.preventDefault(); resizePanel(panelHeight - 24); }
-          }} />
+      {!task ? <Onboarding state={state} disabled={state.busy || pending} locale={locale}
+        onCreate={() => setCreating(true)} onPlan={() => setPlanning(true)}
+        onOpenFolder={() => { if (canLeaveFile()) void act(() => api.openFolder()); }} />
+        : <section className="task-view" style={laneStyle(state, task.agentId)} aria-label="Görev">
+          <header className="task-view-head">
+            <div className="task-meta">
+              <span className={`status ${task.status}`}>{STATUS_LABEL[task.status]}</span>
+              <span className="agent-chip"><span className="agent-dot" />{task.agentId}</span>
+              {task.worktree && <code className="branch" title={task.worktree.path}><Icon.Branch />{task.worktree.branch}</code>}
+              <code className="task-id" data-testid="task-id">{task.id}</code>
+            </div>
+            <div className="task-title-row">
+              <h1 className="task-view-title">{task.title}</h1>
+              <TaskActions task={task} state={state} api={api} pending={pending} act={(action) => void act(action)}
+                onReview={() => openReview(task.id)}
+                onEdit={(item) => setTaskModal({ mode: "edit", initial: draftOf(item) })}
+                onDuplicate={(item) => setTaskModal({ mode: "create", initial: draftOf(item, true) })}
+                onDelete={(taskId) => void act(async () => { await api.deleteTask(taskId); if (selected === taskId) setSelected(""); })} />
+            </div>
+            <div className="tabs" role="tablist" aria-label="Görev görünümü">
+              {tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" data-testid={`view-${id}`} aria-selected={view === id}
+                className={view === id ? "on" : ""} onClick={() => setView(id)}>{label}{count !== undefined && <span className="pill-count">{count}</span>}</button>)}
+            </div>
+          </header>
 
-        <section className="terminal-dock pane" aria-label="Terminal">
-          <Suspense fallback={<p className="empty">Terminal hazırlanıyor…</p>}>
-            <TerminalPanel key={`${project.id}:${project.workspaceRoot}`} api={api} taskId={task?.id} busy={state.busy}
-              available={state.demo || !!task?.worktree && !["running", "completed"].includes(task.status)} />
-          </Suspense>
-        </section>
-      </div>
+          <div className="task-view-body">
+            <div className="view-panel overview" role="tabpanel" hidden={view !== "overview"}>
+              <TaskDetail task={task} state={state} api={api} />
+              <TaskProperties task={task} state={state} api={api} pending={pending} act={(action) => void act(action)} />
+            </div>
 
-      <aside className="session-column" aria-label="Görev ve oturum">
-        <div className="inspector pane" aria-label="Görev denetçisi">
-          <div className="pane-bar">
-            <span className="pane-idx">04</span>
-            <span className="pane-title">{t(locale, "inspector.heading")}</span>
-            {task && <code className="pane-meta">@{task.agentId}</code>}
+            <div className={`view-panel code-view ${terminal ? "" : "terminal-closed"}`} role="tabpanel" hidden={view !== "code"}>
+              <main className="editor-pane" aria-label="Kod">
+                <Suspense fallback={<p className="empty">Editör hazırlanıyor…</p>}>
+                  <FileEditor key={`${project.id}:${project.workspaceRoot}:${task.id}:${task.worktree?.path ?? "repo"}`} taskId={task.id}
+                    scope={JSON.stringify([project.id, project.workspaceRoot, task.id, task.worktree?.path ?? "repo"])}
+                    api={api} busy={state.busy} onDirty={setEditorDirty}
+                    openTarget={openTarget?.taskId === task.id ? openTarget : undefined} />
+                </Suspense>
+              </main>
+              <div className="panel-resizer" role="separator" aria-orientation="horizontal" aria-label="Terminali yeniden boyutlandır"
+                aria-valuenow={terminalHeight} tabIndex={0} onPointerDown={startResize}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowUp") { event.preventDefault(); resizeTerminal(terminalHeight + 24); }
+                  if (event.key === "ArrowDown") { event.preventDefault(); resizeTerminal(terminalHeight - 24); }
+                }} />
+              <section className="terminal-dock" aria-label="Terminal">
+                <Suspense fallback={<p className="empty">Terminal hazırlanıyor…</p>}>
+                  <TerminalPanel key={`${project.id}:${project.workspaceRoot}`} api={api} taskId={task.id} busy={state.busy} available={terminalAvailable}
+                    onToggle={() => setTerminal((value) => !value)} open={terminal} />
+                </Suspense>
+              </section>
+            </div>
+
+            <div className="view-panel activity-view" role="tabpanel" hidden={view !== "activity"}>
+              <Activity state={state} api={api} taskId={task.id} tab={tab} onTab={setTab} locale={locale} />
+            </div>
           </div>
-          <div className="inspector-scroll">
-            {banners}
-            {task ? <TaskDetail task={task} state={state} api={api} pending={pending} act={(action) => void act(action)}
-              onReview={() => void act(async () => setReview(await api.review(task.id)))}
-              onEdit={(item) => setTaskModal({ mode: "edit", initial: {
-                id: item.id, title: item.title, instruction: item.instruction, agentId: item.agentId,
-                ...(item.model ? { model: item.model } : {}), dependsOn: item.dependsOn,
-                allowedPaths: item.allowedPaths, ...(item.contextKeys !== undefined ? { contextKeys: item.contextKeys } : {}),
-              } })}
-              onDuplicate={(item) => setTaskModal({ mode: "create", initial: {
-                id: "", title: `${item.title} (kopya)`, instruction: item.instruction, agentId: item.agentId,
-                ...(item.model ? { model: item.model } : {}), dependsOn: item.dependsOn,
-                allowedPaths: item.allowedPaths, ...(item.contextKeys !== undefined ? { contextKeys: item.contextKeys } : {}),
-              } })}
-              onDelete={(taskId) => void act(async () => { await api.deleteTask(taskId); if (selected === taskId) setSelected(""); })} />
-              : <div className="inspector-empty"><b>{t(locale, "inspector.emptyTitle")}</b><p>{t(locale, "inspector.emptyBody")}</p></div>}
-            {tasks.length > 1 && <details className="graph-panel">
-              <summary>
-                <span>{t(locale, "inspector.dag")}</span>
-                <button type="button" className="small" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDagOpen(true); }}>Tam ekran</button>
-              </summary>
-              <TaskGraph tasks={tasks} selected={task?.id} onSelect={select} />
-            </details>}
-          </div>
-        </div>
-        <Activity state={state} api={api} taskId={task?.id} tab={tab} onTab={setTab} locale={locale} />
-      </aside>
+        </section>}
     </div>
-
-    <StatusBar state={state} locale={locale} />
 
     <Suspense fallback={null}>
       {review && <ReviewDialog review={review} api={api} integrationBranch={state.integrationBranch} onReview={setReview}
@@ -333,26 +337,28 @@ function App() {
       {paletteMode && <CommandPalette state={state} api={api} taskId={task?.id} initialMode={paletteMode}
         onClose={() => setPaletteMode(undefined)}
         onSelectTask={select}
-        onOpenFile={(path) => { if (task) setOpenTarget({ taskId: task.id, path, seq: (openTarget?.seq ?? 0) + 1 }); }}
+        onOpenFile={(path) => { if (task) { setView("code"); setOpenTarget({ taskId: task.id, path, seq: (openTarget?.seq ?? 0) + 1 }); } }}
         actions={[
-          { id: "new-task", label: "Yeni görev oluştur", disabled: state.busy || pending, run: () => setCreating(true) },
+          { id: "new-task", label: "Yeni görev oluştur", shortcut: "^N", disabled: state.busy || pending, run: () => setCreating(true) },
           { id: "workflow-presets", label: "İş akışı şablonları", disabled: state.busy || pending, run: () => setPresetsOpen(true) },
           { id: "plan", label: "Hedefi ajanlara planlat", disabled: state.busy || pending, run: () => setPlanning(true) },
           { id: "start", label: "Ajanları başlat", disabled: state.busy || !ready || pending || !!contextPending, run: start },
           { id: "stop", label: "Çalışan ajanları durdur", disabled: !state.busy || pending, run: () => void act(() => api.cancel()) },
-          { id: "review", label: "Seçili görevi incele", disabled: !task?.worktree || task.status === "running",
-            run: () => { if (task) void act(async () => setReview(await api.review(task.id))); } },
+          { id: "review", label: "Seçili görevi incele", disabled: !task?.worktree || task.status === "running", run: () => { if (task) openReview(task.id); } },
+          { id: "view-overview", label: "Görünüm: Genel", run: () => setView("overview") },
+          { id: "view-code", label: "Görünüm: Kod ve terminal", run: () => setView("code") },
+          { id: "view-activity", label: "Görünüm: Akış, ortak bilgi ve mesajlar", run: () => setView("activity") },
           { id: "integration-pr", label: "Entegrasyon geçmişi ve PR özeti", run: () => setIntegrationOpen(true) },
           { id: "dag-view", label: "Bağımlılık haritası (DAG)", disabled: !tasks.length, run: () => setDagOpen(true) },
           { id: "storage", label: "Depolama ve bakım tanısı", run: () => setStorageOpen(true) },
           { id: "search", label: "Çalışma alanında ara", shortcut: "^⇧F", disabled: !task, run: () => setSearchOpen(true) },
           { id: "agents", label: "Ajan merkezi ve bağlantılar", run: () => setAgentCenter(true) },
           { id: "prefs", label: "Tema, yazı boyutu ve dil tercihleri", run: () => setPrefsOpen(true) },
-          { id: "toggle-sidebar", label: "Görev kuyruğunu aç/kapat", shortcut: "^B", run: () => setSidebar((v) => !v) },
-          { id: "toggle-panel", label: "Terminal panelini aç/kapat", shortcut: "^J", run: () => setPanel((v) => !v) },
+          { id: "toggle-sidebar", label: "Kenar çubuğunu aç/kapat", shortcut: "^B", run: () => setSidebar((v) => !v) },
+          { id: "toggle-panel", label: "Terminali aç/kapat", shortcut: "^J", run: () => { setView("code"); setTerminal((v) => !v); } },
         ]} />}
       {searchOpen && task && <SearchPanel api={api} taskId={task.id} onClose={() => setSearchOpen(false)}
-        onOpenMatch={(path, line, column) => setOpenTarget({ taskId: task.id, path, line, column, seq: (openTarget?.seq ?? 0) + 1 })} />}
+        onOpenMatch={(path, line, column) => { setView("code"); setOpenTarget({ taskId: task.id, path, line, column, seq: (openTarget?.seq ?? 0) + 1 }); }} />}
     </Suspense>
   </div>;
 }

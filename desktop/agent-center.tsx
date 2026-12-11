@@ -6,7 +6,7 @@ import { AgentSettings } from "./agent-settings.js";
 import { ProjectSettings } from "./project-settings.js";
 import { ModelPicker } from "./model-picker.js";
 import { DEFAULT_FREE_OPENCODE_MODEL } from "../src/core/model-defaults.js";
-import "./dialogs.css";
+import "./styles/dialogs.css";
 const NativeTerminal = lazy(() => import("./terminal.js").then((module) => ({ default: module.TerminalView })));
 
 export function AgentCenter({ state, api, onOpenStorage, onClose }: {
@@ -31,7 +31,7 @@ export function AgentCenter({ state, api, onOpenStorage, onClose }: {
   }; }, [api]);
   const labels = { configured: "Yapılandırıldı", needs_login: "Giriş gerekli", needs_setup: "Bağlantı gerekli", installed: "CLI bulundu", unavailable: "Erişilemiyor" };
   return <dialog ref={dialog} className={`review-dialog agent-center${native ? " native-mode" : ""}`} aria-labelledby="agent-center-title" onCancel={close}>
-    <div className="review-header"><div><div className="eyebrow">BAĞLANTILAR</div><h2 id="agent-center-title">Ajan merkezi</h2></div><div className="dialog-close-wrap"><kbd className="esc-hint" aria-hidden>ESC</kbd><button className="icon-button" aria-label="Ajan merkezini kapat" onClick={close}>×</button></div></div>
+    <div className="review-header"><div><div className="eyebrow">Bağlantılar</div><h2 id="agent-center-title">Ajan merkezi</h2></div><div className="dialog-close-wrap"><kbd className="esc-hint" aria-hidden>ESC</kbd><button className="icon-button" aria-label="Ajan merkezini kapat" onClick={close}>×</button></div></div>
     <div className="review-content"><p className="agent-center-intro">Bağlantı kontrolü model çağırmaz; hesap kaydının bulunması model erişimi veya kota garantisi vermez.</p>
       {!state.demo && <ProjectSettings key={state.snapshot.project.id} state={state} api={api} />}
       {error && <p className="file-error" role="alert">{error}</p>}

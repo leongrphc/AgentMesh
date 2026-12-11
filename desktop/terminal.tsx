@@ -7,51 +7,51 @@ import { clampFontSize, isLightThemeActive } from "./preferences.js";
 import "@xterm/xterm/css/xterm.css";
 
 const DARK_TERM_THEME = {
-  background: "#0c0d0f",
-  foreground: "#efeee9",
-  cursor: "#d97757",
-  cursorAccent: "#0c0d0f",
-  selectionBackground: "#d9775738",
-  black: "#16171a",
-  red: "#e0635a",
-  green: "#5fb882",
-  yellow: "#d9a441",
-  blue: "#7aa2f7",
-  magenta: "#b48ead",
-  cyan: "#56b6c2",
-  white: "#a9a8a2",
-  brightBlack: "#6c6c68",
+  background: "#0f0f13",
+  foreground: "#ececef",
+  cursor: "#7a76ff",
+  cursorAccent: "#0f0f13",
+  selectionBackground: "#7a76ff38",
+  black: "#1b1b21",
+  red: "#ef6b6b",
+  green: "#4cc38a",
+  yellow: "#e6b450",
+  blue: "#69a7f2",
+  magenta: "#d17ad4",
+  cyan: "#3fb8c9",
+  white: "#a3a3ad",
+  brightBlack: "#6f6f7a",
   brightRed: "#ea7f77",
   brightGreen: "#78c998",
   brightYellow: "#e3b65f",
   brightBlue: "#93b5f9",
   brightMagenta: "#c7a4c0",
   brightCyan: "#74c5cf",
-  brightWhite: "#efeee9",
+  brightWhite: "#ececef",
 };
 
 const LIGHT_TERM_THEME = {
-  background: "#fdfcf9",
-  foreground: "#1a1917",
-  cursor: "#c25735",
-  cursorAccent: "#fdfcf9",
-  selectionBackground: "#c257352e",
-  black: "#1a1917",
+  background: "#ffffff",
+  foreground: "#18181d",
+  cursor: "#5e5ae6",
+  cursorAccent: "#ffffff",
+  selectionBackground: "#5e5ae62e",
+  black: "#18181d",
   red: "#bf362c",
   green: "#1f7a49",
   yellow: "#9a6508",
   blue: "#2d62a3",
   magenta: "#7c4d8a",
   cyan: "#0f7f91",
-  white: "#4e4b45",
-  brightBlack: "#7a766e",
+  white: "#55555f",
+  brightBlack: "#8a8a94",
   brightRed: "#cf493f",
   brightGreen: "#2b915a",
   brightYellow: "#b07610",
   brightBlue: "#3b74ba",
   brightMagenta: "#915da0",
   brightCyan: "#1792a6",
-  brightWhite: "#1a1917",
+  brightWhite: "#18181d",
 };
 
 export function TerminalView({ info, api, visible, autoFocus = false }: { info: TerminalInfo; api: DesktopAPI; visible: boolean; autoFocus?: boolean }) {
@@ -118,7 +118,9 @@ export function TerminalView({ info, api, visible, autoFocus = false }: { info: 
   return <div hidden={!visible}><div className="terminal-screen" ref={host} />{error && <p role="alert" className="task-error">{error}</p>}</div>;
 }
 
-export function TerminalPanel({ api, taskId, available, busy }: { api: DesktopAPI; taskId?: string; available: boolean; busy: boolean }) {
+export function TerminalPanel({ api, taskId, available, busy, open: expanded = true, onToggle }: {
+  api: DesktopAPI; taskId?: string; available: boolean; busy: boolean; open?: boolean; onToggle?: () => void;
+}) {
   const [tabs, setTabs] = useState<TerminalInfo[]>([]);
   const [selected, setSelected] = useState("");
   const [error, setError] = useState("");
@@ -135,12 +137,22 @@ export function TerminalPanel({ api, taskId, available, busy }: { api: DesktopAP
   }
   const active = tabs.some((t) => t.id === selected) ? selected : tabs[0]?.id;
   return <section className="terminal-panel" aria-label="Görev terminalleri">
-    <div className="section-heading"><h2>Terminal <span>{tabs.length} / 4</span></h2><button data-testid="terminal-open" disabled={!taskId || !available || busy || pending || tabs.length >= 4} onClick={() => void open()}>＋ Terminal aç</button></div>
-    <p className="terminal-note">{available ? "Seçili görevde kullanıcı kabuğu. Komutlar hesabınızın yetkileriyle çalışır; dosya kapsamı sınırı uygulanmaz. Ajanları başlatmadan veya birleştirmeden önce terminalleri kapatın." : "Terminal açmak için durdurulmuş bir görev worktree’si seçin."}</p>
-    {error && <p className="task-error" role="alert">{error}</p>}
-    <div className="terminal-tabs" role="tablist" aria-label="Açık terminaller">{tabs.map((info) => <div key={info.id} data-terminal-id={info.id}><button role="tab" aria-selected={active === info.id} onClick={() => setSelected(info.id)} title={info.cwd}>{info.taskId}</button><button aria-label={`${info.taskId} terminalini kapat`} data-testid="terminal-close" onClick={() => void close(info.id)}>×</button></div>)}</div>
-    {tabs.map((info) => <TerminalView key={info.id} info={info} api={api} visible={active === info.id} />)}
-    {!tabs.length && <p className="empty">Komutları çalıştırmak için terminal açın. Çıktı yalnızca bu oturumda tutulur.</p>}
-    {tabs.find((t) => t.id === active) && <code className="terminal-cwd">{tabs.find((t) => t.id === active)!.cwd}</code>}
+    <div className="section-heading">
+      {onToggle && <button type="button" className="icon-button" aria-expanded={expanded} aria-label={expanded ? "Terminali daralt" : "Terminali genişlet"} title="Terminal (Ctrl+J)" onClick={onToggle}>
+        <svg viewBox="0 0 24 24" aria-hidden className="icon small-icon" style={{ transform: expanded ? "none" : "rotate(180deg)" }}><path d="m8 10 4 4 4-4" /></svg>
+      </button>}
+      <h2>Terminal</h2>
+      <div className="terminal-tabs" role="tablist" aria-label="Açık terminaller">{tabs.map((info) => <div key={info.id} data-terminal-id={info.id} className={active === info.id ? "on" : ""}><button role="tab" aria-selected={active === info.id} onClick={() => setSelected(info.id)} title={info.cwd}>{info.taskId}</button><button aria-label={`${info.taskId} terminalini kapat`} data-testid="terminal-close" onClick={() => void close(info.id)}>×</button></div>)}</div>
+      <span className="terminal-count">{tabs.length} / 4</span>
+      <button type="button" className="small" data-testid="terminal-open" disabled={!taskId || !available || busy || pending || tabs.length >= 4}
+        title={available ? "Seçili görevin çalışma alanında kabuk aç" : "Terminal için durdurulmuş bir görev worktree'si seçin"}
+        onClick={() => { if (!expanded) onToggle?.(); void open(); }}>+ Yeni terminal</button>
+    </div>
+    <div className="terminal-body" hidden={!expanded}>
+      {error && <p className="task-error" role="alert">{error}</p>}
+      {tabs.map((info) => <TerminalView key={info.id} info={info} api={api} visible={active === info.id} />)}
+      {!tabs.length && <div className="empty"><b>Terminal kapalı</b><p>{available ? "Seçili görevin çalışma alanında kabuk açın. Komutlar hesabınızın yetkileriyle çalışır; dosya kapsamı sınırı uygulanmaz." : "Terminal açmak için durdurulmuş bir görev worktree’si seçin."}</p></div>}
+      {tabs.find((t) => t.id === active) && <code className="terminal-cwd">{tabs.find((t) => t.id === active)!.cwd}</code>}
+    </div>
   </section>;
 }

@@ -1,115 +1,132 @@
 import { useState } from "react";
 import type { TaskRecord } from "../src/core/contracts.js";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
-import { ContextPackages } from "./context-packages.js";
-import { laneStyle } from "./lanes.js";
 import { formatCost, formatDuration, formatTokens } from "../src/desktop/event-text.js";
+import { ContextPackages } from "./context-packages.js";
+import { laneStyle, taskLaneStyle } from "./lanes.js";
 import { SafeMarkdown } from "./markdown.js";
-import { STATUS_LABEL } from "./task-rail.js";
+import { STATUS_LABEL } from "./status.js";
 import { TestReports } from "./test-reports.js";
 
+type Act = (action: () => Promise<unknown>) => void;
 const REASSIGNABLE = ["pending", "failed", "blocked", "needs_review", "cancelled"];
 
-/** Hand a stopped task to another agent; it continues in the same worktree from where the last one stopped. */
-function Handoff({ task, state, api, pending, act }: {
-  task: TaskRecord; state: DesktopState; api: DesktopAPI; pending: boolean; act: (action: () => Promise<unknown>) => void;
+/** What the user should do next for a task, in one sentence. */
+function nextStep(task: TaskRecord, busy: boolean): string | undefined {
+  switch (task.status) {
+    case "pending": return busy ? "Sırada. Önceki görevler bitince başlayacak." : "Hazır. Başlatmak için sağ üstteki “Ajanları başlat” düğmesini kullanın.";
+    case "running": return "Ajan çalışıyor. Ne yaptığını Akış sekmesinden canlı izleyebilirsiniz.";
+    case "pending_review": return "Ajan işini bitirdi. Değişiklikleri inceleyip onaylayın; bu göreve bağlı görevler onaydan sonra başlar.";
+    case "failed": case "blocked": case "needs_review": return "Görev tamamlanamadı. Hatayı okuyun; yeniden sıraya alabilir ya da başka bir ajana devredebilirsiniz.";
+    case "cancelled": return "Görev durduruldu. Yeniden sıraya alabilir ya da başka bir ajana devredebilirsiniz.";
+    default: return undefined;
+  }
+}
+
+/** Primary and secondary actions for the selected task. */
+export function TaskActions({ task, state, api, pending, act, onReview, onEdit, onDuplicate, onDelete }: {
+  task: TaskRecord; state: DesktopState; api: DesktopAPI; pending: boolean; act: Act;
+  onReview: () => void; onEdit?: (task: TaskRecord) => void; onDuplicate?: (task: TaskRecord) => void; onDelete?: (taskId: string) => void;
 }) {
+  const { tasks } = state.snapshot;
+  const editablePending = task.status === "pending" && !task.worktree && !task.usage;
+  const hasDependents = tasks.some((other) => other.id !== task.id && other.dependsOn.includes(task.id));
+  const canCrossReview = !state.busy && !state.crossReviewing && !pending
+    && ((!!task.worktree && task.status !== "running") || (state.demo && task.status === "completed"));
+  return <div className="detail-actions">
+    {["failed", "cancelled", "blocked", "needs_review"].includes(task.status) && <button disabled={state.busy || pending} onClick={() => act(() => api.retry(task.id))}>Yeniden sıraya al</button>}
+    {["running", "pending"].includes(task.status) && <button disabled={pending} onClick={() => act(() => api.cancel(task.id))}>Görevi iptal et</button>}
+    {editablePending && onDelete && <button className="ghost danger" disabled={state.busy || pending || hasDependents}
+      title={hasDependents ? "Bu göreve bağımlı başka görevler var" : "Bekleyen görevi sil"}
+      onClick={() => { if (window.confirm(`"${task.title}" görevi silinsin mi?`)) onDelete(task.id); }}>Sil</button>}
+    {onDuplicate && <button className="ghost" disabled={state.busy || pending} onClick={() => onDuplicate(task)}>Çoğalt</button>}
+    {editablePending && onEdit && <button className="ghost" disabled={state.busy || pending} onClick={() => onEdit(task)}>Düzenle</button>}
+    {canCrossReview && <button disabled={pending} onClick={() => act(() => api.runCrossReview(task.id))}>
+      {state.crossReviewing === task.id ? "Çapraz inceleniyor…" : "Başka ajanla incelet"}
+    </button>}
+    {task.worktree && task.status !== "running" && <button className={task.status === "pending_review" ? "primary" : ""} disabled={pending} onClick={onReview}>Değişiklikleri incele</button>}
+  </div>;
+}
+
+/** Hand a stopped task to another agent; it continues in the same worktree from where the last one stopped. */
+function Handoff({ task, state, api, pending, act }: { task: TaskRecord; state: DesktopState; api: DesktopAPI; pending: boolean; act: Act }) {
   const others = state.agents.filter((agent) => agent.id !== task.agentId);
   const [target, setTarget] = useState(others[0]?.id ?? "");
   if (!REASSIGNABLE.includes(task.status) || !others.length) return null;
   const chosen = others.some((agent) => agent.id === target) ? target : others[0]!.id;
   return <form className="handoff" onSubmit={(event) => { event.preventDefault(); act(() => api.reassign(task.id, chosen)); }}>
-    <label>Başka ajana devret
-      <select value={chosen} disabled={state.busy || pending} onChange={(event) => setTarget(event.target.value)}>
-        {others.map((agent) => <option key={agent.id} value={agent.id} style={laneStyle(state, agent.id)}>{agent.id}</option>)}
+    <div className="handoff-row">
+      <select aria-label="Devredilecek ajan" value={chosen} disabled={state.busy || pending} onChange={(event) => setTarget(event.target.value)}>
+        {others.map((agent) => <option key={agent.id} value={agent.id}>@{agent.id}</option>)}
       </select>
-    </label>
-    <button disabled={state.busy || pending}>Devret</button>
-    <small>{task.worktree ? "Yeni ajan aynı çalışma alanında, öncekinin bıraktığı yerden devam eder." : "Görev henüz başlamadı; yalnızca ajanı değişir."}</small>
+      <button disabled={state.busy || pending}>Devret</button>
+    </div>
+    <small>{task.worktree ? "Yeni ajan aynı çalışma alanında kaldığı yerden devam eder." : "Görev henüz başlamadı; yalnızca ajanı değişir."}</small>
   </form>;
 }
 
-/** What the user should do next for a task, in one sentence. */
-function nextStep(task: TaskRecord, busy: boolean): string | undefined {
-  switch (task.status) {
-    case "pending": return busy ? "Sırada. Önceki görevler bitince başlayacak." : "Hazır. Başlatmak için üstteki “Ajanları başlat” düğmesini kullanın.";
-    case "running": return "Ajan çalışıyor. Neler yaptığını sağdaki akıştan izleyebilirsiniz.";
-    case "pending_review": return "Ajan işini bitirdi. Değişiklikleri inceleyip onaylayın; bu göreve bağlı görevler onaydan sonra başlar.";
-    case "failed": case "blocked": case "needs_review": return "Görev tamamlanamadı. Hatayı okuyun; yeniden sıraya alabilir ya da başka bir ajana devredebilirsiniz.";
-    case "cancelled": return "Görev durduruldu. Yeniden sıraya alabilir ya da aşağıdan başka bir ajana devredebilirsiniz.";
-    default: return undefined;
-  }
+/** Right-hand property list, Linear style: one fact per row. */
+export function TaskProperties({ task, state, api, pending, act }: { task: TaskRecord; state: DesktopState; api: DesktopAPI; pending: boolean; act: Act }) {
+  const { tasks } = state.snapshot;
+  const agent = state.agents.find((item) => item.id === task.agentId);
+  const deps = task.dependsOn.map((id) => tasks.find((other) => other.id === id)).filter((item): item is TaskRecord => !!item);
+  const dependents = tasks.filter((other) => other.dependsOn.includes(task.id));
+  return <aside className="task-props" aria-label="Görev özellikleri">
+    <dl>
+      <dt>Durum</dt><dd><span className={`status ${task.status}`}>{STATUS_LABEL[task.status]}</span></dd>
+      <dt>Ajan</dt><dd style={laneStyle(state, task.agentId)}><span className="agent-chip"><span className="agent-dot" />{task.agentId}</span>
+        {agent && !state.demo && <small>{agent.provider}</small>}</dd>
+      <dt>Model</dt><dd>{task.model ?? agent?.model ?? <span className="muted">Sağlayıcı varsayılanı</span>}</dd>
+      {task.worktree && <><dt>Dal</dt><dd><code className="branch" title={task.worktree.path}>{task.worktree.branch}</code></dd></>}
+      <dt>Bağımlılık</dt><dd>{deps.length ? <ul className="dep-list">{deps.map((dep) => <li key={dep.id} style={taskLaneStyle(state, dep.id)}>
+        <span className={`stop ${dep.status}`} aria-hidden />{dep.title}</li>)}</ul> : <span className="muted">Bağımsız</span>}</dd>
+      {!!dependents.length && <><dt>Bekleyenler</dt><dd><ul className="dep-list">{dependents.map((dep) => <li key={dep.id}>
+        <span className={`stop ${dep.status}`} aria-hidden />{dep.title}</li>)}</ul></dd></>}
+      <dt>Kapsam</dt><dd><div className="path-chips">{task.allowedPaths.map((path) => <code key={path}>{path}</code>)}</div></dd>
+      {task.usage && <><dt>Kullanım</dt><dd className="usage-line" title="Bu görevin tüm çalıştırmalarının toplamı">
+        {formatDuration(task.usage.durationMs)}
+        {task.usage.costUsd !== undefined && <> · {formatCost(task.usage.costUsd)}</>}
+        {(task.usage.inputTokens || task.usage.outputTokens) ? <> · {formatTokens((task.usage.inputTokens ?? 0) + (task.usage.outputTokens ?? 0))} token</> : null}
+        {task.usage.runs > 1 && <> · {task.usage.runs} çalıştırma</>}
+      </dd></>}
+    </dl>
+    {REASSIGNABLE.includes(task.status) && state.agents.length > 1 && <div className="props-section">
+      <h4>Başka ajana devret</h4>
+      <Handoff key={task.id} task={task} state={state} api={api} pending={pending} act={act} />
+    </div>}
+  </aside>;
 }
 
-export function TaskDetail({ task, state, api, pending, act, onReview, onEdit, onDuplicate, onDelete }: {
-  task: TaskRecord;
-  state: DesktopState;
-  api: DesktopAPI;
-  pending: boolean;
-  act: (action: () => Promise<unknown>) => void;
-  onReview: () => void;
-  onEdit?: (task: TaskRecord) => void;
-  onDuplicate?: (task: TaskRecord) => void;
-  onDelete?: (taskId: string) => void;
-}) {
-  const { project, tasks } = state.snapshot;
+/** Main column of the overview tab: what happened and what to do next. */
+export function TaskDetail({ task, state, api }: { task: TaskRecord; state: DesktopState; api: DesktopAPI }) {
+  const { project } = state.snapshot;
   const hint = nextStep(task, state.busy);
-  const waitsFor = task.dependsOn.map((id) => tasks.find((other) => other.id === id)?.title ?? id);
-  const editablePending = task.status === "pending" && !task.worktree && !task.usage;
-  const hasDependents = tasks.some((other) => other.id !== task.id && other.dependsOn.includes(task.id));
-  const canCrossReview = !state.busy && !state.crossReviewing && !pending
-    && ((!!task.worktree && task.status !== "running") || (state.demo && task.status === "completed"));
-
-  return <section className="task-detail" aria-label="Seçili görev" style={laneStyle(state, task.agentId)}>
-    <div className="detail-head">
-      <span className={`status ${task.status}`}>{STATUS_LABEL[task.status]}</span>
-      <span className="agent-token">@{task.agentId}</span>
-      {task.worktree && <code className="branch" title={task.worktree.path}>⎇ {task.worktree.branch}</code>}
-    </div>
-    <h3>{task.title}</h3>
-    {task.usage && <p className="usage-line" title="Bu görevin tüm çalıştırmalarının toplamı">
-      {formatDuration(task.usage.durationMs)} ajan süresi
-      {task.usage.costUsd !== undefined && <> · {formatCost(task.usage.costUsd)}</>}
-      {(task.usage.inputTokens || task.usage.outputTokens) ? <> · {formatTokens((task.usage.inputTokens ?? 0) + (task.usage.outputTokens ?? 0))} token</> : null}
-      {task.usage.runs > 1 && <> · {task.usage.runs} çalıştırma</>}
-    </p>}
-    <code>{task.id}</code>
-
+  const recent = state.events.filter((event) => event.taskId === task.id).slice(-4).reverse();
+  return <section className="task-detail" aria-label="Seçili görev">
     {hint && <p className={`next-step ${task.status}`}>{hint}</p>}
-    <div className="detail-actions">
-      {task.worktree && task.status !== "running" && <button className={task.status === "pending_review" ? "primary" : ""} disabled={pending} onClick={onReview}>Değişiklikleri incele</button>}
-      {canCrossReview && <button disabled={pending} onClick={() => act(() => api.runCrossReview(task.id))}>
-        {state.crossReviewing === task.id ? "Çapraz inceleniyor…" : "Başka ajanla incelet"}
-      </button>}
-      {editablePending && onEdit && <button disabled={state.busy || pending} onClick={() => onEdit(task)}>Düzenle</button>}
-      {onDuplicate && <button disabled={state.busy || pending} onClick={() => onDuplicate(task)}>Çoğalt</button>}
-      {editablePending && onDelete && <button disabled={state.busy || pending || hasDependents}
-        title={hasDependents ? "Bu göreve bağımlı başka görevler var" : "Bekleyen görevi sil"}
-        onClick={() => { if (window.confirm(`"${task.title}" görevi silinsin mi?`)) onDelete(task.id); }}>Sil</button>}
-      {["running", "pending"].includes(task.status) && <button disabled={pending} onClick={() => act(() => api.cancel(task.id))}>Görevi iptal et</button>}
-      {["failed", "cancelled", "blocked", "needs_review"].includes(task.status) && <button disabled={state.busy || pending} onClick={() => act(() => api.retry(task.id))}>Yeniden sıraya al</button>}
-    </div>
-    <Handoff key={task.id} task={task} state={state} api={api} pending={pending} act={act} />
-    {task.feedback && !task.feedback.addressed && <p className="handoff-note feedback-note"><b>Geri bildiriminiz ({task.feedback.round}. tur):</b> {task.feedback.text}</p>}
+    {task.feedback && !task.feedback.addressed && <div className="note warn"><b>Geri bildiriminiz ({task.feedback.round}. tur)</b><p className="feedback-note">{task.feedback.text}</p></div>}
     {task.handoff && <p className="handoff-note">{task.handoff.from} ajanından devralındı · {new Date(task.handoff.at).toLocaleString("tr-TR")}</p>}
-
     {task.error && <pre className="task-error">{task.error}</pre>}
-    {task.summary && <div className="result"><h4>Ajanın raporu</h4><p>{task.summary}</p></div>}
-    {task.crossReview && <div className="cross-review-card">
+
+    {task.summary && <article className="block result"><h4>Ajanın raporu</h4><div className="block-body"><SafeMarkdown text={task.summary} /></div></article>}
+    {task.crossReview && <article className="block cross-review-card">
       <div className="cross-review-head">
         <h4>Çapraz inceleme · @{task.crossReview.reviewerAgentId}</h4>
         <small>{new Date(task.crossReview.at).toLocaleTimeString("tr-TR")}</small>
       </div>
       {task.review && task.crossReview.digest !== task.review.digest && <small className="cross-stale">Diff değişti; yeniden inceletebilirsiniz.</small>}
-      <div className="cross-review-body"><SafeMarkdown text={task.crossReview.summary} /></div>
-    </div>}
+      <div className="cross-review-body block-body"><SafeMarkdown text={task.crossReview.summary} /></div>
+    </article>}
 
-    <div className="instruction"><h4>Talimat</h4><p>{task.instruction}</p></div>
-    <dl>
-      <dt>Seçilen model</dt><dd>{task.model ?? state.agents.find((agent) => agent.id === task.agentId)?.model ?? "Sağlayıcı varsayılanı (model kimliği belirtilmedi)"}</dd>
-      <dt>Önce bitmesi gereken</dt><dd>{waitsFor.length ? waitsFor.join(", ") : "Yok, bağımsız"}</dd>
-      <dt>Değiştirebileceği dosyalar</dt><dd><code>{task.allowedPaths.join("  ")}</code></dd>
-    </dl>
+    <article className="block instruction"><h4>Talimat</h4><div className="block-body"><p>{task.instruction}</p></div></article>
+
+    {!!recent.length && <article className="block recent">
+      <h4>Son etkinlik</h4>
+      <ol className="mini-feed">{recent.map((event, index) => <li key={`${event.at}-${index}`}>
+        <time>{new Date(event.at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</time>
+        <span>{event.text.split("\n")[0]}</span>
+      </li>)}</ol>
+    </article>}
 
     {!!task.tests?.length && <TestReports reports={task.tests} stale={!!task.review && task.testDigest !== task.review.digest} />}
     <ContextPackages key={JSON.stringify([project.id, project.workspaceRoot, task.id])} state={state} api={api} taskId={task.id} />

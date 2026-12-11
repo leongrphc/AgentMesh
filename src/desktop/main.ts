@@ -33,12 +33,12 @@ const smokeDataRoot = resolve(".agentmesh", "desktop-smoke", String(process.pid)
 
 /** Native window buttons drawn over the app's own title bar, coloured to match the active theme. */
 const titleBarOverlay = () => nativeTheme.shouldUseDarkColors
-  ? { color: "#111214", symbolColor: "#a9a8a2", height: 44 }
-  : { color: "#f7f5f0", symbolColor: "#4e4b45", height: 44 };
+  ? { color: "#0d0d10", symbolColor: "#a3a3ad", height: 44 }
+  : { color: "#fbfbfc", symbolColor: "#55555f", height: 44 };
 
 async function createWindow() {
   window = new BrowserWindow({ width: 1440, height: 950, minWidth: 1024, minHeight: 640,
-    show: false, backgroundColor: nativeTheme.shouldUseDarkColors ? "#09090b" : "#e9e6de", title: "AgentMesh",
+    show: false, backgroundColor: nativeTheme.shouldUseDarkColors ? "#0d0d10" : "#fbfbfc", title: "AgentMesh",
     // The renderer draws the title bar (project switcher, run controls); Windows keeps its own buttons.
     titleBarStyle: "hidden", titleBarOverlay: titleBarOverlay(),
     webPreferences: { preload: join(__dirname, "preload.cjs"), nodeIntegration: false,
@@ -116,6 +116,7 @@ async function createWindow() {
       })`);
       const isolation = await window.webContents.executeJavaScript(`({ node: typeof window.require, api: typeof window.agentmesh?.start })`);
       if (isolation.node !== "undefined" || isolation.api !== "function") throw new Error("Preload izolasyonu başarısız");
+      await window.webContents.executeJavaScript(`document.querySelector('[data-testid="view-code"]').click()`);
       await window.webContents.executeJavaScript(`new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error('Monaco veya dosya ağacı açılmadı')), 10000);
         const check = setInterval(() => {
@@ -173,6 +174,7 @@ async function createWindow() {
         }
         throw new Error('Terminal kapatılamadı');
       })()`);
+      await window.webContents.executeJavaScript(`document.querySelector('[data-testid="view-overview"]').click()`);
       await window.webContents.executeJavaScript(`document.querySelector('[data-testid="start"]').click()`);
       await window.webContents.executeJavaScript(`new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error('İzin paneli açılmadı')), 10000);
@@ -183,6 +185,7 @@ async function createWindow() {
       })`);
       writeFileSync(resolve("dist", "desktop-permission.png"), (await window.capturePage()).toPNG());
       await window.webContents.executeJavaScript(`(async () => {
+        document.querySelector('[data-testid="view-activity"]').click();
         document.getElementById('tab-messages').click();
         for (let i = 0; i < 100; i++) {
           if (document.querySelector('[data-testid="project-message-form"]')) break;
@@ -209,7 +212,7 @@ async function createWindow() {
         throw new Error('Canlı inbox formu veya teslim kaydı doğrulanamadı');
       })()`);
       writeFileSync(resolve("dist", "desktop-messages.png"), (await window.capturePage()).toPNG());
-      await window.webContents.executeJavaScript(`document.getElementById('tab-events').click()`);
+      await window.webContents.executeJavaScript(`document.getElementById('tab-events').click(); document.querySelector('[data-testid="view-overview"]').click()`);
       await window.webContents.executeJavaScript(`[...document.querySelectorAll('.permission-panel button')].find((button) => button.textContent === 'Reddet').click()`);
       await window.webContents.executeJavaScript(`new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error('Demo ekranı tamamlanmadı')), 15000);
@@ -267,7 +270,7 @@ async function createWindow() {
       await window.webContents.executeJavaScript(`([...document.querySelectorAll('.task-row')].find(node => node.textContent.includes('Demo sonuçlarını doğrula'))).click()`);
       await window.webContents.executeJavaScript(`new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error('Context görev detayı açılmadı')), 5000);
-        const check = setInterval(() => { if (document.querySelector('.task-detail > code')?.textContent === 'smoke-followup') {
+        const check = setInterval(() => { if (document.querySelector('[data-testid="task-id"]')?.textContent === 'smoke-followup') {
           clearInterval(check); clearTimeout(timeout); resolve(true);
         } }, 50);
       })`);
@@ -298,7 +301,10 @@ async function createWindow() {
       })()`);
       writeFileSync(join(root, "desktop-test-reports.png"), (await window.capturePage()).toPNG());
       writeFileSync(join(root, "desktop-smoke.png"), (await window.capturePage()).toPNG());
-      await window.webContents.executeJavaScript(`document.querySelector('.file-workspace').scrollIntoView()`);
+      await window.webContents.executeJavaScript(`(async () => {
+        document.querySelector('[data-testid="view-code"]').click();
+        await new Promise(resolve => { const timer = setTimeout(resolve, 400); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(); })); });
+      })()`);
       writeFileSync(join(root, "desktop-editor.png"), (await window.capturePage()).toPNG());
       await window.webContents.executeJavaScript(`document.querySelector('[data-testid="agent-center"]').click()`);
       await window.webContents.executeJavaScript(`new Promise((resolve, reject) => {

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import type { DesktopState } from "../src/desktop/contracts.js";
 
-/** Number of distinct lane colours defined in style.css (--lane-1 … --lane-6). */
+/** Number of distinct lane colours defined in styles/tokens.css (--lane-1 … --lane-6). */
 const LANES = 6;
 
 /**

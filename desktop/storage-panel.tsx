@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DesktopAPI, DesktopState, StorageStats } from "../src/desktop/contracts.js";
 import { formatBytes } from "./pr-summary.js";
-import "./dialogs.css";
-import "./overlays.css";
+import "./styles/dialogs.css";
 
 export function StoragePanel({ state, api, onChanged, onClose }: {
   state: DesktopState;
@@ -54,7 +53,7 @@ export function StoragePanel({ state, api, onChanged, onClose }: {
   return <dialog className="review-dialog ops-dialog" ref={dialog} aria-labelledby="storage-title" onCancel={onClose}>
     <header className="review-header">
       <div>
-        <div className="eyebrow">DİSK VE BAKIM</div>
+        <div className="eyebrow">Disk ve bakım</div>
         <h2 id="storage-title">Çalışma alanı depolama tanısı</h2>
       </div>
       <div className="dialog-close-wrap">

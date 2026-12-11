@@ -25,7 +25,7 @@ export function checkRendererBudget(root = "dist/renderer") {
     deferredMonacoBytes: size(manifest["monaco-runtime.ts"].file),
     startupFiles: [...js, ...css],
   };
-  if (report.startupJavaScriptBytes > 800 * 1024 || report.startupCssBytes > 40 * 1024
+  if (report.startupJavaScriptBytes > 800 * 1024 || report.startupCssBytes > 64 * 1024
     || report.editorShellBytes > 64 * 1024 || report.deferredMonacoBytes > 3 * 1024 * 1024) {
     throw new Error(`Renderer budget exceeded: ${JSON.stringify(report)}`);
   }

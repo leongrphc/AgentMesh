@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { DesktopAPI } from "../src/desktop/contracts.js";
 import type { WorkspaceSearchResult } from "../src/core/workspace-files.js";
-import "./dialogs.css";
-import "./overlays.css";
+import "./styles/dialogs.css";
 
 export function SearchPanel({ api, taskId, onOpenMatch, onClose }: {
   api: DesktopAPI;
@@ -41,7 +40,7 @@ export function SearchPanel({ api, taskId, onOpenMatch, onClose }: {
   return <dialog className="review-dialog search-dialog" ref={dialog} aria-labelledby="search-title" onCancel={onClose}>
     <header className="review-header">
       <div>
-        <div className="eyebrow">WORKTREE ARAMA · {taskId}</div>
+        <div className="eyebrow">Worktree araması · {taskId}</div>
         <h2 id="search-title">Çalışma alanında ara</h2>
       </div>
       <div className="dialog-close-wrap">

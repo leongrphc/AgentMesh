@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { AgentConfig } from "../src/core/config.js";
 import type { DesktopAPI, DesktopState, TaskDraft } from "../src/desktop/contracts.js";
 import { laneStyle } from "./lanes.js";
-import "./dialogs.css";
-import "./overlays.css";
+import "./styles/dialogs.css";
 
 interface PresetStep {
   key: string;
@@ -129,7 +128,7 @@ export function WorkflowPresets({ state, api, onClose, onCreated }: {
     onCancel={(event) => { if (saving) event.preventDefault(); else onClose(); }}>
     <header className="review-header">
       <div>
-        <div className="eyebrow">İŞ AKIŞI ŞABLONLARI</div>
+        <div className="eyebrow">İş akışı şablonları</div>
         <h2 id="preset-title">Hazır çoklu ajan zinciri başlat</h2>
       </div>
       <div className="dialog-close-wrap">
@@ -161,7 +160,7 @@ export function WorkflowPresets({ state, api, onClose, onCreated }: {
             const chosenAgent = stepAgent(step, index);
             return <li key={step.key} style={laneStyle(state, chosenAgent)}>
               <div className="preset-step-row">
-                <span className="preset-step-idx">ADIM 0{index + 1}</span>
+                <span className="preset-step-idx">Adım {index + 1}</span>
                 <strong>{step.titlePrefix}</strong>
                 <select aria-label={`${step.titlePrefix} ajanı`} value={chosenAgent} disabled={saving}
                   onChange={(e) => setAgentMap((prev) => ({ ...prev, [`${preset.id}:${step.key}`]: e.target.value }))}>

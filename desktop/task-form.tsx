@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { DesktopAPI, DesktopState, TaskDraft } from "../src/desktop/contracts.js";
 import { ModelPicker } from "./model-picker.js";
-import "./dialogs.css";
+import "./styles/dialogs.css";
 
 function taskId(title: string, taken: Set<string>): string {
   const base = title.toLocaleLowerCase("tr-TR").replace(/ı/g, "i").normalize("NFKD").replace(/[^a-z0-9]+/g, "-")

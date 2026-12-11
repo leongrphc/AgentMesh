@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { clampFontSize, DEFAULT_PREFS, type LocalePreference, type ThemePreference, type UiPreferences } from "./preferences.js";
 import { t } from "./i18n.js";
-import "./dialogs.css";
+import "./styles/dialogs.css";
 
 export function PreferencesDialog({ prefs, onChange, onClose }: {
   prefs: UiPreferences;
