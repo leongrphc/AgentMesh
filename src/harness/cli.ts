@@ -19,6 +19,7 @@ import { safeLog } from "../core/safe-log.js";
 import { classifyProviderError } from "../core/provider-errors.js";
 import { JournalLockedError } from "../core/sqlite-journal.js";
 import { completionScript, SHELLS } from "./completion.js";
+import { changeSettings, SettingError, settingRows } from "./settings.js";
 import { parsePlan, PlanError } from "../desktop/plan-file.js";
 import { devElectron, findLauncher } from "./launcher.js";
 import { costText, tokenText, usageReport, type UsageRow } from "./usage.js";
@@ -500,6 +501,33 @@ const COMMANDS: Record<string, Handler> = {
     for (const [from, to] of Object.entries(plan.renamed)) ctx.out(`  ${c.yellow("!")} ${T.renamedId(from, to)}`);
     for (const [from, to] of Object.entries(plan.reassigned)) ctx.out(`  ${c.yellow("!")} ${T.reassignedAgent(from, to)}`);
     if (!dryRun) ctx.out(`  ${c.dim(T.hintRun)}`);
+  },
+
+  settings(ctx) {
+    const [sub = "get", ...args] = ctx.options.positional;
+    const state = open(ctx);
+    const current = state.snapshot.project.settings;
+    const show = (settings = current) => {
+      if (ctx.json) return emit(ctx, { ...(settings ?? {}), permissionRules: settings?.permissionRules ?? [] });
+      ctx.out(table(settingRows(settings).map(([key, value]) => [c.dim(key), value === undefined ? c.dim("—") : String(value)])));
+      if (settings?.permissionRules?.length) ctx.out(c.dim(`  ${T.permissionRules(settings.permissionRules.length)}`));
+    };
+    if (sub === "get" || sub === "show" || sub === "list") {
+      if (!args[0]) return show();
+      const row = settingRows(current).find(([key]) => key === args[0]);
+      if (!row) throw new UsageError(T.unknownSetting(args[0]));
+      ctx.out(ctx.json ? JSON.stringify({ [row[0]]: row[1] ?? null }) : String(row[1] ?? ""));
+      return;
+    }
+    if (sub !== "set" && sub !== "unset") throw new UsageError(T.settingsUsage);
+    if (!args.length) throw new UsageError(T.settingsUsage);
+    let next;
+    try { next = changeSettings(current, sub === "set" ? args : [], sub === "unset" ? args : [], state.agents.map((agent) => agent.id)); }
+    catch (error) { if (error instanceof SettingError) throw new UsageError(T.badSetting(error.message)); throw error; }
+    ctx.service!.updateSettings(next);
+    const saved = ctx.service!.state().snapshot.project.settings;
+    if (!ctx.json) ctx.out(`${c.green("✓")} ${T.settingsSaved}`);
+    show(saved);
   },
 
   usage(ctx) {

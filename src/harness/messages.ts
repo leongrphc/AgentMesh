@@ -92,6 +92,11 @@ const tr = {
   result: "Sonuç",
   noActivity: "Etkinlik yok.",
   noUsage: "Henüz kullanım kaydı yok.",
+  settingsUsage: "Kullanım: agentmesh settings [get [anahtar] | set anahtar=değer… | unset anahtar…]",
+  unknownSetting: (key: string) => `Bilinmeyen ayar: ${key} (testCommand, autoContinue, fullMode, maxCostUsd, maxTokens, taskTimeoutSec, autoReviewAgentId)`,
+  badSetting: (detail: string) => `Geçersiz ayar: ${detail}`,
+  settingsSaved: "Ayarlar kaydedildi.",
+  permissionRules: (n: number) => `${n} izin kuralı (masaüstünde Proje ayarları'ndan düzenlenir)`,
   exported: (n: number, path: string) => `${n} görev dışa aktarıldı: ${path}`,
   importUsage: "Dosya gerekli: agentmesh import plan.json [--agent ajan] [--dry-run]",
   badPlan: (path: string, detail: string) => `Geçersiz plan dosyası ${path}: ${detail}`,
@@ -172,6 +177,7 @@ ${c.bold("Çalıştırma")}
                                   [--parallel N] [--full: onaylı işi otomatik birleştir ve uygula]
   log                           Son etkinlik  [-n 40] [--task id]
   usage                         Görev/ajan bazında süre, token, maliyet ve bütçe yüzdesi
+  settings [set k=v | unset k]  Proje ayarları: test komutu, bütçe, zaman aşımı, Full Mode…
 
 ${c.bold("İnceleme ve birleştirme")}
   review <id>                   Değişen dosyalar, kapsam ihlalleri, testler  [--diff]
@@ -288,6 +294,11 @@ const en: Messages = {
   result: "Result",
   noActivity: "No activity.",
   noUsage: "No usage recorded yet.",
+  settingsUsage: "Usage: agentmesh settings [get [key] | set key=value… | unset key…]",
+  unknownSetting: (key) => `Unknown setting: ${key} (testCommand, autoContinue, fullMode, maxCostUsd, maxTokens, taskTimeoutSec, autoReviewAgentId)`,
+  badSetting: (detail) => `Invalid setting: ${detail}`,
+  settingsSaved: "Settings saved.",
+  permissionRules: (n) => `${n} permission rule(s) (edit them in the desktop app's project settings)`,
   exported: (n, path) => `${n} task(s) exported: ${path}`,
   importUsage: "File required: agentmesh import plan.json [--agent agent] [--dry-run]",
   badPlan: (path, detail) => `Invalid plan file ${path}: ${detail}`,
@@ -368,6 +379,7 @@ ${c.bold("Running")}
                                   [--parallel N] [--full: merge and apply approved work automatically]
   log                           Recent activity  [-n 40] [--task id]
   usage                         Time, tokens and cost per task and agent, and budget use
+  settings [set k=v | unset k]  Project settings: test command, budget, timeout, Full Mode…
 
 ${c.bold("Review and merge")}
   review <id>                   Changed files, scope violations, tests  [--diff]
