@@ -31,21 +31,21 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 ## Faz 2 backlog (sırayla; hepsi bitince yeni anlamlı maddeler ekle ve devam et)
 
-- [ ] 1. CLI: `agentmesh watch` — terminalde canlı yenilenen durum panosu (görev grupları, çalışan ajanlar, son etkinlik), `q`/Ctrl+C ile çıkış. Okuma-yalnız.
-- [ ] 2. CLI: `agentmesh completion powershell|bash|zsh` — kabuk tamamlama betiği (komutlar, alt komutlar, bayraklar; görev kimlikleri `agentmesh tasks --json` ile).
-- [ ] 3. CLI: İngilizce çıktı — `--lang en` / `AGENTMESH_LANG` / sistem dili; mesajlar tek sözlükte (src/harness/messages.ts). Test: iki dilde help.
-- [ ] 4. UX-3: Sağlayıcı hata sınıflandırması (giriş yok, kota/limit, ağ, CLI bulunamadı, zaman aşımı) → görev hatasında net "ne yapmalı" ipucu; masaüstü görev ayrıntısında ve `agentmesh task show`'da. Birim testleri.
-- [ ] 5. CLI: `agentmesh usage` — görev/ajan bazında süre, token, maliyet özeti; bütçe sınırlarına göre yüzde. `--json`.
-- [ ] 6. CLI: `agentmesh ui` — masaüstü uygulamasını açar (dev: scripts/run-desktop.mjs; paketli exe varsa onu).
-- [ ] 7. Masaüstü: işler bitince / izin beklerken işletim sistemi bildirimi (pencere odakta değilse); tercihlerden kapatılabilir.
-- [ ] 8. Masaüstü: boş durumlar ve ilk kullanım cilası (görev yok, inceleme yok, ajan bağlı değil) — tek cümle + tek aksiyon; welcome ekranında son projeler.
-- [ ] 9. Masaüstü: klavye kısayolu yardım penceresi (`?`), palette komutların kısayol rozetleri.
-- [ ] 10. Masaüstü erişilebilirlik turu: odak halkaları, aria-label'lar, sekme sırası, kontrast (açık tema dahil).
-- [ ] 11. CI: `.github/workflows/ci.yml` — Windows + Ubuntu'da `npm ci`, typecheck, test (gerçek ajan yok). Yalnız dosya; push yok.
-- [ ] 12. CHANGELOG.md (faz 1 + faz 2), docs/architecture.md'ye CLI/harness katmanı.
-- [ ] 13. CLI: `agentmesh task edit <id>` (başlık/talimat/ajan/bağımlılık/kapsam) ve `task add --file talimat.md`.
-- [ ] 14. CLI: `agentmesh export` / `import` — görev listesini JSON olarak dışa/içe aktar (plan paylaşımı).
-- [ ] 15. Sağlamlık: CLI ve masaüstü aynı projeyi aynı anda çalıştırmaya kalkarsa kilit dosyası ile uyar (`.agentmesh/run.lock`, pid + zaman, bayat kilidi temizle).
+- [ ] 1. CLI: `agentmesh completion powershell|bash|zsh` — kabuk tamamlama betiği (komutlar, alt komutlar, bayraklar; görev kimlikleri `agentmesh tasks --json` ile).
+- [ ] 2. CLI: İngilizce çıktı — `--lang en` / `AGENTMESH_LANG` / sistem dili; mesajlar tek sözlükte (src/harness/messages.ts). Test: iki dilde help.
+- [ ] 3. UX-3: Sağlayıcı hata sınıflandırması (giriş yok, kota/limit, ağ, CLI bulunamadı, zaman aşımı) → görev hatasında net "ne yapmalı" ipucu; masaüstü görev ayrıntısında ve `agentmesh task show`'da. Birim testleri.
+- [ ] 4. CLI: `agentmesh usage` — görev/ajan bazında süre, token, maliyet özeti; bütçe sınırlarına göre yüzde. `--json`.
+- [ ] 5. CLI: `agentmesh ui` — masaüstü uygulamasını açar (dev: scripts/run-desktop.mjs; paketli exe varsa onu).
+- [ ] 6. Masaüstü: işler bitince / izin beklerken işletim sistemi bildirimi (pencere odakta değilse); tercihlerden kapatılabilir.
+- [ ] 7. Masaüstü: boş durumlar ve ilk kullanım cilası (görev yok, inceleme yok, ajan bağlı değil) — tek cümle + tek aksiyon; welcome ekranında son projeler.
+- [ ] 8. Masaüstü: klavye kısayolu yardım penceresi (`?`), palette komutların kısayol rozetleri.
+- [ ] 9. Masaüstü erişilebilirlik turu: odak halkaları, aria-label'lar, sekme sırası, kontrast (açık tema dahil).
+- [ ] 10. CI: `.github/workflows/ci.yml` — Windows + Ubuntu'da `npm ci`, typecheck, test (gerçek ajan yok). Yalnız dosya; push yok.
+- [ ] 11. CHANGELOG.md (faz 1 + faz 2), docs/architecture.md'ye CLI/harness katmanı.
+- [ ] 12. CLI: `agentmesh task edit <id>` (başlık/talimat/ajan/bağımlılık/kapsam) ve `task add --file talimat.md`.
+- [ ] 13. CLI: `agentmesh export` / `import` — görev listesini JSON olarak dışa/içe aktar (plan paylaşımı).
+- [ ] 14. Sağlamlık: SqliteJournal zaten özel kilit (`events.sqlite.lock`) alıyor; masaüstü açıkken CLI'nin aldığı kilit hatasını anlaşılır Türkçe mesaja çevir ("Bu proje masaüstü uygulamasında açık; önce kapatın") + test.
+- [ ] 15. CLI: `agentmesh watch` — canlı durum panosu. Journal kilidi özel olduğu için okuma-yalnız mod gerekir: `DatabaseSync(path, { readOnly: true })` ile kilitsiz okuyup Orchestrator'u yan etkisiz (emit yok, kurtarma olayı yok) replay eden ayrı bir okuyucu. Riskliyse yalnız tasarım notu yaz, atla.
 
 ## İlerleme günlüğü
 
@@ -60,7 +60,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T01:20:00+03:00
+Heartbeat: 2026-12-12T00:40:00+03:00
 
 ## Durum
 
