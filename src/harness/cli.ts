@@ -181,6 +181,22 @@ function nextHint(state: DesktopState): string | undefined {
   return undefined;
 }
 
+/** 20-cell bar: green under 80 %, yellow from 80 %, red at the limit. */
+function budgetBar(pct: number, width = 20) {
+  const filled = Math.max(0, Math.min(width, Math.round((pct / 100) * width)));
+  const paint = pct >= 100 ? c.red : pct >= 80 ? c.yellow : c.green;
+  return paint("\u2588".repeat(filled)) + c.dim("\u2591".repeat(width - filled));
+}
+
+/** One row per budget limit, or none when the project has no limit. */
+function budgetLines(report: ReturnType<typeof usageReport>): string[][] {
+  const { budget, total } = report;
+  const rows: string[][] = [];
+  if (budget.maxCostUsd !== undefined) rows.push([c.dim(T.cost), budgetBar(budget.costPercent!), `${budget.costPercent}%`, c.dim(`$${total.costUsd.toFixed(2)} / $${budget.maxCostUsd.toFixed(2)}`)]);
+  if (budget.maxTokens !== undefined) rows.push([c.dim(T.tokens), budgetBar(budget.tokenPercent!), `${budget.tokenPercent}%`, c.dim(`${tokenText(total.inputTokens + total.outputTokens)} / ${tokenText(budget.maxTokens)}`)]);
+  return rows;
+}
+
 function printTasks(ctx: Context, tasks: TaskRecord[]) {
   if (!tasks.length) { ctx.out(c.dim(`  ${T.noTasks}`)); return; }
   for (const group of TASK_GROUPS) {
@@ -212,7 +228,7 @@ const COMMANDS: Record<string, Handler> = {
       integrationBranch: state.integrationBranch, integrationPending: state.integrationPending, uncommittedChanges: state.uncommittedChanges,
       maxParallel: state.maxParallel, fullMode: !!state.snapshot.project.settings?.fullMode, agents: state.agents.map((agent) => ({ id: agent.id, provider: agent.provider, model: agent.model })),
       counts: Object.fromEntries(STATUSES.map((status) => [status, tasks.filter((task) => task.status === status).length])),
-      tasks: tasks.map(taskSummary), next: nextHint(state) });
+      tasks: tasks.map(taskSummary), budget: usageReport(tasks, state.snapshot.project.settings).budget, next: nextHint(state) });
     ctx.out(`${c.accent("◆")} ${c.bold(state.snapshot.project.id)}  ${c.dim(state.snapshot.project.workspaceRoot)}`);
     const integration = state.integrationBranch ? `${state.integrationBranch}${state.integrationPending ? c.yellow(`  ${T.waitingCommits(state.integrationPending)}`) : c.dim(`  ${T.upToDate}`)}` : "—";
     ctx.out(table([
@@ -220,6 +236,8 @@ const COMMANDS: Record<string, Handler> = {
       [c.dim(T.agents), state.agents.map((agent) => `${agent.id}${agent.model ? c.dim(`/${agent.model}`) : ""}`).join(", ")],
       [c.dim(T.parallel), String(state.maxParallel) + (state.snapshot.project.settings?.fullMode ? c.yellow("  · Full Mode") : "")],
     ]));
+    const budget = budgetLines(usageReport(tasks, state.snapshot.project.settings));
+    if (budget.length) ctx.out(table(budget.map(([label, ...rest]) => [`${c.dim(`${T.budget} ·`)} ${label}`, ...rest])));
     if (state.uncommittedChanges) ctx.out(`\n  ${c.yellow("!")} ${T.uncommitted} ${c.dim("agentmesh commit")}`);
     ctx.out("");
     printTasks(ctx, tasks);
@@ -542,17 +560,9 @@ const COMMANDS: Record<string, Handler> = {
     ctx.out(`\n${c.bold(T.byTask)}`);
     ctx.out(table([[c.dim(T.id), ...head], ...report.tasks.map((row) => [c.bold(truncate(row.id, 28)), ...cells(row)])]));
     const { budget } = report;
-    const bar = (pct: number) => {
-      const filled = Math.min(20, Math.round(pct / 5));
-      const paint = pct >= 100 ? c.red : pct >= 80 ? c.yellow : c.green;
-      return paint("█".repeat(filled)) + c.dim("░".repeat(20 - filled));
-    };
     if (budget.maxCostUsd === undefined && budget.maxTokens === undefined) { ctx.out(`\n  ${c.dim(T.noBudget)}`); return; }
     ctx.out(`\n${c.bold(T.budget)}`);
-    const rows: string[][] = [];
-    if (budget.maxCostUsd !== undefined) rows.push([c.dim(T.cost), bar(budget.costPercent!), `${budget.costPercent}%`, c.dim(`$${report.total.costUsd.toFixed(2)} / $${budget.maxCostUsd.toFixed(2)}`)]);
-    if (budget.maxTokens !== undefined) rows.push([c.dim(T.tokens), bar(budget.tokenPercent!), `${budget.tokenPercent}%`, c.dim(`${tokenText(report.total.inputTokens + report.total.outputTokens)} / ${tokenText(budget.maxTokens)}`)]);
-    ctx.out(table(rows));
+    ctx.out(table(budgetLines(report)));
   },
 
   review(ctx) {
