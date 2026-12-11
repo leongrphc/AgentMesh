@@ -39,7 +39,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 6. Masaüstü: işler bitince / izin beklerken işletim sistemi bildirimi (pencere odakta değilse); tercihlerden kapatılabilir.
 - [x] 7. Masaüstü: boş durumlar ve ilk kullanım cilası (görev yok, inceleme yok, ajan bağlı değil) — tek cümle + tek aksiyon; welcome ekranında son projeler.
 - [x] 8. Masaüstü: klavye kısayolu yardım penceresi (`?`), palette komutların kısayol rozetleri.
-- [ ] 9. Masaüstü erişilebilirlik turu: odak halkaları, aria-label'lar, sekme sırası, kontrast (açık tema dahil).
+- [x] 9. Masaüstü erişilebilirlik turu: odak halkaları, aria-label'lar, sekme sırası, kontrast (açık tema dahil).
 - [ ] 10. CI: `.github/workflows/ci.yml` — Windows + Ubuntu'da `npm ci`, typecheck, test (gerçek ajan yok). Yalnız dosya; push yok.
 - [ ] 11. CHANGELOG.md (faz 1 + faz 2), docs/architecture.md'ye CLI/harness katmanı.
 - [ ] 12. CLI: `agentmesh task edit <id>` (başlık/talimat/ajan/bağımlılık/kapsam) ve `task add --file talimat.md`.
@@ -51,6 +51,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 04:25 — #9 erişilebilirlik: odak halkaları zaten vardı; `--text-3` (iki tema) ve açık tema ok/warn/danger AA'ya çekildi + kontrast testi; 2 etiketsiz input; smoke artık adsız denetimde düşüyor; 232/232.
 - 2026-12-12 04:05 — #8 `?` kısayol penceresi + palette `<kbd>` rozetleri; kısayollar tek tabloda (desktop/shortcuts.ts); smoke açıp dist/desktop-shortcuts.png alıyor; 231/231.
 - 2026-12-12 03:45 — #7 welcome ekranında son projeler (yeni `recentProjects` IPC; welcome'dan son projeyi açma artık "Önce proje açın" hatası vermiyor). Diğer boş durumlar zaten tek cümle + aksiyon; welcome smoke genişletildi. Son projeli welcome görsel olarak denetlenmedi.
 - 2026-12-12 03:25 — #6 bildirimler: izin/inceleme/hata zaten vardı; "Çalışma bitti" özeti eklendi, mantık src/desktop/alerts.ts (AlertTracker) + test; 228/228, smoke yeşil.
@@ -68,7 +69,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T02:15:21+03:00
+Heartbeat: 2026-12-12T02:20:16+03:00
 
 ## Durum
 
