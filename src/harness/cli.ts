@@ -45,7 +45,7 @@ interface Options {
 }
 
 const VALUE_FLAGS = new Set(["-C", "--dir", "--data", "--agent", "-a", "--after", "--paths", "--id", "-m", "--message", "--model",
-  "-n", "--parallel", "--task", "--reviewer", "--timeout", "--lang"]);
+  "-n", "--parallel", "--task", "--reviewer", "--timeout", "--lang", "--title", "--file"]);
 const ALIASES: Record<string, string> = { "-C": "--dir", "-a": "--agent", "-m": "--message", "-n": "--limit", "-y": "--yes", "-h": "--help", "-v": "--version", "-f": "--follow" };
 
 export function parseArgs(argv: readonly string[]): Options {
@@ -70,6 +70,18 @@ export function parseArgs(argv: readonly string[]): Options {
 const str = (options: Options, name: string) => { const value = options.flags.get(name); return typeof value === "string" ? value : undefined; };
 const has = (options: Options, name: string) => options.flags.has(name);
 const list = (value?: string) => value ? value.split(",").map((item) => item.trim()).filter(Boolean) : [];
+
+/** Instruction text from -m or --file (a Markdown/text file, relative to the project folder). */
+function instructionFrom(ctx: Context): string | undefined {
+  const file = str(ctx.options, "--file");
+  if (file !== undefined && str(ctx.options, "--message") !== undefined) throw new UsageError(T.messageOrFile);
+  if (file === undefined) return str(ctx.options, "--message");
+  const path = resolve(ctx.dir, file);
+  if (!existsSync(path)) throw new UsageError(T.fileNotFound(path));
+  const text = readFileSync(path, "utf8").replace(/^\uFEFF/, "").trim();
+  if (!text) throw new UsageError(T.fileEmpty(path));
+  return text;
+}
 
 interface Context {
   options: Options;
@@ -225,7 +237,7 @@ const COMMANDS: Record<string, Handler> = {
         if (!str(ctx.options, "--id")) for (let n = 2; taken.has(id); n += 1) id = `${slug(title)}-${n}`;
         const dependsOn = list(str(ctx.options, "--after"));
         for (const dep of dependsOn) find(dep);
-        const draft: TaskDraft = { id, title, instruction: str(ctx.options, "--message") ?? title, agentId, dependsOn,
+        const draft: TaskDraft = { id, title, instruction: instructionFrom(ctx) ?? title, agentId, dependsOn,
           allowedPaths: list(str(ctx.options, "--paths")).length ? list(str(ctx.options, "--paths")) : state.defaultAllowedPaths,
           ...(str(ctx.options, "--model") ? { model: str(ctx.options, "--model") } : {}) };
         service.createTask(draft);
@@ -255,6 +267,29 @@ const COMMANDS: Record<string, Handler> = {
         if (task.crossReview) ctx.out(`\n  ${c.bold(T.crossReview)} ${c.dim(task.crossReview.reviewerAgentId)}\n${indent(task.crossReview.summary)}`);
         const hint = task.status === "pending_review" ? `agentmesh review ${task.id} --diff` : task.status === "failed" || task.status === "cancelled" ? `agentmesh task retry ${task.id}` : undefined;
         if (hint) ctx.out(`\n  ${c.dim("→")} ${hint}`);
+        return;
+      }
+      case "edit": case "update": {
+        const task = find(args[0]);
+        const agentId = str(ctx.options, "--agent");
+        if (agentId && !state.agents.some((agent) => agent.id === agentId)) throw new UsageError(T.agentNotFound(agentId, state.agents.map((agent) => agent.id).join(", ")));
+        const after = str(ctx.options, "--after");
+        const dependsOn = after === undefined ? task.dependsOn : list(after);
+        for (const dep of dependsOn) { find(dep); if (dep === task.id) throw new UsageError(T.selfDependency); }
+        const paths = str(ctx.options, "--paths");
+        const model = str(ctx.options, "--model");
+        const instruction = instructionFrom(ctx);
+        const draft: TaskDraft = { id: task.id, title: str(ctx.options, "--title")?.trim() || task.title, instruction: instruction ?? task.instruction,
+          agentId: agentId ?? task.agentId, dependsOn, allowedPaths: paths === undefined ? task.allowedPaths : list(paths),
+          ...(task.contextKeys ? { contextKeys: task.contextKeys } : {}),
+          ...(model === undefined ? task.model ? { model: task.model } : {} : model ? { model } : {}) };
+        const changed = (["title", "instruction", "agentId", "dependsOn", "allowedPaths", "model"] as const)
+          .filter((key) => JSON.stringify(draft[key]) !== JSON.stringify(task[key]));
+        if (!changed.length) throw new UsageError(T.nothingToEdit);
+        if (!draft.allowedPaths.length) throw new UsageError(T.emptyScope);
+        service.updateTask(draft);
+        if (ctx.json) return emit(ctx, { ...taskSummary(find(task.id)), changed });
+        ctx.out(`${c.green("✓")} ${T.taskUpdated(c.bold(task.id))} ${c.dim(changed.join(", "))}`);
         return;
       }
       case "retry": {

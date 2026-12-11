@@ -58,7 +58,14 @@ const tr = {
   requeued: (id: string) => `${id} yeniden sıraya alındı.`,
   agentRequired: "Ajan gerekli: agentmesh task assign <id> <ajan>",
   deleted: (id: string) => `${id} silindi.`,
-  unknownTaskSub: (sub: string) => `Bilinmeyen görev komutu: ${sub} (add, list, show, retry, assign, rm)`,
+  unknownTaskSub: (sub: string) => `Bilinmeyen görev komutu: ${sub} (add, list, show, edit, retry, assign, rm)`,
+  messageOrFile: "-m ve --file birlikte kullanılamaz",
+  fileNotFound: (path: string) => `Dosya bulunamadı: ${path}`,
+  fileEmpty: (path: string) => `Dosya boş: ${path}`,
+  selfDependency: "Görev kendisine bağımlı olamaz",
+  nothingToEdit: "Değişiklik yok: --title, -m/--file, -a, --after, --paths veya --model verin",
+  emptyScope: "Kapsam boş olamaz (--paths)",
+  taskUpdated: (id: string) => `${id} güncellendi:`,
 
   goalRequired: 'Hedef gerekli: agentmesh plan "Giriş sayfasına şifre sıfırlama ekle"',
   planning: (agent: string) => `${agent} planlıyor… (salt okunur, en çok 4 dk)`,
@@ -137,7 +144,8 @@ ${c.bold("Proje")}
   doctor                        Git, Node, ajan CLI'ları ve oturumları kontrol et
 
 ${c.bold("Görevler")}
-  task add <başlık>             Görev ekle  [-m talimat] [-a ajan] [--after id,id] [--paths glob,glob] [--id id] [--model m]
+  task add <başlık>             Görev ekle  [-m talimat | --file talimat.md] [-a ajan] [--after id,id] [--paths glob,glob] [--id id] [--model m]
+  task edit <id>                Sıradaki görevi düzenle  [--title] [-m | --file] [-a] [--after] [--paths] [--model]
   task list | tasks             Görevleri duruma göre grupla
   task show <id>                Görev ayrıntısı, rapor ve hata
   task retry <id>               Başarısız/iptal görevi yeniden sıraya al
@@ -233,7 +241,14 @@ const en: Messages = {
   requeued: (id) => `${id} queued again.`,
   agentRequired: "Agent required: agentmesh task assign <id> <agent>",
   deleted: (id) => `${id} deleted.`,
-  unknownTaskSub: (sub) => `Unknown task command: ${sub} (add, list, show, retry, assign, rm)`,
+  unknownTaskSub: (sub) => `Unknown task command: ${sub} (add, list, show, edit, retry, assign, rm)`,
+  messageOrFile: "-m and --file cannot be used together",
+  fileNotFound: (path) => `File not found: ${path}`,
+  fileEmpty: (path) => `File is empty: ${path}`,
+  selfDependency: "A task cannot depend on itself",
+  nothingToEdit: "Nothing to change: give --title, -m/--file, -a, --after, --paths or --model",
+  emptyScope: "Scope cannot be empty (--paths)",
+  taskUpdated: (id) => `${id} updated:`,
 
   goalRequired: 'Goal required: agentmesh plan "Add password reset to the login page"',
   planning: (agent) => `${agent} is planning… (read-only, up to 4 min)`,
@@ -312,7 +327,8 @@ ${c.bold("Project")}
   doctor                        Check Git, Node, agent CLIs and sessions
 
 ${c.bold("Tasks")}
-  task add <title>              Add a task  [-m instruction] [-a agent] [--after id,id] [--paths glob,glob] [--id id] [--model m]
+  task add <title>              Add a task  [-m instruction | --file instruction.md] [-a agent] [--after id,id] [--paths glob,glob] [--id id] [--model m]
+  task edit <id>                Edit a queued task  [--title] [-m | --file] [-a] [--after] [--paths] [--model]
   task list | tasks             Tasks grouped by status
   task show <id>                Task details, report and error
   task retry <id>               Queue a failed/cancelled task again

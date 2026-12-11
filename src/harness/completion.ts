@@ -17,12 +17,12 @@ export interface CompletionSpec {
 
 export const SPEC: CompletionSpec = {
   globalFlags: ["--dir", "-C", "--data", "--lang", "--json", "--no-color", "--help", "--version"],
-  taskIdSubcommands: ["show", "retry", "assign", "rm"],
+  taskIdSubcommands: ["show", "edit", "retry", "assign", "rm"],
   commands: {
     init: {},
     status: {},
     doctor: {},
-    task: { subcommands: ["add", "list", "show", "retry", "assign", "rm"], flags: ["--message", "--agent", "--after", "--paths", "--id", "--model"] },
+    task: { subcommands: ["add", "list", "show", "edit", "retry", "assign", "rm"], flags: ["--message", "--file", "--title", "--agent", "--after", "--paths", "--id", "--model"] },
     tasks: {},
     plan: { flags: ["--agent", "--yes"] },
     run: { flags: ["--parallel", "--yes", "--allow-files", "--full"] },
