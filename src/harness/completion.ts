@@ -30,6 +30,7 @@ export const SPEC: CompletionSpec = {
     review: { flags: ["--diff", "--refresh"], takesTaskId: true },
     approve: { flags: ["--all"], takesTaskId: true },
     changes: { flags: ["--message"], takesTaskId: true },
+    usage: {},
     apply: {},
     commit: { flags: ["--message"] },
     agents: { subcommands: ["check"] },

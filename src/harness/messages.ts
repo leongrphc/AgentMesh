@@ -80,6 +80,10 @@ const tr = {
   stopping: "Durduruluyor…", forceExit: "(zorla çıkmak için tekrar Ctrl+C)",
   result: "Sonuç",
   noActivity: "Etkinlik yok.",
+  noUsage: "Henüz kullanım kaydı yok.",
+  byAgent: "Ajana göre", byTask: "Göreve göre", total: "Toplam", budget: "Bütçe",
+  time: "Süre", runs: "Çalışma", tokensIn: "Giriş", tokensOut: "Çıkış", cost: "Maliyet", tokens: "Token",
+  noBudget: "Bütçe sınırı yok; masaüstünde Proje ayarları'ndan maliyet ya da token sınırı koyabilirsiniz.",
 
   noPendingReview: "İnceleme bekleyen görev yok.",
   pendingReviews: "İnceleme bekleyenler",
@@ -143,6 +147,7 @@ ${c.bold("Çalıştırma")}
                                   izinler: etkileşimli sorar; --yes hepsine izin; --allow-files yalnız dosya düzenleme
                                   [--parallel N] [--full: onaylı işi otomatik birleştir ve uygula]
   log                           Son etkinlik  [-n 40] [--task id]
+  usage                         Görev/ajan bazında süre, token, maliyet ve bütçe yüzdesi
 
 ${c.bold("İnceleme ve birleştirme")}
   review <id>                   Değişen dosyalar, kapsam ihlalleri, testler  [--diff]
@@ -246,6 +251,10 @@ const en: Messages = {
   stopping: "Stopping…", forceExit: "(press Ctrl+C again to force quit)",
   result: "Result",
   noActivity: "No activity.",
+  noUsage: "No usage recorded yet.",
+  byAgent: "By agent", byTask: "By task", total: "Total", budget: "Budget",
+  time: "Time", runs: "Runs", tokensIn: "In", tokensOut: "Out", cost: "Cost", tokens: "Tokens",
+  noBudget: "No budget limit; set a cost or token limit in the desktop app's project settings.",
 
   noPendingReview: "No task awaiting review.",
   pendingReviews: "Awaiting review",
@@ -309,6 +318,7 @@ ${c.bold("Running")}
                                   permissions: asked interactively; --yes allows all; --allow-files file edits only
                                   [--parallel N] [--full: merge and apply approved work automatically]
   log                           Recent activity  [-n 40] [--task id]
+  usage                         Time, tokens and cost per task and agent, and budget use
 
 ${c.bold("Review and merge")}
   review <id>                   Changed files, scope violations, tests  [--diff]

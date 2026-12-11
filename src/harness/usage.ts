@@ -1,0 +1,45 @@
+/** Usage roll-up for `agentmesh usage`: per task, per agent and in total, against the project budget. */
+import type { ProjectSettings, TaskRecord } from "../core/contracts.js";
+
+export interface UsageRow { durationMs: number; runs: number; inputTokens: number; outputTokens: number; costUsd: number; tasks: number }
+export interface UsageReport {
+  tasks: Array<UsageRow & { id: string; title: string; agentId: string; status: TaskRecord["status"] }>;
+  agents: Array<UsageRow & { agentId: string }>;
+  total: UsageRow;
+  budget: { maxCostUsd?: number; maxTokens?: number; costPercent?: number; tokenPercent?: number };
+}
+
+const empty = (): UsageRow => ({ durationMs: 0, runs: 0, inputTokens: 0, outputTokens: 0, costUsd: 0, tasks: 0 });
+const add = (into: UsageRow, from: UsageRow) => {
+  into.durationMs += from.durationMs; into.runs += from.runs; into.inputTokens += from.inputTokens;
+  into.outputTokens += from.outputTokens; into.costUsd += from.costUsd; into.tasks += from.tasks;
+};
+const percent = (used: number, limit?: number) => limit ? Math.round((used / limit) * 1000) / 10 : undefined;
+const byCost = (a: UsageRow, b: UsageRow) => b.costUsd - a.costUsd || b.durationMs - a.durationMs;
+
+export function usageReport(tasks: readonly TaskRecord[], settings?: ProjectSettings): UsageReport {
+  const rows = tasks.filter((task) => task.usage).map((task) => ({
+    id: task.id, title: task.title, agentId: task.agentId, status: task.status, tasks: 1,
+    durationMs: task.usage!.durationMs, runs: task.usage!.runs, inputTokens: task.usage!.inputTokens ?? 0,
+    outputTokens: task.usage!.outputTokens ?? 0, costUsd: task.usage!.costUsd ?? 0,
+  }));
+  const byAgent = new Map<string, UsageRow & { agentId: string }>();
+  const total = empty();
+  for (const row of rows) {
+    const agent = byAgent.get(row.agentId) ?? { ...empty(), agentId: row.agentId };
+    add(agent, row); byAgent.set(row.agentId, agent); add(total, row);
+  }
+  const tokens = total.inputTokens + total.outputTokens;
+  return {
+    tasks: rows.sort(byCost),
+    agents: [...byAgent.values()].sort(byCost),
+    total,
+    budget: {
+      ...(settings?.maxCostUsd !== undefined ? { maxCostUsd: settings.maxCostUsd, costPercent: percent(total.costUsd, settings.maxCostUsd) } : {}),
+      ...(settings?.maxTokens !== undefined ? { maxTokens: settings.maxTokens, tokenPercent: percent(tokens, settings.maxTokens) } : {}),
+    },
+  };
+}
+
+export const tokenText = (n: number) => n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
+export const costText = (usd: number) => usd === 0 ? "—" : usd < 0.01 ? "<$0.01" : `$${usd.toFixed(2)}`;

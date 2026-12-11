@@ -17,6 +17,7 @@ import { listCodexProfiles } from "../adapters/codex-profiles.js";
 import { safeLog } from "../core/safe-log.js";
 import { classifyProviderError } from "../core/provider-errors.js";
 import { completionScript, SHELLS } from "./completion.js";
+import { costText, tokenText, usageReport, type UsageRow } from "./usage.js";
 import { c, colorDiff, duration, setColor, statusBadge, table, TASK_GROUPS, time, truncate, STATUSES } from "./format.js";
 import { detectLang, LANGS, normalizeLang, setLang, T, type Lang } from "./messages.js";
 
@@ -407,6 +408,31 @@ const COMMANDS: Record<string, Handler> = {
     for (const event of events) {
       ctx.out(`${c.dim(time(event.at))}  ${event.taskId ? c.bold(truncate(event.taskId, 18).padEnd(18)) : " ".repeat(18)}  ${event.kind === "error" ? c.red(event.text) : event.text.replace(/\s+/g, " ")}`);
     }
+  },
+
+  usage(ctx) {
+    const state = open(ctx);
+    const report = usageReport(state.snapshot.tasks, state.snapshot.project.settings);
+    if (ctx.json) return emit(ctx, report);
+    if (!report.tasks.length) { ctx.out(c.dim(T.noUsage)); return; }
+    const cells = (row: UsageRow) => [duration(row.durationMs), c.dim(`${row.runs}×`), tokenText(row.inputTokens), tokenText(row.outputTokens), costText(row.costUsd)];
+    const head = [T.time, T.runs, T.tokensIn, T.tokensOut, T.cost].map((label) => c.dim(label));
+    ctx.out(c.bold(T.byAgent));
+    ctx.out(table([[c.dim(T.agent), ...head], ...report.agents.map((row) => [c.bold(row.agentId), ...cells(row)]), [c.bold(T.total), ...cells(report.total)]]));
+    ctx.out(`\n${c.bold(T.byTask)}`);
+    ctx.out(table([[c.dim(T.id), ...head], ...report.tasks.map((row) => [c.bold(truncate(row.id, 28)), ...cells(row)])]));
+    const { budget } = report;
+    const bar = (pct: number) => {
+      const filled = Math.min(20, Math.round(pct / 5));
+      const paint = pct >= 100 ? c.red : pct >= 80 ? c.yellow : c.green;
+      return paint("█".repeat(filled)) + c.dim("░".repeat(20 - filled));
+    };
+    if (budget.maxCostUsd === undefined && budget.maxTokens === undefined) { ctx.out(`\n  ${c.dim(T.noBudget)}`); return; }
+    ctx.out(`\n${c.bold(T.budget)}`);
+    const rows: string[][] = [];
+    if (budget.maxCostUsd !== undefined) rows.push([c.dim(T.cost), bar(budget.costPercent!), `${budget.costPercent}%`, c.dim(`$${report.total.costUsd.toFixed(2)} / $${budget.maxCostUsd.toFixed(2)}`)]);
+    if (budget.maxTokens !== undefined) rows.push([c.dim(T.tokens), bar(budget.tokenPercent!), `${budget.tokenPercent}%`, c.dim(`${tokenText(report.total.inputTokens + report.total.outputTokens)} / ${tokenText(budget.maxTokens)}`)]);
+    ctx.out(table(rows));
   },
 
   review(ctx) {

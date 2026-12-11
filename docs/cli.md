@@ -48,6 +48,7 @@ The app and the CLI see the same tasks. Do not run agents from both at the same 
 | `plan <goal> [-a agent] [--yes]` | Asks an agent (read-only) to split the goal into tasks. Prints the drafts; `--yes` adds them. |
 | `run [--yes \| --allow-files] [--full] [--parallel N]` | Runs every ready task and prints live activity. Permission requests are asked interactively in a terminal; `--yes` allows all, `--allow-files` allows file edits and denies commands. Without a terminal and without either flag requests are denied. `Ctrl+C` cancels the run; a second `Ctrl+C` exits at once. |
 | `log [-n 40] [--task id]` | Recent activity. |
+| `usage` | Time, runs, tokens and cost per agent and per task, with the share of the project budget (`maxCostUsd`, `maxTokens`) used. |
 | `review [id] [--diff] [--refresh]` | Without an id: tasks waiting for review. With an id: changed files, scope violations, test reports and whether it can be approved; `--diff` prints the colored diff and new files. |
 | `approve <id>... \| --all` | Approves the reviewed digest and merges it into the integration branch. |
 | `changes <id> <feedback>` | Sends the task back to its agent with feedback; run again to continue. |
