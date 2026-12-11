@@ -234,6 +234,7 @@ body.resizing, body.resizing * { cursor: row-resize !important; user-select: non
 .note.warn { border-color: color-mix(in srgb, var(--warn) 30%, transparent); background: var(--warn-soft); }
 .feedback-note { white-space: pre-wrap; color: var(--text-2); }
 .error-advice p { color: var(--text-2); line-height: 1.5; }
+.error-advice button { justify-self: start; margin-top: 4px; }
 
 .block { display: grid; gap: 8px; }
 .block h4, .test-reports h3 { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }

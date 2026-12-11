@@ -294,7 +294,7 @@ function App() {
 
           <div className="task-view-body">
             <div className="view-panel overview" role="tabpanel" hidden={view !== "overview"}>
-              <TaskDetail task={task} state={state} api={api} />
+              <TaskDetail task={task} state={state} api={api} onOpenAgents={() => setAgentCenter(true)} />
               <TaskProperties task={task} state={state} api={api} pending={pending} act={(action) => void act(action)} />
             </div>
 

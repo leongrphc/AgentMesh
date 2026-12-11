@@ -99,7 +99,7 @@ export function TaskProperties({ task, state, api, pending, act }: { task: TaskR
 }
 
 /** Main column of the overview tab: what happened and what to do next. */
-export function TaskDetail({ task, state, api }: { task: TaskRecord; state: DesktopState; api: DesktopAPI }) {
+export function TaskDetail({ task, state, api, onOpenAgents }: { task: TaskRecord; state: DesktopState; api: DesktopAPI; onOpenAgents?: () => void }) {
   const { project } = state.snapshot;
   const hint = nextStep(task, state.busy);
   const recent = state.events.filter((event) => event.taskId === task.id).slice(-4).reverse();
@@ -110,7 +110,15 @@ export function TaskDetail({ task, state, api }: { task: TaskRecord; state: Desk
     {task.feedback && !task.feedback.addressed && <div className="note warn"><b>Geri bildiriminiz ({task.feedback.round}. tur)</b><p className="feedback-note">{task.feedback.text}</p></div>}
     {task.handoff && <p className="handoff-note">{task.handoff.from} ajanından devralındı · {new Date(task.handoff.at).toLocaleString("tr-TR")}</p>}
     {task.error && <pre className="task-error">{task.error}</pre>}
-    {advice && <div className="note warn error-advice" role="note"><b>Ne yapmalı</b><p>{advice.hint}</p></div>}
+    {advice && <div className="note warn error-advice" role="note">
+      <b>Ne yapmalı</b><p>{advice.hint}</p>
+      {(() => {
+        const canHandOff = advice.kind === "quota" && REASSIGNABLE.includes(task.status) && state.agents.length > 1;
+        if (canHandOff) return <button type="button" className="small" onClick={() => document.querySelector<HTMLSelectElement>(".handoff select")?.focus()}>Başka ajana devret</button>;
+        if (!onOpenAgents) return null;
+        return <button type="button" className="small" onClick={onOpenAgents}>{advice.kind === "timeout" ? "Zaman aşımını ayarla" : "Ajan merkezini aç"}</button>;
+      })()}
+    </div>}
 
     {task.summary && <article className="block result"><h4>Ajanın raporu</h4><div className="block-body"><SafeMarkdown text={task.summary} /></div></article>}
     {task.crossReview && <article className="block cross-review-card">
