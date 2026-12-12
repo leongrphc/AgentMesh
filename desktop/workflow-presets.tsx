@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { AgentConfig } from "../src/core/config.js";
 import type { DesktopAPI, DesktopState, TaskDraft } from "../src/desktop/contracts.js";
 import { laneStyle } from "./lanes.js";
+import { t } from "./i18n.js";
+import type { LocalePreference } from "./preferences.js";
 import "./styles/dialogs.css";
 
 interface PresetStep {
@@ -53,6 +55,35 @@ const PRESETS: PresetDef[] = [
   },
 ];
 
+/** English names and step texts; task titles and instructions follow the UI language too. */
+const PRESETS_EN: Record<string, { name: string; description: string; steps: Record<string, [string, string]> }> = {
+  feature: { name: "Build a feature", description: "Architecture → Implementation → Tests → Code review chain", steps: {
+    mimari: ["Design", "Set the technical design, API/file boundaries and shared decisions for the goal:"],
+    uygula: ["Implement", "Implement the feature cleanly and within scope, following the architecture decision:"],
+    test: ["Test", "Write and verify unit/integration tests for the implementation:"],
+    incele: ["Review", "Review the changes for edge cases, security and regression risks:"],
+  } },
+  bugfix: { name: "Bug hunt & fix", description: "Root cause analysis → Fix → Regression test", steps: {
+    analiz: ["Root cause analysis", "Find the root cause of the problem and report the steps to reproduce it:"],
+    duzelt: ["Fix the bug", "Fix the root cause found, minimally and safely:"],
+    regresyon: ["Regression test", "Add and run an automated test so the problem does not come back:"],
+  } },
+  audit: { name: "Code audit & refactor", description: "Audit → Improvement → Final verification", steps: {
+    denetim: ["Quality and security audit", "List bugs, complexity and security risks in the code in scope:"],
+    refactor: ["Refactor", "Simplify the code following the audit notes without changing behavior:"],
+    dogrula: ["Final verification", "Verify all tests and type checks after the refactor:"],
+  } },
+};
+
+function localizePreset(preset: PresetDef, locale: LocalePreference): PresetDef {
+  const en = locale === "en" ? PRESETS_EN[preset.id] : undefined;
+  if (!en) return preset;
+  return { ...preset, name: en.name, description: en.description, steps: preset.steps.map((step) => {
+    const [titlePrefix, instructionPrefix] = en.steps[step.key] ?? [step.titlePrefix, step.instructionPrefix];
+    return { ...step, titlePrefix, instructionPrefix };
+  }) };
+}
+
 function pickAgent(agents: AgentConfig[], hints: string[], index: number): string {
   for (const hint of hints) {
     const found = agents.find((a) => `${a.id} ${a.role ?? ""}`.toLowerCase().includes(hint));
@@ -66,8 +97,9 @@ function slug(text: string): string {
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 28) || "is-akisi";
 }
 
-export function WorkflowPresets({ state, api, onClose, onCreated }: {
+export function WorkflowPresets({ state, api, onClose, onCreated, locale = "tr" }: {
   state: DesktopState;
+  locale?: LocalePreference;
   api: DesktopAPI;
   onClose: () => void;
   onCreated: (firstId: string) => void;
@@ -81,7 +113,8 @@ export function WorkflowPresets({ state, api, onClose, onCreated }: {
   const [error, setError] = useState("");
 
   useEffect(() => { dialog.current?.showModal(); }, []);
-  const preset = useMemo(() => PRESETS.find((p) => p.id === presetId) ?? PRESETS[0]!, [presetId]);
+  const preset = useMemo(() => localizePreset(PRESETS.find((p) => p.id === presetId) ?? PRESETS[0]!, locale), [presetId, locale]);
+  const titleOfStep = (key: string) => preset.steps.find((step) => step.key === key)?.titlePrefix ?? key;
 
   function stepAgent(step: PresetStep, index: number): string {
     const key = `${preset.id}:${step.key}`;
@@ -128,30 +161,30 @@ export function WorkflowPresets({ state, api, onClose, onCreated }: {
     onCancel={(event) => { if (saving) event.preventDefault(); else onClose(); }}>
     <header className="review-header">
       <div>
-        <div className="eyebrow">İş akışı şablonları</div>
-        <h2 id="preset-title">Hazır çoklu ajan zinciri başlat</h2>
+        <div className="eyebrow">{t(locale, "presets.eyebrow")}</div>
+        <h2 id="preset-title">{t(locale, "presets.title")}</h2>
       </div>
       <div className="dialog-close-wrap">
         <kbd className="esc-hint" aria-hidden>ESC</kbd>
-        <button className="icon-button" disabled={saving} aria-label="Şablon penceresini kapat" onClick={onClose}>×</button>
+        <button className="icon-button" disabled={saving} aria-label={t(locale, "presets.close")} onClick={onClose}>×</button>
       </div>
     </header>
     <form onSubmit={(e) => void apply(e)}>
       <div className="review-content">
         {error && <p className="file-error" role="alert">{error}</p>}
-        <div className="preset-cards" role="radiogroup" aria-label="Şablon seçimi">
-          {PRESETS.map((item) => <button key={item.id} type="button" role="radio" aria-checked={item.id === preset.id}
+        <div className="preset-cards" role="radiogroup" aria-label={t(locale, "presets.choice")}>
+          {PRESETS.map((raw) => localizePreset(raw, locale)).map((item) => <button key={item.id} type="button" role="radio" aria-checked={item.id === preset.id}
             className={`preset-card ${item.id === preset.id ? "on" : ""}`} onClick={() => setPresetId(item.id)}>
             <strong>{item.name}</strong>
             <small>{item.description}</small>
           </button>)}
         </div>
-        <label className="plan-goal">Hedef / Kapsam açıklaması
+        <label className="plan-goal">{t(locale, "presets.goal")}
           <textarea required rows={3} maxLength={4000} value={goal} disabled={saving}
-            placeholder="ör. Kullanıcı ayarları sayfasına tema ve bildirim tercihleri ekle"
+            placeholder={t(locale, "presets.goalPlaceholder")}
             onChange={(e) => setGoal(e.target.value)} />
         </label>
-        <label className="plan-goal">İzinli dosya desenleri
+        <label className="plan-goal">{t(locale, "form.paths")}
           <textarea required rows={2} value={allowedText} disabled={saving}
             onChange={(e) => setAllowedText(e.target.value)} />
         </label>
@@ -160,22 +193,22 @@ export function WorkflowPresets({ state, api, onClose, onCreated }: {
             const chosenAgent = stepAgent(step, index);
             return <li key={step.key} style={laneStyle(state, chosenAgent)}>
               <div className="preset-step-row">
-                <span className="preset-step-idx">Adım {index + 1}</span>
+                <span className="preset-step-idx">{t(locale, "presets.step").replace("{n}", String(index + 1))}</span>
                 <strong>{step.titlePrefix}</strong>
-                <select aria-label={`${step.titlePrefix} ajanı`} value={chosenAgent} disabled={saving}
+                <select aria-label={t(locale, "presets.stepAgent").replace("{step}", step.titlePrefix)} value={chosenAgent} disabled={saving}
                   onChange={(e) => setAgentMap((prev) => ({ ...prev, [`${preset.id}:${step.key}`]: e.target.value }))}>
                   {state.agents.map((agent) => <option key={agent.id} value={agent.id}>@{agent.id}</option>)}
                 </select>
               </div>
-              <small>{step.instructionPrefix} {step.after?.length ? ` · Önce: ${step.after.join(", ")}` : " · Bağımsız başlar"}</small>
+              <small>{step.instructionPrefix} {step.after?.length ? t(locale, "presets.after").replace("{steps}", step.after.map(titleOfStep).join(", ")) : t(locale, "presets.independent")}</small>
             </li>;
           })}
         </ol>
       </div>
       <footer className="review-actions">
-        <button type="button" disabled={saving} onClick={onClose}>Vazgeç</button>
+        <button type="button" disabled={saving} onClick={onClose}>{t(locale, "form.cancel")}</button>
         <button type="submit" className="primary" disabled={saving || !goal.trim() || !state.agents.length}>
-          {saving ? "Oluşturuluyor…" : `Şablonu uygula (${preset.steps.length} görev)`}
+          {saving ? t(locale, "presets.creating") : t(locale, "presets.apply").replace("{n}", String(preset.steps.length))}
         </button>
       </footer>
     </form>

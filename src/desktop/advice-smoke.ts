@@ -205,6 +205,8 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
         (await wait(() => [...document.querySelectorAll('.detail-actions button')].find(e => e.textContent === 'Review changes'), 'Review changes')).click();
       }, selector: 'dialog[aria-labelledby=review-title][open]' },
       { name: 'agent center', open: () => document.querySelector('[data-testid=agent-center]').click(), selector: 'dialog[aria-labelledby=agent-center-title][open]' },
+      { name: 'plan', open: () => document.querySelector('[data-testid=plan-tasks]').click(), selector: 'dialog[aria-labelledby=plan-title][open]' },
+      { name: 'presets', open: () => document.querySelector('[data-testid=workflow-presets]').click(), selector: 'dialog[aria-labelledby=preset-title][open]' },
     ];
     for (const item of dialogs) {
       await item.open();

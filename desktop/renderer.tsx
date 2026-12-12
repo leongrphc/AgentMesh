@@ -355,9 +355,9 @@ function App() {
           setState(await api.state());
           setSelected(draft.id);
         }} />}
-      {presetsOpen && <WorkflowPresets state={state} api={api} onClose={() => setPresetsOpen(false)}
+      {presetsOpen && <WorkflowPresets locale={locale} state={state} api={api} onClose={() => setPresetsOpen(false)}
         onCreated={async (firstId) => { setPresetsOpen(false); setState(await api.state()); setSelected(firstId); }} />}
-      {planning && <PlanDialog state={state} api={api} onClose={() => setPlanning(false)}
+      {planning && <PlanDialog locale={locale} state={state} api={api} onClose={() => setPlanning(false)}
         onCreated={async (id) => { setPlanning(false); setState(await api.state()); setSelected(id); }} />}
       {agentCenter && <AgentCenter locale={locale} state={state} api={api} onOpenStorage={() => setStorageOpen(true)} onClose={() => setAgentCenter(false)} />}
       {integrationOpen && <IntegrationPanel state={state} api={api} locale={locale}
