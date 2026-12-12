@@ -397,7 +397,9 @@ export class DesktopService {
    * plan the goal read-only and adds the tasks (all or nothing). Workers, when given, take the tasks the
    * planner gave to anyone else. The caller then starts the run; the manager takes it from there.
    */
-  async planGoal(goal: string, options: { managerAgentId: string; workers?: string[]; escalateAgentId?: string; maxRounds?: number; dryRun?: boolean }): Promise<TaskDraft[]> {
+  async planGoal(goal: string, options: { managerAgentId: string; workers?: string[]; escalateAgentId?: string; maxRounds?: number; dryRun?: boolean;
+    /** Model for the planned tasks (e.g. when the worker's default model is not on the account). */
+    model?: string }): Promise<TaskDraft[]> {
     if (!this.config || !this.engine) throw new Error("Önce proje açın");
     const agents = this.config.agents.map((agent) => agent.id);
     for (const id of [options.managerAgentId, ...(options.workers ?? []), ...(options.escalateAgentId ? [options.escalateAgentId] : [])]) {
@@ -408,6 +410,7 @@ export class DesktopService {
     const workers = options.workers?.length ? options.workers : undefined;
     let next = 0;
     for (const draft of drafts) if (workers && !workers.includes(draft.agentId)) draft.agentId = workers[next++ % workers.length]!;
+    if (options.model?.trim()) for (const draft of drafts) draft.model = options.model.trim();
     if (options.dryRun) return drafts;
     this.managerGoal = goal.trim();
     this.finalRounds = 0;

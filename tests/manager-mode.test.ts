@@ -167,8 +167,8 @@ test("goal: the manager plans, workers build, the manager accepts — from one c
     writeFileSync(config, JSON.stringify({ projectId: "p", repoPath: repo, agents, tasks: [] }));
     service.openConfig(config);
     await assert.rejects(service.planGoal("Ship it", { managerAgentId: "nobody" }), /nobody/);
-    const dry = await service.planGoal("Ship it", { managerAgentId: "claude", workers: ["codex"], dryRun: true });
-    assert.deepEqual(dry.map((draft) => [draft.id, draft.agentId]), [["api", "codex"], ["ui", "codex"]]);
+    const dry = await service.planGoal("Ship it", { managerAgentId: "claude", workers: ["codex"], dryRun: true, model: "gpt-x" });
+    assert.deepEqual(dry.map((draft) => [draft.id, draft.agentId, draft.model]), [["api", "codex", "gpt-x"], ["ui", "codex", "gpt-x"]]);
     assert.equal(service.state().snapshot.tasks.length, 0, "a dry run adds nothing");
 
     const drafts = await service.planGoal("Ship it", { managerAgentId: "claude", workers: ["codex"] });

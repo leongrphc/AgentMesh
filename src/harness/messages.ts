@@ -211,7 +211,7 @@ ${c.bold("Çalıştırma")}
                                   [--parallel N] [--full: onaylı işi otomatik birleştir ve uygula]
   log                           Son etkinlik  [-n 40] [--task id]
   goal "<hedef>"                Otonom: yönetici planlar, çalışanlar yapar, yönetici inceleyip kabul eder
-                                  --manager ajan [--workers a,b] [--escalate ajan] [--rounds 3] [--dry-run]
+                                  --manager ajan [--workers a,b] [--escalate ajan] [--rounds 3] [--model m] [--dry-run]
   watch                         Canlı durum panosu; salt okunur, masaüstü açıkken de çalışır  [--interval 2] [--once]
   usage                         Görev/ajan bazında süre, token, maliyet ve bütçe yüzdesi
   settings [set k=v | unset k]  Proje ayarları: test komutu, bütçe, zaman aşımı, Full Mode…
@@ -451,7 +451,7 @@ ${c.bold("Running")}
                                   [--parallel N] [--full: merge and apply approved work automatically]
   log                           Recent activity  [-n 40] [--task id]
   goal "<goal>"                 Autonomous: the manager plans, workers build, the manager reviews and accepts
-                                  --manager agent [--workers a,b] [--escalate agent] [--rounds 3] [--dry-run]
+                                  --manager agent [--workers a,b] [--escalate agent] [--rounds 3] [--model m] [--dry-run]
   watch                         Live status board; read-only, works while the desktop app runs  [--interval 2] [--once]
   usage                         Time, tokens and cost per task and agent, and budget use
   settings [set k=v | unset k]  Project settings: test command, budget, timeout, Full Mode…

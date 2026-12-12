@@ -488,7 +488,8 @@ const COMMANDS: Record<string, Handler> = {
     }
     const dryRun = has(ctx.options, "--dry-run");
     if (!ctx.json) ctx.err(c.dim(T.planning(manager)));
-    const drafts = await ctx.service!.planGoal(goal, { managerAgentId: manager, workers, escalateAgentId: escalate, maxRounds, dryRun });
+    const drafts = await ctx.service!.planGoal(goal, { managerAgentId: manager, workers, escalateAgentId: escalate, maxRounds, dryRun,
+      ...(str(ctx.options, "--model") ? { model: str(ctx.options, "--model") } : {}) });
     if (ctx.json && dryRun) return emit(ctx, { created: false, manager, tasks: drafts });
     if (ctx.json) ctx.out(JSON.stringify({ type: "plan", manager, workers, escalate, tasks: drafts }));
     if (!ctx.json) {
