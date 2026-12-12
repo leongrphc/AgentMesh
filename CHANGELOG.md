@@ -35,6 +35,7 @@ nothing here has been released yet (version `0.1.0`).
 - A cancelled or interrupted task gets a "What to do" note with the hand-off action; its next-step line no longer asks to read an error it does not have.
 - The dependency map highlights the root cause of blocked work (heavier red frame, "root" label) and draws the edges that hold tasks back dashed. Its node colors were broken (they pointed at CSS variables that no longer existed) and are fixed.
 - A blocked task's row in the sidebar names its root (`⊘ <title>`) instead of counting dependencies.
+- English UI now covers the sidebar, toolbar, task header and tabs, banners and notices, the command palette and the activity lines of domain events (the main process builds an English twin next to each line; agent output stays as the provider wrote it).
 - The next-step line, the dependency notes, the task header actions, the hand-off form, the properties panel, the task detail headings and the dependency map follow the UI language (dates too).
 - Dependencies and dependents in the task properties panel are buttons that jump to that task.
 - The next-step line under a task title says when a queued task still waits on dependencies, and a blocked task no longer asks to read an error it does not have.
@@ -61,7 +62,7 @@ nothing here has been released yet (version `0.1.0`).
 - `npm run desktop:smoke` also runs the welcome smoke: recent projects (a missing folder is marked and removed) and a local fixture task failing on a usage limit, checking the "What to do" note and its hand-off action; screenshots `dist/desktop-welcome-recent.png`, `dist/desktop-error-advice.png` and its light-theme twin `dist/desktop-error-advice-light.png`; it also requeues the failed task from the error filter and the palette.
 - A test guards the CLI dictionaries: English texts carry no Turkish letters, no text is empty, both languages have the same keys.
 - A test fails when the desktop UI reads a CSS variable that no stylesheet or inline style defines.
-- The welcome smoke switches the UI to English and checks the task detail, properties and actions for leftover Turkish (`dist/desktop-task-en.png`).
+- The welcome smoke switches the UI to English and checks the sidebar, toolbar, task header, banners, task detail (recent activity included) and properties for leftover Turkish (`dist/desktop-task-en.png`); it switches back through the English palette.
 - A test guards the desktop dictionary the same way (English without Turkish letters except the language name, matching `{placeholders}`).
 - The welcome smoke also walks blocked, waiting and cancelled fixture tasks (notes, "Go to task", property links, sidebar root) and saves the dependency map with a blocked chain as `dist/desktop-dag-blocked.png`.
 - GitHub Actions CI on Windows and Ubuntu: typecheck, tests and the mock demo (no real providers, no Electron download).
@@ -71,6 +72,7 @@ nothing here has been released yet (version `0.1.0`).
 - `docs/architecture.md` lists the actions the CLI and the desktop app share through `DesktopService`, and the `--json` error contract.
 - `docs/architecture.md` also lists the pure core helpers both sides call (`provider-errors`, `budget`, `task-deps`).
 - README features: why a task waits and what blocks it.
+- `docs/architecture.md` explains the UI language layer (desktop dictionary, English event lines, CLI messages) and the tests that guard it.
 - `docs/cli.md` troubleshooting table: project lock, missing repository, login, limits, missing CLI, timeouts, PATH, completion, language.
 
 ## Phase 1 (until 2026-12-12)
