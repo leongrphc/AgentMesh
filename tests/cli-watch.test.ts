@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runCli } from "../src/harness/cli.js";
@@ -60,5 +60,33 @@ test("watch shows the board read-only while another process holds the project op
     const missing = await cli("en", "--dir", fresh, "--data", data, "watch", "--once");
     assert.equal(missing.code, 2);
     assert.match(missing.err, /No AgentMesh project for this folder/);
+  } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+});
+
+test("task id completion is read-only and export refuses to overwrite without --force", async () => {
+  const root = mkdtempSync(join(tmpdir(), "agentmesh-ids-"));
+  const project = join(root, "project"), data = join(root, "data");
+  try {
+    mkdirSync(project);
+    writeFileSync(join(project, "a.txt"), "a\n");
+    const base = ["--dir", project, "--data", data];
+    await cli("tr", ...base, "init");
+    rmSync(data, { recursive: true, force: true });
+    // A TAB in a repository without a project must not create one.
+    assert.equal((await cli("tr", ...base, "__ids")).out, "");
+    assert.equal(existsSync(data), false);
+
+    await cli("tr", ...base, "task", "add", "Model", "--id", "model");
+    const desktop = new SqliteJournal(join(data, "repos", repositoryKey(realpathSync(project)), "events.sqlite"));
+    try { assert.equal((await cli("tr", ...base, "__ids")).out, "model", "works while another process holds the lock"); }
+    finally { desktop.close(); }
+
+    writeFileSync(join(project, "plan.json"), "keep me\n");
+    const refused = await cli("en", ...base, "export", "-o", "plan.json");
+    assert.equal(refused.code, 2);
+    assert.match(refused.err, /already exists/);
+    assert.equal(readFileSync(join(project, "plan.json"), "utf8"), "keep me\n");
+    assert.equal((await cli("en", ...base, "export", "-o", "plan.json", "--force")).code, 0);
+    assert.match(readFileSync(join(project, "plan.json"), "utf8"), /agentmesh-tasks/);
   } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });

@@ -156,6 +156,11 @@ export async function runCli(argv: readonly string[], io: CliIO = { out: (text =
   }
 }
 
+/** Activity line in the CLI language: domain events carry an English twin. */
+function localText(event: { text: string; textEn?: string }): string {
+  return currentLang() === "en" && event.textEn ? event.textEn : event.text;
+}
+
 /** One read-only look at the journal: replay without recovery, then close so the writer is never held up. */
 function watchFrame(path: string, projectId: string) {
   const journal = SqliteJournal.openReadOnly(path);
@@ -491,7 +496,7 @@ const COMMANDS: Record<string, Handler> = {
         if (ctx.json) { ctx.out(JSON.stringify({ type: "activity", ...event })); continue; }
         const tag = event.kind === "error" ? c.red(event.tool ?? "ERR") : event.kind === "command" ? c.yellow(event.tool ?? "CMD")
           : event.kind === "file" ? c.cyan(event.tool ?? "FILE") : event.tool ? c.magenta(event.tool) : "";
-        ctx.out(`${c.dim(time(event.at))}  ${event.taskId ? c.bold(truncate(event.taskId, 18).padEnd(18)) : " ".repeat(18)}  ${tag ? `${tag} ` : ""}${truncate(event.text.replace(/\s+/g, " "), 140)}`);
+        ctx.out(`${c.dim(time(event.at))}  ${event.taskId ? c.bold(truncate(event.taskId, 18).padEnd(18)) : " ".repeat(18)}  ${tag ? `${tag} ` : ""}${truncate(localText(event).replace(/\s+/g, " "), 140)}`);
       }
       if (keys.length) lastKey = keys[keys.length - 1];
     };
@@ -549,11 +554,25 @@ const COMMANDS: Record<string, Handler> = {
     const clear = !ctx.json && !once && process.stdout.isTTY;
     let last = "";
     let stop = false;
-    const onSigint = () => { stop = true; };
+    let wake: (() => void) | undefined;
+    const onSigint = () => { stop = true; wake?.(); };
     process.on("SIGINT", onSigint);
+    let failing = "";
     try {
       while (!stop) {
-        const frame = watchFrame(path, projectId);
+        let frame: ReturnType<typeof watchFrame>;
+        try { frame = watchFrame(path, projectId); failing = ""; }
+        catch (error) {
+          // The writer may hold the database (compaction, VACUUM) for a moment: keep the last frame and retry.
+          if (once) throw error;
+          const message = safeLog(error instanceof Error ? error.message : String(error));
+          if (message !== failing) {
+            failing = message;
+            ctx.out(ctx.json ? JSON.stringify({ type: "error", at: new Date().toISOString(), error: message }) : `  ${c.yellow("!")} ${c.dim(T.watchRetry(message))}`);
+          }
+          await new Promise<void>((done) => { wake = done; setTimeout(done, seconds * 1000); });
+          continue;
+        }
         const key = JSON.stringify([frame.lastEventId, frame.tasks.map((task) => [task.id, task.status])]);
         if (key !== last) {
           last = key;
@@ -578,7 +597,7 @@ const COMMANDS: Record<string, Handler> = {
           }
         }
         if (once) break;
-        await new Promise((done) => setTimeout(done, seconds * 1000));
+        await new Promise<void>((done) => { wake = done; setTimeout(done, seconds * 1000); });
       }
     } finally {
       process.off("SIGINT", onSigint);
@@ -593,7 +612,7 @@ const COMMANDS: Record<string, Handler> = {
     if (ctx.json) return emit(ctx, events);
     if (!events.length) { ctx.out(c.dim(T.noActivity)); return; }
     for (const event of events) {
-      ctx.out(`${c.dim(time(event.at))}  ${event.taskId ? c.bold(truncate(event.taskId, 18).padEnd(18)) : " ".repeat(18)}  ${event.kind === "error" ? c.red(event.text) : event.text.replace(/\s+/g, " ")}`);
+      ctx.out(`${c.dim(time(event.at))}  ${event.taskId ? c.bold(truncate(event.taskId, 18).padEnd(18)) : " ".repeat(18)}  ${event.kind === "error" ? c.red(localText(event)) : localText(event).replace(/\s+/g, " ")}`);
     }
   },
 
@@ -604,6 +623,7 @@ const COMMANDS: Record<string, Handler> = {
     const output = str(ctx.options, "--output");
     if (!output) { ctx.out(text.trimEnd()); return; }
     const path = resolve(ctx.dir, output);
+    if (existsSync(path) && !has(ctx.options, "--force")) throw new UsageError(T.exportExists(path));
     writeFileSync(path, text);
     if (ctx.json) return emit(ctx, { path, tasks: plan.tasks.length });
     ctx.out(`${c.green("✓")} ${T.exported(plan.tasks.length, path)}`);
@@ -848,11 +868,13 @@ const COMMANDS: Record<string, Handler> = {
   },
 
   /** Hidden: task ids one per line for shell completion; silent on any failure. */
+  /** Task ids for shell completion: read-only, so a TAB never creates a project or waits on the app's lock. */
   __ids(ctx) {
     try {
-      execFileSync("git", ["-C", ctx.dir, "rev-parse", "--verify", "HEAD"], { stdio: "ignore" });
-      ctx.service = new DesktopService(ctx.dataRoot);
-      for (const task of ctx.service.openFolder(ctx.dir).snapshot.tasks) ctx.out(task.id);
+      const root = resolveRepository(ctx.dir);
+      const path = join(ctx.dataRoot, "repos", repositoryKey(root), "events.sqlite");
+      if (!existsSync(path)) return;
+      for (const task of watchFrame(path, folderConfig(root).projectId).tasks) ctx.out(task.id);
     } catch { /* completion must never print errors */ }
   },
 
@@ -867,7 +889,7 @@ const COMMANDS: Record<string, Handler> = {
       service.subscribe((current) => {
         for (const event of current.events.slice(printed)) {
           if (ctx.json) ctx.out(JSON.stringify({ type: "activity", ...event }));
-          else ctx.out(`${c.dim(time(event.at))}  ${event.taskId ? c.bold(truncate(event.taskId, 14).padEnd(14)) : " ".repeat(14)}  ${truncate(event.text.replace(/\s+/g, " "), 120)}`);
+          else ctx.out(`${c.dim(time(event.at))}  ${event.taskId ? c.bold(truncate(event.taskId, 14).padEnd(14)) : " ".repeat(14)}  ${truncate(localText(event).replace(/\s+/g, " "), 120)}`);
         }
         printed = current.events.length;
         for (const request of current.permissions) service.decidePermission(request.id, request.executionId, request.digest, "allow_once");

@@ -78,9 +78,11 @@ export function planImport(file: PlanFile, existingIds: readonly string[], agent
   const inFile = new Set(file.tasks.map((task) => task.id));
   for (const task of file.tasks) {
     if (!taken.has(task.id)) { taken.add(task.id); continue; }
+    // Keep renamed ids within the 80-character id limit.
+    const withSuffix = (n: number) => `${task.id.slice(0, 80 - String(n).length - 1)}-${n}`;
     let n = 2;
-    while (taken.has(`${task.id}-${n}`) || inFile.has(`${task.id}-${n}`)) n += 1;
-    renamed[task.id] = `${task.id}-${n}`;
+    while (taken.has(withSuffix(n)) || inFile.has(withSuffix(n))) n += 1;
+    renamed[task.id] = withSuffix(n);
     taken.add(renamed[task.id]!);
   }
   const mapId = (id: string) => renamed[id] ?? id;
