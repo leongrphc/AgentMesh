@@ -10,6 +10,8 @@ nothing here has been released yet (version `0.1.0`).
 
 ### CLI
 - `agentmesh status` suggests `agentmesh task retry --failed` when two or more tasks failed or are blocked.
+- `agentmesh tasks --status failed,blocked` keeps only the given statuses (also in `--json`).
+- `agentmesh task show` prints each dependency with its status and, for a queued task, which ones it still waits on (`dependsOnStatus` in `--json`).
 - `agentmesh completion powershell|bash|zsh`: completion for commands, subcommands, flags and live task ids (hidden `agentmesh __ids`); `settings set` completes `key=` (and `true`/`false` for boolean settings), `settings get|unset` the keys, `import`/`--file`/`--output` file paths.
 - `agentmesh doctor` also shows which CLI build runs (tsx sources or `dist/cli.mjs`) and which desktop app `agentmesh ui` would open.
 - English output: `--lang tr|en`, `AGENTMESH_LANG`, then `LC_ALL`/`LANG` and the system locale. Every CLI string lives in `src/harness/messages.ts`.
@@ -32,6 +34,7 @@ nothing here has been released yet (version `0.1.0`).
 - "Export plan…" / "Import plan…" in the command palette.
 - The failed-task hint carries one action: hand off on quota, open the agent center otherwise. Hint and action follow the UI language.
 - "Requeue failed tasks" in the command palette and as a button under the "Error" task filter; the CLI's `task retry --failed` uses the same `DesktopService.retryFailed()`.
+- Arrow keys (↑/↓, Home/End) move through the task list while a task row has focus; listed in the `?` help.
 - Task properties keep long branch, model and dependency names on one line with the full value in a tooltip.
 - Accessibility: muted text and light-theme status colors reach WCAG AA (4.5:1), guarded by a test; unlabeled inputs fixed; the desktop smoke fails on controls without an accessible name.
 
@@ -41,9 +44,11 @@ nothing here has been released yet (version `0.1.0`).
 ### Tooling
 - `npm run build:cli` bundles the CLI to `dist/cli.mjs` (also on `npm pack`); `bin/agentmesh.mjs` uses it when tsx is not installed.
 - `npm run desktop:smoke` also runs the welcome smoke: recent projects (a missing folder is marked and removed) and a local fixture task failing on a usage limit, checking the "What to do" note and its hand-off action; screenshots `dist/desktop-welcome-recent.png`, `dist/desktop-error-advice.png` and its light-theme twin `dist/desktop-error-advice-light.png`; it also requeues the failed task from the error filter and the palette.
+- A test guards the CLI dictionaries: English texts carry no Turkish letters, no text is empty, both languages have the same keys.
 - GitHub Actions CI on Windows and Ubuntu: typecheck, tests and the mock demo (no real providers, no Electron download).
 
 ### Docs
+- README documents the `--json` error contract and exit codes.
 - `docs/cli.md` troubleshooting table: project lock, missing repository, login, limits, missing CLI, timeouts, PATH, completion, language.
 
 ## Phase 1 (until 2026-12-12)
