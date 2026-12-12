@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TaskRecord, TaskStatus } from "../src/core/contracts.js";
 import type { DesktopState } from "../src/desktop/contracts.js";
-import { STATUS_LABEL } from "./status.js";
+import { t } from "./i18n.js";
+import type { LocalePreference } from "./preferences.js";
 import { blockedChains } from "./dag-model.js";
 import "./styles/dialogs.css";
 
@@ -16,8 +17,9 @@ const STATUS_COLOR: Record<TaskStatus, string> = {
   cancelled: "var(--st-cancel)",
 };
 
-export function DagView({ state, selectedId, onSelect, onClose }: {
+export function DagView({ state, selectedId, onSelect, onClose, locale = "tr" }: {
   state: DesktopState;
+  locale?: LocalePreference;
   selectedId?: string;
   onSelect: (id: string) => void;
   onClose: () => void;
@@ -60,25 +62,25 @@ export function DagView({ state, selectedId, onSelect, onClose }: {
   return <dialog className="review-dialog dag-dialog" ref={dialog} aria-labelledby="dag-title" onCancel={onClose}>
     <header className="review-header">
       <div>
-        <div className="eyebrow">Bağımlılık haritası</div>
-        <h2 id="dag-title">Görev akış grafiği ({tasks.length})</h2>
+        <div className="eyebrow">{t(locale, "dag.eyebrow")}</div>
+        <h2 id="dag-title">{t(locale, "dag.title").replace("{n}", String(tasks.length))}</h2>
       </div>
       <div className="dialog-close-wrap">
-        <div className="dag-zoom" role="group" aria-label="Yakınlaştırma">
+        <div className="dag-zoom" role="group" aria-label={t(locale, "dag.zoom")}>
           {[0.75, 1, 1.25, 1.5].map((z) => <button key={z} type="button" className={`small ${zoom === z ? "primary" : ""}`}
             onClick={() => setZoom(z)}>{Math.round(z * 100)}%</button>)}
         </div>
         <kbd className="esc-hint" aria-hidden>ESC</kbd>
-        <button className="icon-button" aria-label="Haritayı kapat" onClick={onClose}>×</button>
+        <button className="icon-button" aria-label={t(locale, "dag.close")} onClick={onClose}>×</button>
       </div>
     </header>
     <div className="review-content dag-canvas">
-      {!tasks.length ? <p className="empty">Gösterilecek görev yok.</p> : <svg
+      {!tasks.length ? <p className="empty">{t(locale, "dag.empty")}</p> : <svg
         className="dag-svg"
         width={Math.round(layout.width * zoom)}
         height={Math.round(layout.height * zoom)}
         viewBox={`0 0 ${layout.width} ${layout.height}`}
-        role="group" aria-label="Etkileşimli görev bağımlılık haritası">
+        role="group" aria-label={t(locale, "dag.canvas")}>
         {tasks.flatMap((task) => task.dependsOn.filter((id) => layout.pos.has(id)).map((parent) => {
           const a = layout.pos.get(parent)!;
           const b = layout.pos.get(task.id)!;
@@ -93,27 +95,27 @@ export function DagView({ state, selectedId, onSelect, onClose }: {
           const linked = activeTask && (activeTask.dependsOn.includes(task.id) || task.dependsOn.includes(activeTask.id));
           return <g key={task.id} transform={`translate(${p.x},${p.y})`} tabIndex={0} role="button"
             className={`dag-node ${selected ? "selected" : ""} ${linked ? "linked" : ""} ${chains.roots.has(task.id) ? "root-cause" : ""}`}
-            aria-label={`${task.title} · ${STATUS_LABEL[task.status]}${chains.roots.has(task.id) ? " · engelleyen kök" : ""}`}
+            aria-label={`${task.title} · ${t(locale, `task.${task.status}`)}${chains.roots.has(task.id) ? ` · ${t(locale, "dag.rootLabel")}` : ""}`}
             onClick={() => setFocusId(task.id)}
             onDoubleClick={() => { onSelect(task.id); onClose(); }}
             onKeyDown={(e) => { if (e.key === "Enter") { onSelect(task.id); onClose(); } }}>
             <rect width={200} height={56} rx={5} style={{ stroke: STATUS_COLOR[task.status] }} />
             <circle cx={14} cy={18} r={4} className={task.status === "running" ? "dag-pulse" : ""} style={{ fill: STATUS_COLOR[task.status] }} />
             <text x={24} y={22} className="dag-title">{task.title.length > 22 ? `${task.title.slice(0, 20)}…` : task.title}</text>
-            <text x={12} y={42} className="dag-sub">@{task.agentId} · {STATUS_LABEL[task.status]}{chains.roots.has(task.id) ? " · kök" : ""}</text>
+            <text x={12} y={42} className="dag-sub">@{task.agentId} · {t(locale, `task.${task.status}`)}{chains.roots.has(task.id) ? ` · ${t(locale, "dag.root")}` : ""}</text>
           </g>;
         })}
       </svg>}
     </div>
     <footer className="review-actions dag-foot">
       {activeTask ? <>
-        <span className={`status ${activeTask.status}`}>{STATUS_LABEL[activeTask.status]}</span>
+        <span className={`status ${activeTask.status}`}>{t(locale, `task.${activeTask.status}`)}</span>
         <strong>{activeTask.title}</strong>
         <code className="agent-token">@{activeTask.agentId}</code>
-        <small>{activeTask.dependsOn.length ? `Önce: ${activeTask.dependsOn.join(", ")}` : "Bağımsız"}</small>
+        <small>{activeTask.dependsOn.length ? t(locale, "dag.after").replace("{ids}", activeTask.dependsOn.join(", ")) : t(locale, "props.independent")}</small>
       </> : null}
       <span className="review-actions-spacer" />
-      {activeTask && <button type="button" className="primary" onClick={() => { onSelect(activeTask.id); onClose(); }}>Görevi seç ve incele</button>}
+      {activeTask && <button type="button" className="primary" onClick={() => { onSelect(activeTask.id); onClose(); }}>{t(locale, "dag.select")}</button>}
     </footer>
   </dialog>;
 }

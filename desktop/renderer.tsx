@@ -362,7 +362,7 @@ function App() {
         onChanged={async () => setState(await api.state())} onClose={() => setIntegrationOpen(false)} />}
       {storageOpen && <StoragePanel state={state} api={api}
         onChanged={async () => setState(await api.state())} onClose={() => setStorageOpen(false)} />}
-      {dagOpen && <DagView state={state} selectedId={task?.id} onSelect={select} onClose={() => setDagOpen(false)} />}
+      {dagOpen && <DagView state={state} selectedId={task?.id} onSelect={select} onClose={() => setDagOpen(false)} locale={locale} />}
       {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
       {prefsOpen && <PreferencesDialog prefs={prefs} onChange={updatePrefs} onClose={() => setPrefsOpen(false)} />}
       {paletteMode && <CommandPalette state={state} api={api} taskId={task?.id} initialMode={paletteMode}
