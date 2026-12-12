@@ -91,7 +91,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 40. Masaüstü: komut paletinde ve "Hata" filtresinde "Başarısızları yeniden sırala" — mantık `DesktopService.retryFailed()`'e taşınsın, CLI `task retry --failed` de onu kullansın; servis testi + smoke'ta palet komutu görünürlüğü.
 - [x] 41. CLI `status`: birden çok başarısız/engellenmiş görev varsa sonraki adım ipucu `agentmesh task retry --failed` (tr/en) + test.
 - [x] 42. Masaüstü açık tema görsel denetimi: welcome smoke'ta tema `light` iken "Ne yapmalı" notu ve özellikler paneli ekran görüntüsü (dist/desktop-error-advice-light.png); kontrast sorunlarını düzelt.
-- [ ] 43. CLI `--json` hata çıktısı: `--json` verildiğinde hatalar stderr'e `{"error": "...", "code": 1|2}` olarak; mevcut davranışı incele, scriptler için tutarlı yap; docs + test.
+- [x] 43. CLI `--json` hata çıktısı: `--json` verildiğinde hatalar stderr'e `{"error": "...", "code": 1|2}` olarak; mevcut davranışı incele, scriptler için tutarlı yap; docs + test.
 
 ## Açık sorular
 
@@ -100,6 +100,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 06:20 — #43 `--json` hataları artık stderr'de tek `{error, code}` satırı (önce stdout'taydı, kodsuzdu; argüman ayrıştırma hataları JSON değildi); docs + test; 255/255. Davranış değişikliği: stdout'tan error okuyan script varsa etkilenir. Faz 2f bitti.
 
 - 2026-12-12 06:10 — #42 smoke açık tema görüntüsü dist/desktop-error-advice-light.png (yalnız kök data-theme çevrilir, tercih değişmez); görsel denetlendi: not, özellikler, devret alanı okunur, düzeltme gerekmedi (yalnız devre dışı birincil düğme soluk, WCAG muaf). Smoke yeşil.
 
@@ -157,7 +159,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T05:56:51+03:00
+Heartbeat: 2026-12-12T05:57:43+03:00
 
 ## Durum
 
