@@ -1,0 +1,163 @@
+/*
+ * AgentMesh design tokens.
+ * Calm, dense, keyboard-first. One accent colour; status colours are used only for status.
+ * Everything else in the UI derives from these variables.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* Surfaces, darkest to lightest. */
+  --bg-app: #0d0d10;
+  --bg-sidebar: #0a0a0c;
+  --bg-surface: #121216;
+  --bg-raised: #17171c;
+  --bg-overlay: #1b1b21;
+  --bg-input: #0f0f13;
+  --bg-hover: rgba(255, 255, 255, .045);
+  --bg-active: rgba(255, 255, 255, .075);
+  --bg-selected: rgba(122, 118, 255, .14);
+
+  /* Lines. */
+  --line: rgba(255, 255, 255, .065);
+  --line-strong: rgba(255, 255, 255, .11);
+  --line-focus: rgba(122, 118, 255, .65);
+
+  /* Text. */
+  --text: #ececef;
+  --text-2: #a3a3ad;
+  --text-3: #83838e;
+  --text-on-accent: #ffffff;
+
+  /* Accent: a single indigo. */
+  --accent: #7a76ff;
+  --accent-hover: #8b88ff;
+  --accent-press: #6a66f0;
+  --accent-soft: rgba(122, 118, 255, .14);
+  --accent-text: #a9a6ff;
+
+  /* Status. */
+  --st-pending: #8a8a96;
+  --st-running: #e6b450;
+  --st-review: #7a76ff;
+  --st-done: #4cc38a;
+  --st-failed: #ef6b6b;
+  --st-cancel: #83838e;
+  --ok: #4cc38a;
+  --warn: #e6b450;
+  --danger: #ef6b6b;
+  --info: #69a7f2;
+  --ok-soft: rgba(76, 195, 138, .12);
+  --warn-soft: rgba(230, 180, 80, .12);
+  --danger-soft: rgba(239, 107, 107, .12);
+  --info-soft: rgba(105, 167, 242, .12);
+
+  /* Agent lanes (identity colours for agents). */
+  --lane-1: #7a76ff;
+  --lane-2: #3fb8c9;
+  --lane-3: #d17ad4;
+  --lane-4: #e6b450;
+  --lane-5: #4cc38a;
+  --lane-6: #f08a5d;
+  --lane: var(--line-strong);
+
+  /* Type. */
+  --font: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Inter Variable", "Inter", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Code", "JetBrains Mono", "SF Mono", Consolas, monospace;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --fs-xl: 20px;
+
+  /* Space (4px grid). */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+
+  /* Shape and depth. */
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 10px;
+  --r-xl: 14px;
+  --shadow-pop: 0 0 0 1px var(--line-strong), 0 12px 32px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .3);
+  --shadow-modal: 0 0 0 1px var(--line-strong), 0 24px 80px rgba(0, 0, 0, .6);
+  --ease: cubic-bezier(.2, .7, .2, 1);
+
+  /* Layout. */
+  --sidebar-w: 264px;
+  --toolbar-h: 44px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg-app: #fbfbfc;
+    --bg-sidebar: #f4f4f6;
+    --bg-surface: #ffffff;
+    --bg-raised: #ffffff;
+    --bg-overlay: #ffffff;
+    --bg-input: #ffffff;
+    --bg-hover: rgba(15, 15, 30, .045);
+    --bg-active: rgba(15, 15, 30, .075);
+    --bg-selected: rgba(94, 90, 230, .10);
+    --line: rgba(15, 15, 30, .08);
+    --line-strong: rgba(15, 15, 30, .14);
+    --line-focus: rgba(94, 90, 230, .6);
+    --text: #18181d;
+    --text-2: #55555f;
+    --text-3: #6e6e78;
+    --accent: #5e5ae6;
+    --accent-hover: #4f4bd9;
+    --accent-press: #4541c7;
+    --accent-soft: rgba(94, 90, 230, .10);
+    --accent-text: #4f4bd9;
+    --st-running: #946510;
+    --st-done: #17804f;
+    --st-failed: #c43a3a;
+    --ok: #17804f;
+    --warn: #946510;
+    --danger: #c43a3a;
+    --info: #2f72c4;
+    --shadow-pop: 0 0 0 1px var(--line-strong), 0 12px 32px rgba(20, 20, 40, .12);
+    --shadow-modal: 0 0 0 1px var(--line-strong), 0 24px 80px rgba(20, 20, 40, .18);
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-app: #fbfbfc;
+  --bg-sidebar: #f4f4f6;
+  --bg-surface: #ffffff;
+  --bg-raised: #ffffff;
+  --bg-overlay: #ffffff;
+  --bg-input: #ffffff;
+  --bg-hover: rgba(15, 15, 30, .045);
+  --bg-active: rgba(15, 15, 30, .075);
+  --bg-selected: rgba(94, 90, 230, .10);
+  --line: rgba(15, 15, 30, .08);
+  --line-strong: rgba(15, 15, 30, .14);
+  --line-focus: rgba(94, 90, 230, .6);
+  --text: #18181d;
+  --text-2: #55555f;
+  --text-3: #6e6e78;
+  --accent: #5e5ae6;
+  --accent-hover: #4f4bd9;
+  --accent-press: #4541c7;
+  --accent-soft: rgba(94, 90, 230, .10);
+  --accent-text: #4f4bd9;
+  --st-running: #946510;
+  --st-done: #17804f;
+  --st-failed: #c43a3a;
+  --ok: #17804f;
+  --warn: #946510;
+  --danger: #c43a3a;
+  --info: #2f72c4;
+  --shadow-pop: 0 0 0 1px var(--line-strong), 0 12px 32px rgba(20, 20, 40, .12);
+  --shadow-modal: 0 0 0 1px var(--line-strong), 0 24px 80px rgba(20, 20, 40, .18);
+}

@@ -29,6 +29,100 @@ Electron Desktop (React + Monaco + xterm.js)
 
 **MVP uygulama sırası:** çekirdek, SQLite, worktree, Codex/OpenCode CLI adaptörleri, insan onaylı entegrasyon dalı, canlı CLI olay aboneliği ve iptal eklendi. Electron/React kabuğu, dar preload/IPC, Monaco dosya editörü, PTY terminalleri, Task Board, kalıcı ajan ayarları, test raporları ve diff/merge çözüm akışı çalışır. Codex App Server ve OpenCode Server izin köprüleri ile modelsiz bağlantı kontrolleri var. Claude API anahtarlı ve Antigravity headless adaptörleri de eklendi. Görev bazlı kalıcı inbox ve Codex App Server canlı mesaj teslimi eklendi; diğer native canlı bağlantılar, doğrudan API sağlayıcıları ve ileri editör işleri devam ediyor. [Teslim semantiği](messages.md). Adaptör sınırları sağlayıcı sürümlerinden bağımsız tutulur.
 
+## CLI / harness katmanı
+
+`agentmesh` CLI (`src/cli.ts` → `src/harness/`), masaüstü uygulamasının kullandığı `DesktopService`'i başsız çalıştırır:
+aynı proje verisi, journal, worktree'ler ve inceleme kuralları. CLI'de açılan klasör uygulamada görünür, tersi de.
+
+```text
+bin/agentmesh.mjs ── tsx ──> src/cli.ts
+                              ├── eski config modu (--config ...)
+                              └── src/harness/cli.ts  runCli(argv, io)
+                                    ├── messages.ts    tr/en sözlük (--lang, AGENTMESH_LANG, sistem dili)
+                                    ├── format.ts      renk, tablo, durum rozeti, süre
+                                    ├── completion.ts  powershell/bash/zsh betikleri (tek spec)
+                                    ├── usage.ts       görev/ajan kullanım özeti + bütçe yüzdesi
+                                    ├── launcher.ts    `agentmesh ui` için uygulama yolu
+                                    └── DesktopService (src/desktop/service.ts)
+                                          └── Orchestrator + SqliteJournal + WorktreeManager + adaptörler
+```
+
+- `runCli` saf bir giriş noktasıdır: argümanlar ve `out`/`err` dışarıdan verilir, çıkış kodu döner; testler süreç açmadan çağırır.
+- Her komut `--json` ile makine okunur çıktı verir; `run` ve `demo` satır başına bir JSON olayı yayar.
+  Komutu durduran hata stdout'a değil, stderr'e tek satır `{"error": "…", "code": 1|2}` olarak yazılır
+  (`code` = çıkış kodu: 2 kullanım, 1 başarısızlık); böylece stdout her zaman ayrıştırılabilir kalır.
+- Journal özel kilit alır: masaüstü aynı projeyi açıkken CLI yazamaz (ve tersi).
+- Sağlayıcı hataları `src/core/provider-errors.ts` ile sınıflanır; masaüstü görev ayrıntısı ve `task show` aynı ipucunu gösterir.
+- Ayrıntılı komut listesi: [cli.md](cli.md).
+
+### Paylaşılan eylemler
+
+Bir eylemin kuralları (doğrulama, çalışma sırasında engelleme, journal olayları) tek yerde, `DesktopService`'te durur;
+masaüstü IPC işleyicisi ve CLI komutu yalnızca onu çağırır. Yeni bir eylem eklerken mantığı önce servise koyun.
+
+| Eylem | `DesktopService` | Masaüstü | CLI |
+|---|---|---|---|
+| Başarısız/engellenmişleri yeniden sırala | `retryFailed()` | palet, "Hata" filtresi düğmesi (`mesh:retry-failed`) | `task retry --failed` |
+| Tek görevi yeniden sırala / devret | `retry()`, `reassignTask()` | görev ayrıntısı | `task retry`, `task assign` |
+| Görev ekle / düzenle / sil | `createTask()`, `updateTask()`, `deleteTask()` | görev formu | `task add\|edit\|rm` |
+| Planı dışa / içe aktar | `exportPlan()`, `importPlan()` (`plan-file.ts`) | palet, kaydet/aç dialogları | `export`, `import` |
+| Hedefi planlat | `planTasks()` | "Hedefi planlat" | `plan` |
+| Proje ayarları | `updateSettings()` (orkestratör aralık denetimi) | Proje ayarları | `settings set\|unset` (`settings.ts` ayrıştırır) |
+| İnceleme / onay | `review()`, `approve()` | inceleme ekranı | `review`, `approve` |
+
+Eylem olmayan, yalnızca durumdan türetilen bilgiler saf çekirdek yardımcılarındadır; iki arayüz aynı fonksiyonu çağırır,
+böylece CLI ve masaüstü aynı şeyi söyler:
+
+| Yardımcı | Ne hesaplar | Masaüstü | CLI |
+|---|---|---|---|
+| `src/core/provider-errors.ts` `classifyProviderError()` | hata türü (CLI yok, giriş, kota, zaman aşımı, ağ) + komut | "Ne yapmalı" notu | `task show` (`errorKind`, `errorHint`) |
+| `src/core/budget.ts` `budgetUsage()` | maliyet/token oranı, `ok` / `near` (%80) / `over` (%100) | kenar çubuğu kullanım ölçeri | `usage`, `status` bütçe satırı (`level`) |
+| `src/core/task-deps.ts` `blockingRoots()` | engelli görevin kökü (engelli zincir boyunca başarısız/iptal görev) | "Engelleyen" notu | `task show` (`blockedBy`), `tasks` `⊘`, `status` ipucu |
+| `src/core/task-deps.ts` `waitingOn()` | tamamlanmamış (ya da silinmiş) bağımlılıklar | "Başlamak için bekliyor" notu, sonraki adım cümlesi | `task show` bekleme satırı |
+
+Tablo görünümü (`src/harness/usage.ts`) ve metinler arayüzde kalır; yeni türetilmiş bilgi eklerken önce çekirdeğe koyun.
+
+### Arayüz dili (tr / en)
+
+İki arayüzün dil katmanı ayrıdır ama aynı kurallara uyar:
+
+- **Masaüstü:** her görünür metin, `title` ve `aria-label` `desktop/i18n.ts` sözlüğündedir (`TR` ve onun anahtarlarıyla
+  tiplenmiş `EN`). Bileşen `locale` prop'u alır ve `t(locale, "alan.anahtar")` çağırır; anahtarlar alana göre önekli
+  (`side.*`, `props.*`, `cmd.*`, `banner.*`, `task.<durum>` …). Değişken parça `{n}`, `{title}` gibi yer tutucuyla yazılır
+  ve `.replace()` ile doldurulur; tarih/saat `locale === "en" ? "en-US" : "tr-TR"`.
+- **Olay satırları:** journal metin değil olay saklar. Ana süreç (`src/desktop/event-text.ts`) alan olayları için Türkçe
+  `text` yanında İngilizce `textEn` üretir; renderer `activityText(event, locale)` ile seçer. Ajan çıktı satırları
+  sağlayıcıdan geldiği için tek dildedir.
+- **CLI:** `src/harness/messages.ts` (`--lang`, `AGENTMESH_LANG`, sistem dili); ayrıntı [cli.md](cli.md).
+- **Koruma:** `tests/desktop-i18n-dict.test.ts` ve `tests/preferences-i18n.test.ts` (anahtarlar eşit, boş yok, EN'de Türkçe
+  harf yok, yer tutucular eşleşir), `tests/event-text-i18n.test.ts` (her olay etiketinin İngilizce eşi), `tests/messages-dict.test.ts`
+  (CLI). `npm run desktop:smoke` dili tercihlerden İngilizceye çevirip kenar çubuğu, araç çubuğu, görev başlığı, şeritler,
+  ayrıntı ve özelliklerde Türkçe harf arar (`dist/desktop-task-en.png`).
+
+Yeni metin eklerken: anahtarı iki sözlüğe birlikte ekleyin; testler eksik ya da Türkçe kalmış İngilizceyi yakalar.
+
+## Yönetici modu
+
+Saf karar mantığı `src/core/manager.ts`'te (`managerPrompt`, `parseVerdict`, `failedTestFeedback`, `nextStep`); döngü
+`DesktopService.managerPass()`'te, çünkü worktree, adaptör ve çalıştırma döngüsüne ihtiyaç duyar.
+
+- Her `start()` bitişinde ayar varsa `managerPass` çalışır: incelemedeki her görev için önce AgentMesh testleri ve kapsam
+  ihlali (yöneticiye sormadan geri gönder), sonra yönetici ajan salt okunur, konuşma kipinde (`conversationAdapter`) çağrılır.
+- Yanıtın son JSON satırı karar: `approve` → `approveTask` (entegrasyon dalı), `changes` → `requestChanges` (aynı çalışan,
+  aynı worktree). Okunamayan yanıt asla onay sayılmaz; görev kullanıcıya kalır.
+- Tur = görevin `feedback.round`'u. Sınırda bir kez `managerEscalateAgentId`'ye devir (`reassignTask`), onun da kendi
+  turları var; sonra görev "stuck" olur ve incelemede bekler. Kota/giriş/CLI hatasıyla düşen görev de yedeğe geçer.
+- Bir şey değiştiyse ve çalışabilir görev varsa `start()` yeniden çağrılır; onun bitişi bir sonraki geçişi tetikler.
+  `agentmesh run` `managerBusy` bitene kadar bekler.
+- Orkestratörde yönetici varken izinler Full Mode gibi otomatik verilir, ama Full Mode'un kalite bakmadan onaylaması
+  devre dışıdır. Projeye uygulama yalnız Full Mode da açıksa otomatiktir.
+- Her karar `task.manager.reviewed` olayıyla görevin `managerHistory`'sine yazılır; yönetici çağrılarının süre/token/maliyeti
+  `task.usage.recorded` (`role: "manager"`) ile görev toplamına ve bütçeye girer, çalıştırma sayılmaz.
+- Final kontrol (`managerFinal`): tüm görevler kabul edilince entegrasyon diff'i (`WorktreeManager.integrationDiff`) ve hedef
+  yöneticiye verilir; `parseFinal` → rapor ya da en çok 3 ek görev, en çok 2 final turu.
+- `planGoal` (CLI `goal`): yönetici ayarlarını yazar, yöneticiye planlatır, görevleri ya hep ya hiç ekler.
+- Testler sağlayıcı çağırmaz: `DesktopService` `adapters` seçeneği betikli çalışanlar, `conversation` (planlama + inceleme) ya da `managerJudge` sahte yönetici alır.
+
 ## Neden Electron?
 
 Windows'ta Codex/OpenCode CLI süreçlerini çalıştırmak, PTY sunmak, Node SDK'larını kullanmak ve Monaco editörü sunmak doğal bir eşleşme. Electron main process arka plan servisinden ayrılır; renderer'a doğrudan shell veya API anahtarı erişimi verilmez. Tauri gelecekte alternatif olarak değerlendirilebilir.

@@ -1,24 +1,61 @@
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, lstatSync, realpathSync, unlinkSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import type { DomainEvent, StoredEvent, ContextConflict, MessageDelivery } from "./contracts.js";
 import type { EventStore, StoredMessageReference } from "./journal.js";
 import { fingerprintEvents, verifyJournalArchive } from "./journal-archive.js";
 
+/** Who holds a project's journal: the desktop app (Electron) or a command-line process. */
+export type LockOwner = "desktop" | "cli";
+
+/** Another live process holds the journal lock; carries enough to tell the user what to close. */
+export class JournalLockedError extends Error {
+  constructor(readonly pid: number, readonly owner: LockOwner | undefined, readonly lockPath: string) {
+    super(owner === "desktop"
+      ? `Bu proje masaüstü uygulamasında açık (PID ${pid}). Önce uygulamayı kapatın ya da işi orada sürdürün.`
+      : owner === "cli"
+        ? `Bu proje başka bir agentmesh komutunda açık (PID ${pid}). O bitince yeniden deneyin.`
+        : `Bu proje başka bir AgentMesh işleminde açık (PID ${pid}). Önce onu kapatın. Kilit: ${lockPath}`);
+    this.name = "JournalLockedError";
+  }
+}
+
+/** Electron reports process.versions.electron; the packaged app is AgentMesh.exe. */
+export function currentLockOwner(): LockOwner {
+  return process.versions.electron || /agentmesh/i.test(basename(process.execPath)) ? "desktop" : "cli";
+}
+
 /** Single-writer SQLite journal. A lock file prevents two orchestration processes writing concurrently. */
 export class SqliteJournal implements EventStore {
   private readonly db: DatabaseSync;
   private readonly lockPath: string;
-  private readonly lockFd: number;
+  /** Undefined for a read-only journal, which never takes the lock. */
+  private readonly lockFd: number | undefined;
+  readonly readOnly: boolean;
   private closed = false;
   private archiveAlias?: "history0" | "history1";
   private activeScans = 0;
 
-  constructor(path: string, legacyJsonl?: string) {
-    mkdirSync(dirname(path), { recursive: true });
+  /**
+   * Opens an existing journal for reading only, next to a live writer: no lock file, no schema or
+   * migration step, and every write throws. WAL lets it see what the writer commits.
+   */
+  static openReadOnly(path: string): SqliteJournal {
+    return new SqliteJournal(path, undefined, true);
+  }
+
+  constructor(path: string, legacyJsonl?: string, readOnly = false) {
+    this.readOnly = readOnly;
     this.lockPath = `${path}.lock`;
+    if (readOnly) {
+      if (!existsSync(path)) throw new Error(`Journal bulunamadı: ${path}`);
+      this.lockFd = undefined;
+      this.db = this.openReader(path);
+      return;
+    }
+    mkdirSync(dirname(path), { recursive: true });
     this.lockFd = this.acquireLock();
     let opened: DatabaseSync | undefined;
     try {
@@ -76,6 +113,38 @@ export class SqliteJournal implements EventStore {
       rmSync(this.lockPath, { force: true });
       throw error;
     }
+  }
+
+  /** Read-only connection: checks the schema a writer left behind instead of creating it. */
+  private openReader(path: string): DatabaseSync {
+    const db = new DatabaseSync(path, { readOnly: true });
+    try {
+      db.exec("PRAGMA busy_timeout=5000;");
+      const version = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+      const tables = new Set((db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map((row) => row.name));
+      if (version < 2 || version > 3 || !tables.has("events") || !tables.has("journal_archive") || !tables.has("replay_checkpoint")) {
+        throw new Error("Journal şeması salt-okunur açmak için eski ya da tanınmıyor; projeyi bir kez uygulamayla ya da agentmesh status ile açın");
+      }
+      const link = db.prepare("SELECT path, digest, through_sequence, event_count FROM journal_archive WHERE id = 1").get() as
+        { path: string; digest: string; through_sequence: number; event_count: number } | undefined;
+      if (version === 3 && !link) throw new Error("Arşiv bağlantısı eksik; journal açılamadı");
+      if (link) {
+        const verified = verifyJournalArchive(link.path);
+        if (verified.digest !== link.digest || verified.lastSequence !== link.through_sequence || verified.eventCount !== link.event_count) throw new Error("Bağlı arşiv doğrulanamadı");
+        db.prepare("ATTACH DATABASE ? AS history0").run(pathToFileURL(resolve(link.path)).href + "?mode=ro");
+        db.exec(`CREATE TEMP VIEW events AS SELECT sequence, id, at, project_id, payload FROM history0.events
+          UNION ALL SELECT sequence, id, at, project_id, payload FROM main.events;`);
+        this.archiveAlias = "history0";
+      }
+      return db;
+    } catch (error) {
+      try { db.close(); } catch { /* Preserve the original error. */ }
+      throw error;
+    }
+  }
+
+  private assertWritable() {
+    if (this.readOnly) throw new Error("Journal salt-okunur açıldı; yazılamaz");
   }
 
   all(): readonly StoredEvent[] {
@@ -215,6 +284,7 @@ export class SqliteJournal implements EventStore {
 
   saveCheckpoint(state: string, expectedSourceId: string | null) {
     this.assertOpen();
+    this.assertWritable();
     this.db.exec("BEGIN IMMEDIATE");
     try {
       const last = this.db.prepare("SELECT sequence, id FROM events ORDER BY sequence DESC LIMIT 1").get() as { sequence: number; id: string } | undefined;
@@ -294,6 +364,7 @@ export class SqliteJournal implements EventStore {
 
   appendBatch(payloads: readonly DomainEvent[]): readonly StoredEvent[] {
     this.assertOpen();
+    this.assertWritable();
     const entries: StoredEvent[] = payloads.map((payload) => ({
       id: randomUUID(), at: new Date().toISOString(), payload,
     }));
@@ -314,13 +385,16 @@ export class SqliteJournal implements EventStore {
     this.closed = true;
     try { this.db.close(); }
     finally {
-      closeSync(this.lockFd);
-      rmSync(this.lockPath, { force: true });
+      if (this.lockFd !== undefined) {
+        closeSync(this.lockFd);
+        rmSync(this.lockPath, { force: true });
+      }
     }
   }
 
   archive(destination: string) {
     this.assertOpen();
+    this.assertWritable();
     const path = resolve(destination);
     if (["", "-wal", "-shm", ".lock"].some(suffix => existsSync(path + suffix))) throw new Error("Arşiv hedefi zaten mevcut; yeni bir dosya adı kullanın");
     mkdirSync(dirname(path), { recursive: true });
@@ -354,6 +428,7 @@ export class SqliteJournal implements EventStore {
   /** Explicit lossless rotation: the verified archive becomes a required part of this journal. */
   compact(destination: string, managed = false) {
     this.assertOpen();
+    this.assertWritable();
     if (this.activeScans) throw new Error("Journal taraması bitmeden küçültme yapılamaz");
     const archive = this.archive(destination);
     if (archive.lastSequence === null) throw new Error("Boş journal küçültülemez; oluşturulan boş arşiv korunuyor");
@@ -392,6 +467,7 @@ export class SqliteJournal implements EventStore {
 
   pruneManagedArchives(directory: string, keep: number) {
     this.assertOpen();
+    this.assertWritable();
     if (!Number.isSafeInteger(keep) || keep < 1 || keep > 1000) throw new Error("Geçersiz arşiv saklama sayısı");
     if (this.activeScans) throw new Error("Journal taraması bitmeden arşiv temizlenemez");
     const rows = this.db.prepare("SELECT * FROM managed_archives ORDER BY ordinal DESC").all() as Array<{
@@ -476,17 +552,21 @@ export class SqliteJournal implements EventStore {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const fd = openSync(this.lockPath, "wx");
-        writeFileSync(fd, JSON.stringify({ pid: process.pid, created: new Date().toISOString() }));
+        writeFileSync(fd, JSON.stringify({ pid: process.pid, owner: currentLockOwner(), created: new Date().toISOString() }));
         return fd;
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
         let pid: number | undefined;
-        try { pid = (JSON.parse(readFileSync(this.lockPath, "utf8")) as { pid?: number }).pid; }
-        catch { /* broken lock is handled explicitly */ }
+        let owner: LockOwner | undefined;
+        try {
+          const lock = JSON.parse(readFileSync(this.lockPath, "utf8")) as { pid?: number; owner?: string };
+          pid = lock.pid;
+          owner = lock.owner === "desktop" || lock.owner === "cli" ? lock.owner : undefined;
+        } catch { /* broken lock is handled explicitly */ }
         if (!pid || !Number.isInteger(pid) || pid < 1) throw new Error(`SQLite kilidi incelenmeli: ${this.lockPath}`);
         try {
           process.kill(pid, 0);
-          throw new Error(`SQLite başka bir işlem tarafından kullanılıyor (PID ${pid}): ${this.lockPath}`);
+          throw new JournalLockedError(pid, owner, this.lockPath);
         } catch (processError) {
           if ((processError as NodeJS.ErrnoException).code !== "ESRCH") throw processError;
           rmSync(this.lockPath, { force: true });

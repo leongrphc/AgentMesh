@@ -23,6 +23,15 @@ export function projectOverview(root: string): string {
   return `Dosyalar (${files.length}):\n${listed || "(boş)"}${more}${readme ? `\n\nREADME başlangıcı:\n${readme}` : ""}`;
 }
 
+/** The project's own rules for agents (AGENTS.md, CLAUDE.md, CONTRIBUTING.md), clipped; empty when there are none. */
+export function projectConventions(root: string): string {
+  return ["AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md"].flatMap((name) => {
+    const path = join(root, name);
+    if (!existsSync(path)) return [];
+    try { return [`${name}:\n${readFileSync(path, "utf8").slice(0, 3000)}`]; } catch { return []; }
+  }).join("\n\n");
+}
+
 export function buildPlanPrompt(goal: string, agents: readonly AgentConfig[], overview: string, existing: readonly AgentTask[]): string {
   const agentList = agents.map((agent) => `- ${agent.id} (${agent.provider}${agent.role ? `; rol: ${agent.role}` : ""})`).join("\n");
   const existingList = existing.length ? existing.map((task) => `- ${task.id}: ${task.title}`).join("\n") : "(yok)";

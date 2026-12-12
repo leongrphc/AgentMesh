@@ -7,6 +7,8 @@ const hidden = new Set([".git", "node_modules", ".agentmesh", ".agentmesh-data",
 
 export interface WorkspaceEntry { path: string; name: string; directory: boolean }
 export interface WorkspaceFile { path: string; content: string; digest: string; writable: boolean }
+export interface WorkspaceSearchMatch { path: string; line: number; column: number; preview: string }
+export interface WorkspaceSearchResult { matches: WorkspaceSearchMatch[]; truncated: boolean; scannedFiles: number }
 
 /** Every path is relative to a verified workspace. Symlinks/junctions and ADS are excluded. */
 function checkedPath(root: string, path: string, allowMissingLeaf = false): string {
@@ -111,4 +113,87 @@ export function saveWorkspaceFile(root: string, path: string, content: string, e
   if (current.digest !== expectedDigest) throw new Error("Dosya disk üzerinde değişti; kaydetmeden önce yeniden açın");
   writeFileSync(checkedPath(root, path), content, "utf8");
   return { ...readWorkspaceFile(root, path), writable: true };
+}
+
+export function listAllWorkspaceFiles(root: string, limit = 2000): string[] {
+  const realRoot = checkedPath(root, "");
+  if (!lstatSync(realRoot).isDirectory()) throw new Error("Çalışma alanı klasörü bulunamadı");
+  const files: string[] = [];
+  const queue: Array<{ abs: string; rel: string }> = [{ abs: realRoot, rel: "" }];
+  while (queue.length && files.length < limit) {
+    const current = queue.shift()!;
+    let entries;
+    try { entries = readdirSync(current.abs, { withFileTypes: true }); }
+    catch { continue; }
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      if (files.length >= limit) break;
+      if (entry.isSymbolicLink() || hidden.has(entry.name.toLowerCase())) continue;
+      const rel = current.rel ? `${current.rel}/${entry.name}` : entry.name;
+      const abs = join(current.abs, entry.name);
+      if (entry.isDirectory()) queue.push({ abs, rel });
+      else if (entry.isFile()) files.push(rel);
+    }
+  }
+  return files.sort();
+}
+
+export function searchWorkspace(
+  root: string,
+  query: string,
+  options?: { regex?: boolean; caseSensitive?: boolean; maxMatches?: number },
+): WorkspaceSearchResult {
+  if (typeof query !== "string" || !query.length || query.length > 500) {
+    throw new Error("Arama ifadesi 1–500 karakter olmalı");
+  }
+  const regexMode = !!options?.regex;
+  const caseSensitive = !!options?.caseSensitive;
+  const cap = Math.min(Math.max(1, options?.maxMatches ?? 200), 300);
+  let pattern: RegExp | undefined;
+  if (regexMode) {
+    try { pattern = new RegExp(query, caseSensitive ? "" : "i"); }
+    catch { throw new Error("Geçersiz düzenli ifade"); }
+  }
+  const needle = caseSensitive ? query : query.toLowerCase();
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  const files = listAllWorkspaceFiles(root, 2000);
+  const matches: WorkspaceSearchMatch[] = [];
+  let scannedFiles = 0;
+  let truncated = false;
+
+  for (const rel of files) {
+    if (matches.length >= cap) { truncated = true; break; }
+    let full: string;
+    try { full = checkedPath(root, rel); }
+    catch { continue; }
+    let data: Buffer;
+    try {
+      const stat = lstatSync(full);
+      if (!stat.isFile() || stat.size > maxFileBytes) continue;
+      data = readFileSync(full);
+      if (data.length > maxFileBytes || data.includes(0)) continue;
+    } catch { continue; }
+    let text: string;
+    try { text = decoder.decode(data); }
+    catch { continue; }
+    scannedFiles++;
+    const lines = text.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const lineText = lines[i]!;
+      let col = -1;
+      if (pattern) {
+        const hit = pattern.exec(lineText);
+        if (hit) col = hit.index + 1;
+      } else {
+        const hay = caseSensitive ? lineText : lineText.toLowerCase();
+        const idx = hay.indexOf(needle);
+        if (idx !== -1) col = idx + 1;
+      }
+      if (col === -1) continue;
+      if (matches.length >= cap) { truncated = true; break; }
+      matches.push({ path: rel, line: i + 1, column: col, preview: lineText.trim().slice(0, 200) });
+    }
+    if (truncated) break;
+  }
+  return { matches, truncated, scannedFiles };
 }

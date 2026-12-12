@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join, parse } from "node:path";
+import { join, parse, sep } from "node:path";
 import { test } from "node:test";
 import { DesktopService } from "../src/desktop/service.js";
-import { folderConfig, prepareRepository, readRecent, rememberRecent, resolveRepository, unsafeRepositoryRoot } from "../src/desktop/folder-project.js";
+import { commitWorkingChanges, folderConfig, hasUncommittedChanges, looksSecret, prepareRepository, readRecent, rememberRecent, resolveRepository, unsafeRepositoryRoot } from "../src/desktop/folder-project.js";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
 const commit = (cwd: string) => git(cwd, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init");
@@ -28,11 +28,13 @@ test("folder opening explains missing repositories and missing commits", () => {
 });
 
 test("folder config is stable per repository and starts with Claude and Codex agents and no tasks", () => {
-  const a = folderConfig("C:\\work\\Shop App");
-  assert.equal(a.projectId, folderConfig("C:\\work\\Shop App").projectId);
+  // Native separators, so basename() finds "Shop App" on Windows and Linux alike.
+  const work = join(sep, "work", "Shop App"), other = join(sep, "other", "Shop App");
+  const a = folderConfig(work);
+  assert.equal(a.projectId, folderConfig(work).projectId);
   assert.match(a.projectId, /^shop-app-[0-9a-f]{6}$/);
-  assert.notEqual(a.projectId, folderConfig("C:\\other\\Shop App").projectId);
-  const withProfiles = folderConfig("C:\\work\\Shop App", [{ name: "codex1", path: "C:\\p\\codex1" }, { name: "codex2", path: "C:\\p\\codex2" }]);
+  assert.notEqual(a.projectId, folderConfig(other).projectId);
+  const withProfiles = folderConfig(work, [{ name: "codex1", path: "C:\\p\\codex1" }, { name: "codex2", path: "C:\\p\\codex2" }]);
   assert.equal(withProfiles.agents.find((agent) => agent.provider === "codex")?.codexHome, "C:\\p\\codex1");
   assert.equal(withProfiles.agents.find((agent) => agent.provider === "claude")?.codexHome, undefined);
   assert.deepEqual(a.agents.map((agent) => [agent.id, agent.provider, agent.transport]), [["claude", "claude", undefined], ["codex", "codex", "app-server"]]);
@@ -157,4 +159,27 @@ test("opening a plain folder in the desktop app reports what was created", async
     assert.match(state.openNotice ?? "", /1 dosyayı ilk commit/);
     assert.equal(state.uncommittedChanges, false);
   } finally { await service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+});
+
+test("committing working changes keeps secret-looking files out and reports them", () => {
+  const root = mkdtempSync(join(tmpdir(), "mesh-commit-"));
+  try {
+    git(root, "init", "-q");
+    writeFileSync(join(root, "app.ts"), "export const a = 1;\n");
+    git(root, "add", "-A"); commit(root);
+    writeFileSync(join(root, "app.ts"), "export const a = 2;\n");
+    mkdirSync(join(root, "src"));
+    writeFileSync(join(root, "src", "new.ts"), "export {};\n");
+    writeFileSync(join(root, ".env"), "TOKEN=secret\n");
+    writeFileSync(join(root, ".env.example"), "TOKEN=\n");
+    writeFileSync(join(root, "server.pem"), "-----BEGIN-----\n");
+    const result = commitWorkingChanges(root);
+    assert.equal(result.files, 3);
+    assert.deepEqual(result.skipped.sort(), [".env", "server.pem"]);
+    const committed = git(root, "show", "--name-only", "--format=", "HEAD").trim().split(/\r?\n/).sort();
+    assert.deepEqual(committed, [".env.example", "app.ts", "src/new.ts"]);
+    assert.ok(hasUncommittedChanges(root), "skipped secrets stay untracked");
+    assert.deepEqual(commitWorkingChanges(root), { files: 0, skipped: [".env", "server.pem"] });
+    assert.ok(looksSecret("config/.env.local") && looksSecret("keys/id_ed25519") && !looksSecret(".env.example") && !looksSecret("src/env.ts"));
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

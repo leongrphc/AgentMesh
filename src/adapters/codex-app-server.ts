@@ -17,6 +17,7 @@ export class CodexAppServerAdapter implements AgentAdapter {
 
   async execute(input: AgentExecution): Promise<AgentResult> {
     let threadId = input.sessionId, turnId: string | undefined, summary = "";
+    let lastError: string | undefined;
     let ended = false;
     const usage: AgentUsage = {};
     let startingTurn = false, earlyBytes = 0;
@@ -60,6 +61,7 @@ export class CodexAppServerAdapter implements AgentAdapter {
         if (!isScoped(params)) {
           if (method !== "turn/completed" || params.threadId !== threadId || record(params.turn).id !== turnId || !turnId) return;
         }
+        if (method === "error") lastError = codexErrorText(params) ?? lastError;
         if (method === "thread/tokenUsage/updated") {
           // "last" is the latest model request only; summing it over the turn avoids counting earlier turns of a resumed thread.
           const last = record(record(params.tokenUsage).last);
@@ -78,7 +80,11 @@ export class CodexAppServerAdapter implements AgentAdapter {
           ended = true;
           const turn = record(params.turn);
           if (turn.status === "completed") finish();
-          else fail(new Error(`Codex turu tamamlanmadı: ${String(turn.status)}`));
+          else {
+            // Keep the provider's own reason (unsupported model, auth, limits): it is what the user can act on.
+            const reason = codexErrorText({ error: turn.error }) ?? lastError;
+            fail(new Error(`Codex turu tamamlanmadı: ${String(turn.status)}${reason ? ` — ${reason}` : ""}`));
+          }
         }
       },
       onRequest: async (method, params, id) => {
@@ -148,4 +154,17 @@ export class CodexAppServerAdapter implements AgentAdapter {
       return usage.inputTokens || usage.outputTokens ? { ...normalized, usage: { ...usage } } : normalized;
     } finally { ended = true; await client.close(); await unsubscribeInbox?.(); }
   }
+}
+
+/** Readable reason from a Codex `error` notification or failed turn; the message is sometimes a JSON API error. */
+function codexErrorText(params: Record<string, unknown>): string | undefined {
+  const error = params.error && typeof params.error === "object" ? params.error as Record<string, unknown> : undefined;
+  let message = typeof error?.message === "string" ? error.message : undefined;
+  if (!message) return undefined;
+  try {
+    const inner = JSON.parse(message) as { error?: { message?: unknown } };
+    if (typeof inner.error?.message === "string") message = inner.error.message;
+  } catch { /* plain text */ }
+  const details = typeof error?.additionalDetails === "string" ? error.additionalDetails : "";
+  return (details ? `${message} (${details})` : message).replace(/\s+/g, " ").slice(0, 500);
 }

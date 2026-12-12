@@ -1,4 +1,4 @@
-import type { PermissionDecision, PermissionProposal, PermissionSource } from "./permissions.js";
+import type { PermissionDecision, PermissionProposal, PermissionRule, PermissionSource } from "./permissions.js";
 import type { AgentConfig } from "./config.js";
 import type { MergeConflict } from "./worktrees.js";
 /** Provider bağımsız dahili sözleşmeler. ACP veya MCP wire formatı değildir. */
@@ -155,6 +155,44 @@ export interface ProjectSettings {
   autoContinue?: boolean;
   /** Automatically approve supported permissions, merge reviewed work and apply it to the project. */
   fullMode?: boolean;
+  /** Ordered allow/ask/deny permission rules evaluated before Full Mode. */
+  permissionRules?: PermissionRule[];
+  /** Cumulative project cost ceiling in USD; stops launching new task waves when reached. */
+  maxCostUsd?: number;
+  /** Cumulative project token ceiling; stops launching new task waves when reached. */
+  maxTokens?: number;
+  /** Per-task execution timeout in seconds. */
+  taskTimeoutSec?: number;
+  /** Optional secondary agent ID to automatically review pending_review diffs read-only. */
+  autoReviewAgentId?: string;
+  /**
+   * Manager mode: this agent reviews every finished task and accepts it or sends it back with
+   * feedback, without the user. Permissions are allowed like Full Mode; applying stays with the user.
+   */
+  managerAgentId?: string;
+  /** Change requests per task before escalation (default 3). */
+  managerMaxRounds?: number;
+  /** Agent that takes over a task the worker could not get accepted within the rounds. */
+  managerEscalateAgentId?: string;
+}
+
+/** One manager-mode decision: accepted, sent back, handed to the escalation agent, or left to the user. */
+export interface ManagerReviewRecord {
+  at: string;
+  decision: "approve" | "changes" | "escalate" | "stuck";
+  /** Worker whose result was judged. */
+  agentId: string;
+  /** Feedback sent back, or why it was escalated or left. */
+  feedback?: string;
+  /** Who decided: the manager agent, or AgentMesh itself for failed tests and out-of-scope files. */
+  by: string;
+}
+
+export interface CrossReviewRecord {
+  reviewerAgentId: string;
+  summary: string;
+  digest: string;
+  at: string;
 }
 
 export interface Project {
@@ -162,7 +200,11 @@ export interface Project {
   workspaceRoot: string;
   maxParallel?: number;
   settings?: ProjectSettings;
+  /** The manager's last final report (manager mode). */
+  managerReport?: ManagerReport;
 }
+
+export interface ManagerReport { at: string; agentId: string; text: string }
 
 export interface TaskRecord extends AgentTask {
   contextPackages?: ContextPackage[];
@@ -180,8 +222,15 @@ export interface TaskRecord extends AgentTask {
   handoff?: { from: string; at: string };
   /** Latest reviewer feedback; addressed once the agent has produced a new review. */
   feedback?: { text: string; at: string; round: number; addressed: boolean };
+  /** Read-only secondary agent review associated with the inspected diff digest. */
+  crossReview?: CrossReviewRecord;
+  /** Manager-mode decisions on this task, oldest first (last 30). */
+  managerHistory?: ManagerReviewRecord[];
   /** Totals over every run of this task, including change rounds and retries. */
-  usage?: AgentUsage & { durationMs: number; runs: number };
+  /** All runs of the task; `managerReviews` counts manager-mode reviews, whose cost is included. */
+  usage?: AgentUsage & { durationMs: number; runs: number; managerReviews?: number;
+    /** The manager's share of the totals above (manager mode). */
+    manager?: AgentUsage & { durationMs: number } };
 }
 
 export interface ContextPackage {
@@ -198,9 +247,12 @@ export type DomainEvent =
   | { type: "message.delivery"; projectId: string; delivery: MessageDelivery }
   | { type: "project.parallelism.updated"; projectId: string; maxParallel: number }
   | { type: "project.settings.updated"; projectId: string; settings: ProjectSettings }
+  | { type: "manager.report.recorded"; projectId: string; report: ManagerReport }
   | { type: "permission.requested"; projectId: string; taskId: string; executionId: string; requestId: string; provider: string; kind: "command" | "file"; digest: string; expiresAt: string }
-  | { type: "permission.resolved"; projectId: string; taskId: string; executionId: string; requestId: string; decision: PermissionDecision; source: PermissionSource }
+  | { type: "permission.resolved"; projectId: string; taskId: string; executionId: string; requestId: string; decision: PermissionDecision; source: PermissionSource; reason?: string }
   | { type: "task.created"; task: AgentTask }
+  | { type: "task.updated"; projectId: string; task: AgentTask }
+  | { type: "task.deleted"; projectId: string; taskId: string }
   | { type: "task.started"; projectId: string; taskId: string }
   | { type: "task.context.prepared"; projectId: string; taskId: string; package: ContextPackage }
   | { type: "task.completed"; projectId: string; taskId: string; summary: string; tests?: TestReport[] }
@@ -210,7 +262,7 @@ export type DomainEvent =
   | { type: "task.cancelled"; projectId: string; taskId: string }
   | { type: "task.retried"; projectId: string; taskId: string }
   | { type: "task.worktree.removed"; projectId: string; taskId: string }
-  | { type: "task.usage.recorded"; projectId: string; taskId: string; durationMs: number; usage?: AgentUsage }
+  | { type: "task.usage.recorded"; projectId: string; taskId: string; durationMs: number; usage?: AgentUsage; role?: "manager" }
   | { type: "task.changes.requested"; projectId: string; taskId: string; feedback: string; at: string }
   | { type: "task.reassigned"; projectId: string; taskId: string; agentId: string; previousAgentId: string; at: string }
   | { type: "task.session.saved"; projectId: string; taskId: string; sessionId: string }
@@ -219,6 +271,8 @@ export type DomainEvent =
   | { type: "task.merge.prepared"; projectId: string; taskId: string; baseCommit: string }
   | { type: "task.review.requested"; projectId: string; taskId: string; digest: string; result: AgentResult; testDigest?: string }
   | { type: "task.review.approved"; projectId: string; taskId: string; digest: string; commit: string }
+  | { type: "task.cross_review.recorded"; projectId: string; taskId: string; review: CrossReviewRecord }
+  | { type: "task.manager.reviewed"; projectId: string; taskId: string; review: ManagerReviewRecord }
   | { type: "context.updated"; projectId: string; fact: Fact }
   | { type: "context.conflict.created"; projectId: string; conflict: ContextConflict }
   | { type: "context.conflict.resolved"; projectId: string; conflictId: string; choice: ContextChoice; revision: number; at: string }

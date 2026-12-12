@@ -13,6 +13,7 @@ test("desktop startup stays empty when there is no recent project", async () => 
   try {
     assert.equal(service.openLastProject(), false);
     assert.equal(service.currentState(), undefined);
+    assert.deepEqual(service.recentProjects(), [], "the welcome screen can list recent projects before any project is open");
     assert.throws(() => service.state(), /Önce proje açın/);
     service.openDemo();
     assert.equal(service.currentState()?.demo, true);
@@ -105,4 +106,28 @@ test("desktop message tests serialize, cancel before model access and do not per
     assert.equal(service.state().testingProvider, undefined);
     assert.ok(!JSON.stringify(service.state()).includes("private greeting"));
   } finally { await service.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test("retryFailed queues failed and blocked tasks only, without running agents", async () => {
+  const root = mkdtempSync(join(tmpdir(), "mesh-retry-failed-"));
+  const service = new DesktopService(root);
+  try {
+    const state = service.openDemo();
+    assert.deepEqual(service.retryFailed(), [], "nothing to retry");
+    const projectId = state.snapshot.project.id;
+    await service.close();
+    // Record failures in the demo journal directly: no agent runs in tests.
+    const journal = new SqliteJournal(join(root, "demo.sqlite"));
+    try {
+      journal.append({ type: "task.failed", projectId, taskId: "backend", error: "usage limit reached" });
+      journal.append({ type: "task.failed", projectId, taskId: "frontend", error: "spawn codex ENOENT" });
+    } finally { journal.close(); }
+    const reopened = new DesktopService(root);
+    try {
+      reopened.openDemo();
+      assert.deepEqual(reopened.state().snapshot.tasks.filter((task) => task.status === "failed").map((task) => task.id), ["backend", "frontend"]);
+      assert.deepEqual(reopened.retryFailed(), ["backend", "frontend"]);
+      assert.ok(reopened.state().snapshot.tasks.every((task) => task.status === "pending"));
+    } finally { await reopened.close(); }
+  } finally { await service.close().catch(() => {}); rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });

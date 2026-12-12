@@ -1,14 +1,20 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, protocol } from "electron";
 import { resolve, relative, isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { DesktopService } from "./service.js";
+import { AlertTracker } from "./alerts.js";
+import { openArgument } from "./launch-args.js";
+import { parsePlan } from "./plan-file.js";
+import { rememberRecent } from "./folder-project.js";
 import { safeLog } from "../core/safe-log.js";
 import type { TaskDraft } from "./contracts.js";
 import type { AgentConfig } from "../core/config.js";
 import type { ProviderMessageInput } from "../adapters/provider-message.js";
 import type { MessageDraft } from "../core/contracts.js";
 import { mergeSmoke } from "./merge-smoke.js";
+import { adviceSmoke } from "./advice-smoke.js";
+import { saveShot } from "./smoke-shot.js";
 import { DEFAULT_FREE_OPENCODE_MODEL } from "../core/model-defaults.js";
 
 protocol.registerSchemesAsPrivileged([{ scheme: "agentmesh", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -18,6 +24,27 @@ const windowSmoke = process.argv.includes("--window-smoke-test");
 const nativeTuiSmoke = process.argv.includes("--opencode-tui-smoke-test");
 const editorSmokeOnly = process.argv.includes("--editor-smoke-test");
 const smoke = process.argv.includes("--smoke-test") || windowSmoke || nativeTuiSmoke || welcomeSmoke;
+/** `--open <folder>` (from `agentmesh ui`): open that project instead of the last one; falls back when it cannot be opened. */
+const openArg = openArgument(process.argv);
+function openRequested(): boolean {
+  if (!openArg) return false;
+  try { service.openFolder(openArg); return true; }
+  catch (error) { console.error(safeLog(`--open ${openArg}: ${String(error)}`)); return service.openLastProject(); }
+}
+// One window per user: a second launch (e.g. `agentmesh ui`) hands its --open folder to this one
+// instead of failing on the journal lock. Smoke runs use their own profile and skip this.
+if (!smoke && !app.requestSingleInstanceLock()) app.exit(0);
+app.on("second-instance", (_event, argv) => {
+  if (!window || window.isDestroyed()) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+  const folder = openArgument(argv);
+  if (!folder || !service) return;
+  if (service.currentState()?.busy) { console.error("--open yok sayıldı: önce çalışmayı durdurun"); return; }
+  try { window.webContents.send("mesh:changed", service.openFolder(folder)); }
+  catch (error) { console.error(safeLog(`--open ${folder}: ${String(error)}`)); }
+});
 if (smoke) {
   const smokeProfile = resolve(".agentmesh", "desktop-smoke", String(process.pid), "electron-profile");
   mkdirSync(smokeProfile, { recursive: true });
@@ -26,18 +53,20 @@ if (smoke) {
 let window: BrowserWindow | undefined;
 let service: DesktopService;
 let quitting = false;
+let notificationsEnabled = true;
 const smokeAssetRequests = new Set<string>();
 /** Per-run smoke data. scripts/run-desktop.mjs removes it after a successful run; failures keep it for debugging. */
 const smokeDataRoot = resolve(".agentmesh", "desktop-smoke", String(process.pid));
 
+
 /** Native window buttons drawn over the app's own title bar, coloured to match the active theme. */
 const titleBarOverlay = () => nativeTheme.shouldUseDarkColors
-  ? { color: "#1c202b", symbolColor: "#b5bacb", height: 40 }
-  : { color: "#ffffff", symbolColor: "#3f4555", height: 40 };
+  ? { color: "#0d0d10", symbolColor: "#a3a3ad", height: 44 }
+  : { color: "#fbfbfc", symbolColor: "#55555f", height: 44 };
 
 async function createWindow() {
   window = new BrowserWindow({ width: 1440, height: 950, minWidth: 1024, minHeight: 640,
-    show: false, backgroundColor: nativeTheme.shouldUseDarkColors ? "#171a23" : "#eef0f4", title: "AgentMesh",
+    show: false, backgroundColor: nativeTheme.shouldUseDarkColors ? "#0d0d10" : "#fbfbfc", title: "AgentMesh",
     // The renderer draws the title bar (project switcher, run controls); Windows keeps its own buttons.
     titleBarStyle: "hidden", titleBarOverlay: titleBarOverlay(),
     webPreferences: { preload: join(__dirname, "preload.cjs"), nodeIntegration: false,
@@ -45,8 +74,13 @@ async function createWindow() {
   });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   const themed = window;
-  const syncTitleBar = () => { if (!themed.isDestroyed() && process.platform !== "darwin") themed.setTitleBarOverlay(titleBarOverlay()); };
+  const syncTitleBar = () => {
+    if (themed.isDestroyed()) return;
+    themed.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#09090b" : "#e9e6de");
+    if (process.platform !== "darwin") themed.setTitleBarOverlay(titleBarOverlay());
+  };
   nativeTheme.on("updated", syncTitleBar);
+  themed.on("focus", () => { if (!themed.isDestroyed()) themed.flashFrame(false); });
   themed.once("closed", () => nativeTheme.off("updated", syncTitleBar));
   window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   window.webContents.session.setPermissionCheckHandler(() => false);
@@ -90,11 +124,35 @@ async function createWindow() {
           }, 50);
         })`);
         if (service.currentState()) throw new Error("Ana ekranda proje açık olmamalı");
+        const recent = await window.webContents.executeJavaScript("window.agentmesh.recentProjects()");
+        if (!Array.isArray(recent) || recent.length !== 2 || recent.filter((item) => item.missing).length !== 1) throw new Error("Son projeler ana ekrandan okunamadı");
+        await window.webContents.executeJavaScript(`(async () => {
+          const wait = async (find, label) => {
+            for (let i = 0; i < 200; i++) { const value = find(); if (value) return value; await new Promise(r => setTimeout(r, 50)); }
+            throw new Error('Son projeler smoke zaman aşımı: ' + label);
+          };
+          const items = await wait(() => { const list = document.querySelectorAll('.welcome-recent li'); return list.length === 2 && list; }, 'iki son proje');
+          const missing = [...items].find(e => e.classList.contains('missing'));
+          if (!missing?.textContent.includes('bulunamadı') || !missing.querySelector('button').disabled) throw new Error('Olmayan klasör işaretlenmedi');
+          await Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})));
+          await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        })()`);
+        await saveShot(window, resolve("dist", "desktop-welcome-recent.png"));
+        await window.webContents.executeJavaScript(`(async () => {
+          document.querySelector('.welcome-recent li.missing [aria-label^="Listeden kaldır"]').click();
+          for (let i = 0; i < 200; i++) {
+            if (document.querySelectorAll('.welcome-recent li').length === 1 && !document.querySelector('.welcome-recent li.missing')) return;
+            await new Promise(r => setTimeout(r, 50));
+          }
+          throw new Error('Olmayan klasör listeden kaldırılmadı');
+        })()`);
+        if (service.recentProjects().length !== 1) throw new Error("Listeden kaldırma kaydedilmedi");
         const opened = await window.webContents.executeJavaScript(`(async () => {
           const state = await window.agentmesh.openDemo();
           return state.demo;
         })()`);
         if (!opened) throw new Error("Ana ekrandan proje açılamadı");
+        await adviceSmoke(window, service);
         console.log("Ana ekran smoke testi geçti");
         await service.close(); app.exit(0); return;
       }
@@ -110,6 +168,7 @@ async function createWindow() {
       })`);
       const isolation = await window.webContents.executeJavaScript(`({ node: typeof window.require, api: typeof window.agentmesh?.start })`);
       if (isolation.node !== "undefined" || isolation.api !== "function") throw new Error("Preload izolasyonu başarısız");
+      await window.webContents.executeJavaScript(`document.querySelector('[data-testid="view-code"]').click()`);
       await window.webContents.executeJavaScript(`new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error('Monaco veya dosya ağacı açılmadı')), 10000);
         const check = setInterval(() => {
@@ -167,6 +226,7 @@ async function createWindow() {
         }
         throw new Error('Terminal kapatılamadı');
       })()`);
+      await window.webContents.executeJavaScript(`document.querySelector('[data-testid="view-overview"]').click()`);
       await window.webContents.executeJavaScript(`document.querySelector('[data-testid="start"]').click()`);
       await window.webContents.executeJavaScript(`new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error('İzin paneli açılmadı')), 10000);
@@ -177,6 +237,7 @@ async function createWindow() {
       })`);
       writeFileSync(resolve("dist", "desktop-permission.png"), (await window.capturePage()).toPNG());
       await window.webContents.executeJavaScript(`(async () => {
+        document.querySelector('[data-testid="view-activity"]').click();
         document.getElementById('tab-messages').click();
         for (let i = 0; i < 100; i++) {
           if (document.querySelector('[data-testid="project-message-form"]')) break;
@@ -203,7 +264,7 @@ async function createWindow() {
         throw new Error('Canlı inbox formu veya teslim kaydı doğrulanamadı');
       })()`);
       writeFileSync(resolve("dist", "desktop-messages.png"), (await window.capturePage()).toPNG());
-      await window.webContents.executeJavaScript(`document.getElementById('tab-events').click()`);
+      await window.webContents.executeJavaScript(`document.getElementById('tab-events').click(); document.querySelector('[data-testid="view-overview"]').click()`);
       await window.webContents.executeJavaScript(`[...document.querySelectorAll('.permission-panel button')].find((button) => button.textContent === 'Reddet').click()`);
       await window.webContents.executeJavaScript(`new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error('Demo ekranı tamamlanmadı')), 15000);
@@ -261,7 +322,7 @@ async function createWindow() {
       await window.webContents.executeJavaScript(`([...document.querySelectorAll('.task-row')].find(node => node.textContent.includes('Demo sonuçlarını doğrula'))).click()`);
       await window.webContents.executeJavaScript(`new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error('Context görev detayı açılmadı')), 5000);
-        const check = setInterval(() => { if (document.querySelector('.task-detail > code')?.textContent === 'smoke-followup') {
+        const check = setInterval(() => { if (document.querySelector('[data-testid="task-id"]')?.textContent === 'smoke-followup') {
           clearInterval(check); clearTimeout(timeout); resolve(true);
         } }, 50);
       })`);
@@ -292,7 +353,48 @@ async function createWindow() {
       })()`);
       writeFileSync(join(root, "desktop-test-reports.png"), (await window.capturePage()).toPNG());
       writeFileSync(join(root, "desktop-smoke.png"), (await window.capturePage()).toPNG());
-      await window.webContents.executeJavaScript(`document.querySelector('.file-workspace').scrollIntoView()`);
+      const unnamed = await window.webContents.executeJavaScript(`(() => {
+        const named = (el) => (el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || '').trim()
+          || (el.id && document.querySelector('label[for="' + el.id + '"]')) || el.closest('label') || el.getAttribute('aria-labelledby') || el.getAttribute('placeholder');
+        return [...document.querySelectorAll('button, [role="button"], input:not([type="hidden"]), select, textarea')]
+          .filter((el) => el.offsetParent !== null && !named(el)).map((el) => el.outerHTML.slice(0, 120));
+      })()`) as string[];
+      if (unnamed.length) throw new Error(`Erişilebilir adı olmayan denetimler: ${unnamed.join(" | ")}`);
+      await window.webContents.executeJavaScript(`new Promise((resolve, reject) => {
+        document.activeElement?.blur?.();
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true }));
+        const timeout = setTimeout(() => reject(new Error('Kısayol yardımı açılmadı')), 5000);
+        const check = setInterval(() => {
+          const dialog = document.querySelector('dialog.shortcut-dialog[open]');
+          if (!dialog) return;
+          clearInterval(check); clearTimeout(timeout);
+          if (dialog.querySelectorAll('dd kbd').length < 8) reject(new Error('Kısayol rozetleri eksik'));
+          else requestAnimationFrame(() => requestAnimationFrame(resolve));
+        }, 50);
+      })`);
+      writeFileSync(join(root, "desktop-shortcuts.png"), (await window.capturePage()).toPNG());
+      await window.webContents.executeJavaScript(`(() => { document.querySelector('dialog.shortcut-dialog [aria-label="Kapat"]').click(); })()`);
+      await window.webContents.executeJavaScript(`(async () => {
+        const rows = () => [...document.querySelectorAll('.task-list .task-row')];
+        const selectedIndex = () => rows().findIndex(row => row.classList.contains('selected'));
+        const press = async (key) => {
+          document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        };
+        const start = selectedIndex();
+        if (start < 0 || rows().length < 2) throw new Error('Klavye gezinmesi için seçili görev yok');
+        rows()[start].focus();
+        const [go, back] = start < rows().length - 1 ? ['ArrowDown', 'ArrowUp'] : ['ArrowUp', 'ArrowDown'];
+        await press(go);
+        const moved = selectedIndex();
+        if (moved === start || document.activeElement !== rows()[moved]) throw new Error('Ok tuşu görev seçimini taşımadı');
+        await press(back);
+        if (selectedIndex() !== start) throw new Error('Ok tuşu ile geri dönülemedi');
+      })()`);
+      await window.webContents.executeJavaScript(`(async () => {
+        document.querySelector('[data-testid="view-code"]').click();
+        await new Promise(resolve => { const timer = setTimeout(resolve, 400); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(); })); });
+      })()`);
       writeFileSync(join(root, "desktop-editor.png"), (await window.capturePage()).toPNG());
       await window.webContents.executeJavaScript(`document.querySelector('[data-testid="agent-center"]').click()`);
       await window.webContents.executeJavaScript(`new Promise((resolve, reject) => {
@@ -380,7 +482,7 @@ async function createWindow() {
       }
       await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Ajan merkezini kapat"]').click()`);
       await mergeSmoke(window, service);
-      console.log("Desktop smoke başarılı: sandbox, preload, Monaco, gerçek PTY ve demo görevleri doğrulandı");
+      console.log("Desktop smoke başarılı: sandbox, preload, Monaco, gerçek PTY, demo görevleri ve görev listesi klavye gezinmesi doğrulandı");
       app.quit();
     } catch (error) {
       console.error(error);
@@ -395,7 +497,8 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   service = new DesktopService(smoke ? smokeDataRoot : join(app.getPath("userData"), "projects"));
   if (smoke && !welcomeSmoke) service.openDemo();
-  else service.openLastProject();
+  if (welcomeSmoke) seedWelcomeRecent(smokeDataRoot);
+  else if (!openRequested()) service.openLastProject();
   const rendererRoot = resolve(__dirname, "../renderer");
   protocol.handle("agentmesh", (request) => {
     const url = new URL(request.url);
@@ -438,6 +541,25 @@ app.whenReady().then(async () => {
       properties: ["openFile"], filters: [{ name: "AgentMesh config", extensions: ["json"] }] });
     return result.canceled ? service.currentState() : service.openConfig(result.filePaths[0]!);
   });
+  handle("mesh:export-plan", async () => {
+    const plan = service.exportPlan();
+    const result = await dialog.showSaveDialog(window!, { title: "Planı dışa aktar", defaultPath: `${plan.project ?? "agentmesh"}-plan.json`,
+      filters: [{ name: "AgentMesh plan", extensions: ["json"] }] });
+    if (result.canceled || !result.filePath) return undefined;
+    writeFileSync(result.filePath, `${JSON.stringify(plan, null, 2)}\n`);
+    return { path: result.filePath, tasks: plan.tasks.length };
+  });
+  handle("mesh:import-plan", async () => {
+    if (service.currentState()?.busy) throw new Error("Plan içe aktarmadan önce çalışmayı durdurun");
+    const result = await dialog.showOpenDialog(window!, { title: "Plan içe aktar", properties: ["openFile"],
+      filters: [{ name: "AgentMesh plan", extensions: ["json"] }] });
+    if (result.canceled || !result.filePaths[0]) return undefined;
+    let plan;
+    try { plan = parsePlan(JSON.parse(readFileSync(result.filePaths[0], "utf8").replace(/^\uFEFF/, ""))); }
+    catch (error) { throw new Error(`Geçersiz plan dosyası: ${error instanceof Error ? error.message : String(error)}`); }
+    const imported = service.importPlan(plan);
+    return { tasks: imported.drafts.map((draft) => draft.id), renamed: imported.renamed, reassigned: imported.reassigned };
+  });
   handle("mesh:open-folder", async () => {
     if (service.currentState()?.busy) throw new Error("Proje açmadan önce çalışmayı durdurun");
     const result = await dialog.showOpenDialog(window!, { title: "Proje klasörünü seç", properties: ["openDirectory"] });
@@ -447,10 +569,29 @@ app.whenReady().then(async () => {
     if (typeof path !== "string") throw new Error("Geçersiz proje yolu");
     if (service.currentState()?.busy) throw new Error("Proje açmadan önce çalışmayı durdurun");
     // Only paths the service itself remembered can be reopened from the renderer.
-    if (!service.state().recent.some((item) => item.path === path)) throw new Error("Proje son açılanlar listesinde yok");
+    if (!service.recentProjects().some((item) => item.path === path)) throw new Error("Proje son açılanlar listesinde yok");
     return service.openFolder(path);
   });
+  handle("mesh:recent", () => service.recentProjects());
+  handle("mesh:forget-recent", (path) => {
+    if (typeof path !== "string") throw new Error("Geçersiz proje yolu");
+    return service.forgetRecent(path);
+  });
   handle("mesh:apply-integration", () => service.applyIntegration());
+  handle("mesh:commit-changes", () => service.commitChanges());
+  handle("mesh:integration-history", () => service.integrationHistory());
+  handle("mesh:revert-integration", (commit) => {
+    if (typeof commit !== "string") throw new Error("Geçersiz commit özeti");
+    return service.revertIntegrationCommit(commit);
+  });
+  handle("mesh:storage-stats", () => service.storageStats());
+  handle("mesh:clean-storage", (options) => {
+    if (!options || typeof options !== "object" || Array.isArray(options)) throw new Error("Geçersiz temizleme isteği");
+    const opts = options as { releaseWorktrees?: unknown; compactJournal?: unknown };
+    if (opts.releaseWorktrees !== undefined && typeof opts.releaseWorktrees !== "boolean") throw new Error("Geçersiz temizleme seçeneği");
+    if (opts.compactJournal !== undefined && typeof opts.compactJournal !== "boolean") throw new Error("Geçersiz temizleme seçeneği");
+    return service.cleanStorage(opts as { releaseWorktrees?: boolean; compactJournal?: boolean });
+  });
   handle("mesh:start", () => service.start());
   handle("mesh:cancel", (taskId) => {
     if (taskId !== undefined && typeof taskId !== "string") throw new Error("Geçersiz görev kimliği");
@@ -459,6 +600,11 @@ app.whenReady().then(async () => {
   handle("mesh:retry", (taskId) => {
     if (typeof taskId !== "string") throw new Error("Geçersiz görev kimliği");
     service.retry(taskId);
+  });
+  handle("mesh:retry-failed", () => service.retryFailed());
+  handle("mesh:manager-review", (taskId) => {
+    if (taskId !== undefined && typeof taskId !== "string") throw new Error("Geçersiz görev");
+    service.managerReview(taskId);
   });
   handle("mesh:settings", (settings) => service.updateSettings(settings as import("../core/contracts.js").ProjectSettings));
   handle("mesh:plan", (goal, agentId) => {
@@ -502,9 +648,27 @@ app.whenReady().then(async () => {
     service.approve(taskId, digest);
     return true;
   });
+  handle("mesh:run-cross-review", (taskId, reviewerAgentId) => {
+    if (typeof taskId !== "string" || (reviewerAgentId !== undefined && typeof reviewerAgentId !== "string")) {
+      throw new Error("Geçersiz çapraz inceleme isteği");
+    }
+    return service.runCrossReview(taskId, reviewerAgentId);
+  });
   handle("mesh:files", (taskId, path = "") => {
     if (typeof taskId !== "string" || typeof path !== "string") throw new Error("Geçersiz dosya isteği");
     return service.files(taskId, path);
+  });
+  handle("mesh:list-all-files", (taskId) => {
+    if (typeof taskId !== "string") throw new Error("Geçersiz dosya listesi isteği");
+    return service.listAllFiles(taskId);
+  });
+  handle("mesh:search-files", (taskId, query, options) => {
+    if (typeof taskId !== "string" || typeof query !== "string") throw new Error("Geçersiz arama isteği");
+    if (options !== undefined && (typeof options !== "object" || options === null || Array.isArray(options))) throw new Error("Geçersiz arama seçeneği");
+    const opts = options as { regex?: unknown; caseSensitive?: unknown } | undefined;
+    if (opts?.regex !== undefined && typeof opts.regex !== "boolean") throw new Error("Geçersiz arama seçeneği");
+    if (opts?.caseSensitive !== undefined && typeof opts.caseSensitive !== "boolean") throw new Error("Geçersiz arama seçeneği");
+    return service.searchFiles(taskId, query, opts as { regex?: boolean; caseSensitive?: boolean } | undefined);
   });
   handle("mesh:read-file", (taskId, path) => {
     if (typeof taskId !== "string" || typeof path !== "string") throw new Error("Geçersiz dosya isteği");
@@ -519,6 +683,11 @@ app.whenReady().then(async () => {
     return service.saveFile(taskId as string, path as string, content as string, digest as string);
   });
   handle("mesh:create-task", (task) => service.createTask(task as TaskDraft));
+  handle("mesh:update-task", (task) => service.updateTask(task as TaskDraft));
+  handle("mesh:delete-task", (taskId) => {
+    if (typeof taskId !== "string") throw new Error("Geçersiz görev kimliği");
+    service.deleteTask(taskId);
+  });
   handle("mesh:send-message", (message) => service.sendMessage(message as MessageDraft));
   handle("mesh:message-history", (projectId, workspaceRoot, taskId, before) => {
     if ([projectId, workspaceRoot].some(value => typeof value !== "string") || (taskId !== undefined && typeof taskId !== "string") || (before !== undefined && typeof before !== "number")) throw new Error("Geçersiz mesaj geçmişi isteği");
@@ -546,18 +715,52 @@ app.whenReady().then(async () => {
     if (typeof value !== "number") throw new Error("Geçersiz paralellik");
     service.setParallelism(value);
   });
-  handle("mesh:permission", async (requestId, executionId, digest, decision) => {
-    if ([requestId, executionId, digest].some((value) => typeof value !== "string") || !["allow_once", "deny"].includes(String(decision))) throw new Error("Geçersiz izin kararı");
+  handle("mesh:permission", async (requestId, executionId, digest, decision, reason) => {
+    if ([requestId, executionId, digest].some((value) => typeof value !== "string")
+      || !["allow_once", "deny"].includes(String(decision))
+      || (reason !== undefined && typeof reason !== "string")) throw new Error("Geçersiz izin kararı");
     const request = service.state().permissions.find((item) => item.id === requestId && item.executionId === executionId && item.digest === digest);
     if (!request) throw new Error("İzin isteği artık geçerli değil");
-    service.decidePermission(requestId as string, executionId as string, digest as string, decision as "allow_once" | "deny");
+    service.decidePermission(requestId as string, executionId as string, digest as string, decision as "allow_once" | "deny", reason as string | undefined);
   });
+  handle("mesh:set-theme", (theme) => {
+    if (theme !== "system" && theme !== "dark" && theme !== "light") throw new Error("Geçersiz tema");
+    nativeTheme.themeSource = theme;
+    if (window && !window.isDestroyed()) {
+      window.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#09090b" : "#e9e6de");
+      if (process.platform !== "darwin") window.setTitleBarOverlay(titleBarOverlay());
+    }
+  });
+  const alerts = new AlertTracker();
+  handle("mesh:set-notifications", (enabled, locale) => {
+    if (typeof enabled !== "boolean") throw new Error("Geçersiz bildirim tercihi");
+    notificationsEnabled = enabled;
+    if (locale === "tr" || locale === "en") alerts.locale = locale;
+  });
+  const pushDesktopAlert = (title: string, body: string) => {
+    if (smoke || !notificationsEnabled || !window || window.isDestroyed() || window.isFocused()) return;
+    window.flashFrame(true);
+    if (!Notification.isSupported()) return;
+    const notice = new Notification({ title, body });
+    notice.on("click", () => {
+      if (!window || window.isDestroyed()) return;
+      if (window.isMinimized()) window.restore();
+      window.focus();
+    });
+    notice.show();
+  };
   let updateTimer: ReturnType<typeof setTimeout> | undefined;
   service.subscribe(() => {
     if (updateTimer) return;
     updateTimer = setTimeout(() => {
       updateTimer = undefined;
-      if (window && !window.isDestroyed()) window.webContents.send("mesh:changed", service.state());
+      const current = service.currentState();
+      if (current) {
+        for (const alert of alerts.next({ projectId: current.snapshot.project.id, busy: current.busy, permissions: current.permissions, tasks: current.snapshot.tasks, events: current.events })) {
+          pushDesktopAlert(alert.title, alert.body);
+        }
+      }
+      if (window && !window.isDestroyed()) window.webContents.send("mesh:changed", current ?? service.state());
     }, 50);
   });
   await createWindow();
@@ -574,3 +777,11 @@ app.on("before-quit", (event) => {
   quitting = true;
   void service.close().finally(() => app.quit());
 });
+
+/** Welcome smoke: one recent folder that exists and one that is gone, in the smoke data folder only. */
+function seedWelcomeRecent(dataRoot: string) {
+  const present = join(dataRoot, "recent-fixture", "mevcut-proje");
+  mkdirSync(present, { recursive: true });
+  rememberRecent(dataRoot, join(dataRoot, "recent-fixture", "silinmis-proje"));
+  rememberRecent(dataRoot, present);
+}

@@ -47,12 +47,13 @@ export async function mergeSmoke(window: BrowserWindow, service: DesktopService)
       throw new Error('Merge smoke arayüzü zaman aşımı: ' + find.toString());
     };
     (await wait(() => [...document.querySelectorAll('.task-row')].find(e => e.textContent.includes('Smoke second')))).click();
-    await wait(() => document.querySelector('.task-detail h3')?.textContent === 'Smoke second');
+    await wait(() => document.querySelector('.task-view-title')?.textContent === 'Smoke second');
     (await wait(() => [...document.querySelectorAll('.detail-actions button')].find(e => !e.disabled && e.textContent.includes('Değişiklikleri incele')))).click();
     (await wait(() => [...document.querySelectorAll('.merge-resolution button')].find(e => !e.disabled && e.textContent.includes('Çözümü görev alanında aç')))).click();
     await wait(() => document.querySelector('.merge-file-list button'));
     document.querySelector('[aria-label="İncelemeyi kapat"]').click();
     await wait(() => !document.querySelector('.review-dialog'));
+    document.querySelector('[data-testid="view-code"]').click();
     (await wait(() => [...document.querySelectorAll('.file-tree>button')].find(e => e.textContent.trim().endsWith('src')))).click();
     await wait(() => document.querySelector('.directory-label code')?.textContent === 'src');
     const create = async (name, kind) => {
@@ -124,6 +125,7 @@ export async function mergeSmoke(window: BrowserWindow, service: DesktopService)
     if (document.documentElement.dataset.unsaved === 'true') throw new Error('Context smoke öncesinde kaydedilmemiş taslak kaldı');
     document.querySelector('[aria-label="İncelemeyi kapat"]')?.click();
     await wait(()=>!document.querySelector('.review-dialog'));
+    document.querySelector('[data-testid="view-activity"]').click();
     document.querySelector('#tab-context').click();
     await wait(()=>document.querySelector('.context-conflict'));
     if (!document.querySelector('[data-testid="start"]').disabled) throw new Error('Context kararı beklenirken başlat açık');

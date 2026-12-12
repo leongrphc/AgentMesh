@@ -26,6 +26,8 @@ Her görev kendi **Git dalında ve worktree’sinde** yürür. Bağımsız göre
 
 > **Durum: aktif geliştirme / çalışan prototip (v0.1.0).** Windows odaklıdır. Sağlayıcı desteği, izinler ve model erişimi kullanılan adaptöre ve yerel kuruluma göre değişir.
 
+**Yeni: yönetici modu.** Hedefi verin, gerisini ajanlar yapsın: `agentmesh goal "hedef" --manager claude --workers codex --escalate claude`. Yönetici planlar, çalışanlar yapar, yönetici her sonucu inceleyip beğenmediğini geri gönderir, beğendiğini kabul eder, en sonda bütün işe bakıp rapor yazar. Siz isterseniz en sonda `agentmesh report` ile bakıp projeye uygularsınız. Ayrıntı: [Yönetici modu](#yönetici-modu), [docs/manager-mode.md](docs/manager-mode.md).
+
 ### Öne çıkan özellikler
 
 - **Çoklu ajan çalışma akışı:** Farklı sağlayıcıları tek projede kullanın; görev başına ajan ve model seçin.
@@ -34,9 +36,12 @@ Her görev kendi **Git dalında ve worktree’sinde** yürür. Bağımsız göre
 - **İnceleme ve birleştirme:** Diff, SHA-256 içerik özeti, test sonuçları ve birleştirme akışı üzerinden değişiklikleri denetleyin.
 - **Ortak proje bağlamı:** Görev sonuçları, kararlar ve ajanlar arası mesajlar sonraki görevlere aktarılır.
 - **Görev devri:** Durdurulmuş veya başarısız görevi başka ajana verin; yeni ajan aynı worktree’de kalan değişikliklerden devam etsin.
+- **Neden bekliyor, ne engelliyor:** Engellenmiş görev, zinciri izleyerek asıl başarısız görevi gösterir ("Engelleyen", kenar çubuğunda `⊘`, haritada kök vurgusu); sıradaki görev hangi bağımlılıkları beklediğini söyler. Her birinden tek tıkla o göreve gidilir. CLI aynı bilgiyi `task show`, `tasks` ve `status` ipucunda verir.
 - **IDE araçları:** Dosya gezgini, Monaco editörü, terminal, ajan akışı, etkinlik paneli ve görev denetçisi.
 - **Yerel kayıt:** Görevler, olaylar ve proje bağlamı SQLite günlüğünde saklanır.
 - **İsteğe bağlı Full Mode:** Desteklenen izinleri ve değişiklik onaylarını otomatikleştirin.
+- **Klavye öncelikli:** `Ctrl K` komut paleti, `?` tüm kısayollar; pencere arka plandayken izin, inceleme, hata ve "çalışma bitti" bildirimleri.
+- **Türkçe ya da İngilizce:** Masaüstü arayüzü (bildirimler ve etkinlik satırları dahil) tercihlerdeki dil seçimine uyar; CLI `--lang tr|en`, `AGENTMESH_LANG` ya da sistem dilini kullanır. Ajanların kendi yazdıkları metin olduğu gibi kalır.
 
 ### Gereksinimler ve kurulum
 
@@ -62,7 +67,24 @@ Uygulama son projenizi yeniden açar; kayıtlı proje yoksa karşılama ekranın
 5. Görev inceleme beklediğinde **Değişiklikleri incele → Onayla ve birleştir** yolunu izleyin. Onaylı işler `agentmesh/integration-…` dalında birikir.
 6. **Projeme uygula** ile entegrasyon sonucunu projenizin açık dalına alın. Çakışmada otomatik uygulama durur; değişiklikler zorla birleştirilmez.
 
-Proje verileri seçtiğiniz klasörün `.agentmesh/` dizininde tutulur. AgentMesh bu dizini `.git/info/exclude` ile Git’ten gizler. `Ctrl+B` görev panelini, `Ctrl+J` alt paneli açıp kapatır.
+Proje verileri seçtiğiniz klasörün `.agentmesh/` dizininde tutulur. AgentMesh bu dizini `.git/info/exclude` ile Git’ten gizler. `Ctrl+K` komut paleti, `Ctrl+N` yeni görev, `Ctrl+B` kenar çubuğu, `Ctrl+J` terminal, `Ctrl+P` dosya arama.
+
+### Komut satırı: `agentmesh`
+
+Aynı orkestratör terminalden de kullanılır. CLI, masaüstü uygulamasıyla aynı proje verisini okur; terminalde eklenen görev uygulamada görünür (ikisinde aynı anda çalıştırmayın).
+
+```powershell
+npm link                      # bir kez: agentmesh komutunu kurar (ya da: npm run agentmesh -- <komut>)
+cd C:\projem
+agentmesh init                # klasörü projeye çevirir, Git yoksa başlatır
+agentmesh task add "Çarpma ekle" -m "math.ts dosyasına multiply ekle" -a claude
+agentmesh run --allow-files   # canlı etkinlik; dosya düzenlemelerine izin, komutları reddet
+agentmesh review carpma-ekle --diff
+agentmesh approve carpma-ekle
+agentmesh apply               # entegrasyon dalını çalışma dalına uygula
+```
+
+Diğer komutlar: `status`, `tasks`, `task show|edit|retry|assign|rm`, `task add --file talimat.md`, `plan "<hedef>" [--yes]`, `changes <id> "<geri bildirim>"`, `commit`, `log`, `watch` (canlı, salt-okunur durum panosu; masaüstü açıkken de çalışır), `usage` (süre/token/maliyet ve bütçe), `export`/`import` (planı JSON olarak paylaş), `ui` (masaüstünü bu projeyle aç), `agents [check]`, `doctor`, `demo`. Her komut `--json` ile makine okunur çıktı verir; komutu durduran hata stdout'u kirletmez, stderr'e tek satır `{"error": "…", "code": 1|2}` olarak yazılır. Çıkış kodları: `0` başarılı, `1` başarısız (görev düştü, onay/kontrol geçmedi), `2` kullanım hatası, `130` iptal. `tasks --status failed,blocked` durum süzer. `run` izinleri varsayılan olarak etkileşimli sorar; `--yes` hepsine izin verir, `--full` Full Mode'u açar. Başarısız görevde `task show` ne yapılacağını söyler (giriş, kota, CLI eksik, ağ, zaman aşımı); limit ya da giriş sorunu birden çok görevi düşürdüyse `task retry --failed` hepsini yeniden sıraya alır. `doctor` Node, Git, Codex profilleri, hangi CLI derlemesinin çalıştığı (tsx ya da `dist/cli.mjs`), `ui`'nin hangi masaüstü uygulamasını açacağı ve proje içindeyse her ajanın CLI/oturum durumunu gösterir. Çıktı dili `--lang tr|en` ya da `AGENTMESH_LANG`; kabuk tamamlama: `agentmesh completion powershell >> $PROFILE`. Ayrıntılar: [docs/cli.md](docs/cli.md); sık sorunlar: [Sorun giderme](docs/cli.md#troubleshooting).
 
 ### Sağlayıcılar
 
@@ -81,6 +103,23 @@ AgentMesh bir model aboneliği sağlamaz. Gerçek ajan çalıştırmaları seçt
 Üst bardaki **Full Mode** seçimi proje bazında saklanır. Açıldığında desteklenen araç izinleri tek kullanımlık otomatik onaylanır; görev değişiklikleri entegrasyon dalına alınır, bağımlı görevler devam eder ve tüm işler tamamlanınca sonuç projeye otomatik uygulanır. Plan penceresinde planı kabul etme ve görevleri başlatma adımları da otomatikleşir.
 
 **Bu mod komutların ek soru olmadan çalışmasına ve proje dosyalarının otomatik değişmesine izin verir.** Yalnızca güvendiğiniz projelerde kullanın. Dosya kapsamı, sağlayıcının sandbox sınırları, içerik özeti ve temiz Git çalışma alanı kontrolleri korunur. Desteklenmeyen sağlayıcı izinleri açılmaz. Başarısız test, bağlam/birleştirme çakışması veya hata akışı durdurur. Çalışma sürerken mod değiştirilemez; **Durdur** ile iptal edebilirsiniz.
+
+### Yönetici modu
+
+Ajanlar Merkezi → **Proje ayarları → Yönetici modu** bölümünden bir **yönetici ajan** seçin (ya da `agentmesh settings set managerAgentId=<ajan>`). Böylece siz yalnızca görevi verirsiniz, gerisini ajanlar kendi aralarında yürütür:
+
+1. Çalışan ajanlar görevleri kendi worktree'lerinde yapar.
+2. Biten her görevi yönetici okur: talimat, diff, yeni dosyalar ve testler. Beğenmezse ne düzeltilecekse yazıp aynı çalışana geri gönderir; beğenirse entegrasyon dalına kabul eder. Bağımlı görevler kendiliğinden başlar.
+3. AgentMesh'in kendi çalıştırdığı test kırıksa ya da kapsam dışı dosya değiştiyse görev yöneticiye sorulmadan geri döner.
+4. Çalışan **tur sınırında** (varsayılan 3) kabul alamazsa ya da limit/giriş sorununa takılırsa görev **yedek ajana** geçer. Yedek ajanın da kendi tur hakkı vardır. O da alamazsa yalnız o görev incelemenizde bekler.
+5. Hepsi kabul edilince yönetici **final kontrolü** yapar: birleşik diff'e hedef açısından bakar; eksik varsa en çok 3 ek görev açar (en çok 2 final turu), yoksa kısa bir rapor yazar (etkinlik akışında ve `agentmesh goal`/`run` çıktısında).
+6. Her şey kabul edilince sonuç entegrasyon dalındadır; projenize uygulamak (**Projeme uygula**) size kalır. Full Mode da açıksa bu adım da otomatik olur.
+
+Tek komutla da başlatılabilir: `agentmesh goal "Kullanıcı ayarları sayfası ekle" --manager claude --workers codex --escalate claude` hedefi yöneticiye planlatır, görevleri ekler ve yönetici modunda çalıştırır.
+
+Ayrıntılı rehber: [docs/manager-mode.md](docs/manager-mode.md).
+
+Yönetici modunda araç izinleri Full Mode'daki gibi otomatik verilir. Yönetici salt okunur çalışır, dosya değiştirmez. Yöneticiyi ve yedek ajanı işe göre siz seçersiniz; daha güçlü bir modeli yönetici yapmanız önerilir.
 
 ### Nasıl çalışır?
 
@@ -106,8 +145,9 @@ Normal modda onay kullanıcıdan gelir; Full Mode desteklenen adımları otomati
 | `npm test` | Otomatik testleri çalıştırır; gerçek model çağırmaz. |
 | `npm run typecheck` | TypeScript tip kontrolü yapar. |
 | `npm run desktop:smoke` | Gerçek Electron penceresinde arayüz smoke testi; model çağırmaz. |
-| `npm run demo` | CLI üzerinden yerel demo çalıştırır. |
-| `npm run live -- --config <dosya>` | Config tabanlı CLI çalıştırması. |
+| `npm run agentmesh -- <komut>` | `agentmesh` CLI'sini çalıştırır (`npm link` sonrası doğrudan `agentmesh`). |
+| `npm run demo` | Eski konsol demosunu çalıştırır; `agentmesh demo` aynı akışı özetler. |
+| `npm run live -- --config <dosya>` | Config tabanlı eski JSON CLI modu. |
 | `npm run e2e:claude` | Gerçek Claude ile görev → inceleme → birleştirme testi. |
 | `npm run e2e:codex -- codex1` | Gerçek Codex ile test; profil adı isteğe bağlıdır. |
 | `npm run e2e:team -- claude codex:codex1` | İki paralel ajan ve sonuçlarına bağlı üçüncü görev. |
@@ -141,6 +181,8 @@ Each task runs in its own **Git branch and worktree**. Independent tasks run in 
 
 > **Status: active development / working prototype (v0.1.0).** Windows-focused. Provider support, permissions, and model access depend on the adapter and your local setup.
 
+**New: manager mode.** Give the goal and let the agents do the rest: `agentmesh goal "goal" --manager claude --workers codex --escalate claude`. The manager plans, workers build, the manager reviews every result, sends back what is not good enough, accepts what is, and finally checks the whole job and writes a report. You look at it with `agentmesh report` when you like and apply it to your project. More: [Manager mode](#manager-mode), [docs/manager-mode.md](docs/manager-mode.md).
+
 ### Features
 
 - **Multiple providers:** Use different coding agents in one project; choose an agent and model per task.
@@ -149,9 +191,12 @@ Each task runs in its own **Git branch and worktree**. Independent tasks run in 
 - **Review and merging:** Inspect diffs, SHA-256 content digests, test results, and merge outcomes.
 - **Shared project context:** Pass task results, decisions, and messages to subsequent tasks.
 - **Task handoff:** Reassign a stopped or failed task; the next agent continues from the changes in the same worktree.
+- **Why it waits, what blocks it:** A blocked task follows the chain to the task that actually failed ("Blocked by", `⊘` in the sidebar, the root highlighted on the dependency map); a queued task lists the dependencies it waits on. Each one is a click away. The CLI shows the same in `task show`, `tasks` and the `status` hint.
 - **IDE tools:** File explorer, Monaco editor, terminal, agent stream, activity panel, and task inspector.
 - **Local persistence:** Tasks, events, and project context are stored in a SQLite journal.
 - **Optional Full Mode:** Automate supported permission requests and change approvals.
+- **Keyboard first:** `Ctrl K` command palette, `?` for every shortcut; notifications for permissions, reviews, failures and finished runs while the window is in the background.
+- **Turkish or English:** The desktop UI (notifications and activity lines included) follows the language in Preferences; the CLI uses `--lang tr|en`, `AGENTMESH_LANG` or the system language. What the agents write themselves stays as written.
 
 ### Requirements and installation
 
@@ -177,7 +222,24 @@ The app reopens your last project, or shows a welcome screen when no saved proje
 5. When a task awaits review, use **Değişiklikleri incele → Onayla ve birleştir** (Review changes → Approve and merge). Approved work accumulates in an `agentmesh/integration-…` branch.
 6. Click **Projeme uygula** (Apply to my project) to bring the integration result into your current project branch. Conflicts stop automatic application; changes are never force-merged.
 
-Project data lives in the selected folder’s `.agentmesh/` directory, excluded from Git through `.git/info/exclude`. `Ctrl+B` toggles the task panel; `Ctrl+J` toggles the bottom panel. The labels above reflect the current Turkish UI.
+Project data lives in the selected folder’s `.agentmesh/` directory, excluded from Git through `.git/info/exclude`. `Ctrl+K` opens the command palette, `Ctrl+N` a new task, `Ctrl+B` toggles the sidebar, `Ctrl+J` the terminal, `Ctrl+P` file search. The labels above reflect the current Turkish UI.
+
+### Command line: `agentmesh`
+
+The same orchestrator runs from the terminal. The CLI shares project data with the desktop app, so a task added in the terminal shows up in the app (do not run both at once).
+
+```powershell
+npm link                      # once: installs the agentmesh command (or: npm run agentmesh -- <command>)
+cd C:\my-project
+agentmesh init                # turns the folder into a project, initialising Git if needed
+agentmesh task add "Add multiply" -m "Add multiply to math.ts" -a claude
+agentmesh run --allow-files   # live activity; allow file edits, deny commands
+agentmesh review add-multiply --diff
+agentmesh approve add-multiply
+agentmesh apply               # bring the integration branch into your checked-out branch
+```
+
+Also: `status`, `tasks`, `task show|edit|retry|assign|rm`, `task add --file brief.md`, `plan "<goal>" [--yes]`, `changes <id> "<feedback>"`, `commit`, `log`, `watch` (live read-only status board; works while the desktop app runs), `usage` (time, tokens, cost and budget), `export`/`import` (share a plan as JSON), `ui` (open the desktop app on this project), `agents [check]`, `doctor`, `demo`. Every command accepts `--json`; an error that stops a command keeps stdout clean and goes to stderr as one `{"error": "…", "code": 1|2}` line. Exit codes: `0` success, `1` failure (a task failed, an approval or check did not pass), `2` usage error, `130` cancelled. `tasks --status failed,blocked` filters by status. `run` asks for permissions interactively by default; `--yes` allows all, `--full` turns on Full Mode. For a failed task, `task show` says what to do (login, quota, missing CLI, network, timeout); when a limit or login problem took down several tasks, `task retry --failed` queues them all again. `doctor` checks Node, Git, Codex profiles, which CLI build runs (tsx or `dist/cli.mjs`), which desktop app `ui` would open and, inside a project, every agent's CLI and login. Output is Turkish or English: `--lang tr|en`, `AGENTMESH_LANG` or the system language. Shell completion: `agentmesh completion powershell >> $PROFILE` (also `bash`, `zsh`). See [docs/cli.md](docs/cli.md) and its [troubleshooting](docs/cli.md#troubleshooting) table.
 
 ### Providers
 
@@ -197,6 +259,23 @@ The **Full Mode** toggle is saved per project. When enabled, supported tool perm
 
 **This mode allows commands to run without additional prompts and project files to change automatically.** Use it only with projects you trust. File scope, provider sandbox boundaries, content digests, and clean Git working-tree checks remain in place. Unsupported provider permissions are not enabled. Failed tests, context/merge conflicts, and errors stop the workflow. The mode cannot be changed during a run; use **Durdur** (Stop) to cancel.
 
+### Manager mode
+
+In the agent center, under **Project settings → Manager mode**, choose a **manager agent** (or run `agentmesh settings set managerAgentId=<agent>`). You give the task; the agents handle the rest among themselves:
+
+1. Worker agents do the tasks in their own worktrees.
+2. The manager reads every finished task: instruction, diff, new files and tests. If it is not good enough, the manager writes what to fix and sends it back to the same worker. If it is, the manager accepts it into the integration branch. Dependent tasks start on their own.
+3. When AgentMesh's own test run fails or files outside the scope changed, the task goes back without asking the manager.
+4. If the worker is not accepted within the **round limit** (default 3) or hits a limit or login problem, the task moves to the **escalation agent**, which gets its own rounds. If that fails too, only that task waits for your review.
+5. Once all tasks are accepted, the manager runs a **final check** on the combined diff against the goal: missing work becomes up to 3 follow-up tasks (at most 2 final rounds); otherwise it writes a short report (in the activity feed and the `agentmesh goal`/`run` output).
+6. When everything is accepted, the result is on the integration branch; applying it to your project (**Apply to my project**) stays with you, or happens automatically when Full Mode is on as well.
+
+It also runs from one command: `agentmesh goal "Add a user settings page" --manager claude --workers codex --escalate claude` has the manager plan the goal, adds the tasks and runs them in manager mode.
+
+Full guide: [docs/manager-mode.md](docs/manager-mode.md).
+
+In manager mode tool permissions are allowed as in Full Mode. The manager works read-only and changes no files. You choose the manager and the escalation agent for the job; a stronger model as manager is recommended.
+
 ### How it works
 
 The diagram in the Turkish section shows the shared workflow: tasks → orchestrator → agent in an isolated worktree → diff/tests/content digest → approval → integration branch. Approved code becomes the starting point for dependent tasks and can be applied to the project branch.
@@ -212,7 +291,8 @@ Normal mode requires user approval; Full Mode automates supported steps. The orc
 | `npm run typecheck` | Check TypeScript types. |
 | `npm run desktop:smoke` | Run a UI smoke test in a real Electron window, without model calls. |
 | `npm run demo` | Run the local CLI demo. |
-| `npm run live -- --config <file>` | Run the config-based CLI. |
+| `npm run agentmesh -- <command>` | Run the `agentmesh` CLI (or `agentmesh` directly after `npm link`). |
+| `npm run live -- --config <file>` | Legacy config-based JSON CLI mode. |
 | `npm run e2e:claude` | Real Claude task → review → merge test. |
 | `npm run e2e:codex -- codex1` | Real Codex test; profile name is optional. |
 | `npm run e2e:team -- claude codex:codex1` | Two parallel agents followed by a task depending on their results. |

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { describeEvent, describeOutput, eventTaskId } from "../src/desktop/event-text.js";
+import { describeEvent, describeEventEntry, describeOutput, describeOutputEntry, eventTaskId } from "../src/desktop/event-text.js";
 
 test("domain events become readable labels and keep failure reasons", () => {
   assert.equal(describeEvent({ type: "task.started", taskId: "a", agentId: "x", executionId: "e" } as never), "Ajan çalışmaya başladı");
@@ -42,4 +42,36 @@ test("provider protocol noise is dropped while agent text, files, warnings and e
   assert.equal(direct({ text: "demo başladı" }), "demo başladı");
   assert.equal(direct({ text: "{not json" }), "{not json");
   assert.equal(direct({ text: "x".repeat(1000) })!.length, 400);
+});
+
+test("structured activity entries expose tool badges and collapsible details", () => {
+  const bash = describeOutputEntry({
+    channel: "stdout",
+    data: { text: JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: "Bash", input: { command: "npm run test -- " + "x".repeat(90) } }] } }) },
+  } as never)!;
+  assert.equal(bash.kind, "command");
+  assert.equal(bash.tool, "CMD");
+  assert.ok(bash.detail && bash.detail.length > 80);
+
+  const edit = describeOutputEntry({
+    channel: "stdout",
+    data: { text: JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: "Edit", input: { file_path: "d:\\WebGpt\\src\\app.ts" } }] } }) },
+  } as never)!;
+  assert.equal(edit.kind, "file");
+  assert.equal(edit.tool, "EDIT");
+  assert.equal(edit.target, "src/app.ts");
+
+  const errEvent = describeEventEntry({ type: "task.failed", projectId: "p", taskId: "t", error: "fail ".repeat(40) });
+  assert.equal(errEvent.kind, "error");
+  assert.equal(errEvent.tool, "ERR");
+  assert.ok(errEvent.detail);
+
+  const cross = describeEventEntry({
+    type: "task.cross_review.recorded",
+    projectId: "p",
+    taskId: "t",
+    review: { reviewerAgentId: "reviewer", summary: "ok", digest: "a".repeat(64), at: new Date().toISOString() },
+  });
+  assert.equal(cross.tool, "CR");
+  assert.equal(cross.target, "reviewer");
 });

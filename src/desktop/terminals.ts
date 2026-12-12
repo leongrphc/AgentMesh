@@ -1,3 +1,4 @@
+import { existsSync, statSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { fork, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
@@ -16,6 +17,8 @@ export class Terminals {
   async open(taskId: string, cwd: string, cols: number, rows: number, nativeOpenCode?: { model?: string }): Promise<TerminalInfo> {
     this.dimensions(cols, rows);
     if (this.sessions.size >= 4) throw new Error("En fazla dört terminal açılabilir");
+    // node-pty on Linux happily starts in a missing folder; refuse it the same way everywhere.
+    if (!existsSync(cwd) || !statSync(cwd).isDirectory()) throw new Error(`Terminal klasörü bulunamadı: ${cwd}`);
     const child = fork(join(import.meta.dirname ?? __dirname, "terminal-host.cjs"), [], {
       execArgv: [], env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
       stdio: ["ignore", "ignore", "ignore", "ipc"], windowsHide: true,

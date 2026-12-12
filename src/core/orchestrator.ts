@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { safeLog } from "./safe-log.js";
-import { PermissionBroker, type PermissionDecision } from "./permissions.js";
+import { matchPermissionRule, PermissionBroker, type PermissionDecision, type PermissionRule } from "./permissions.js";
 import type {
   AgentAdapter,
   AgentMessage,
@@ -18,13 +18,15 @@ import type {
   MessageDelivery,
   ContextConflict,
   ContextChoice,
+  CrossReviewRecord,
+  ManagerReviewRecord,
+  ManagerReport,
 } from "./contracts.js";
 import type { EventStore } from "./journal.js";
 import type { WorktreeManager } from "./worktrees.js";
 import { MergeConflictError } from "./worktrees.js";
-import { validateTaskModel, type AgentConfig } from "./config.js";
-import { validate } from "./config.js";
-import { validateAgentEdit } from "./agent-settings.js";
+import { orderTasks, validate, validateTaskModel, type AgentConfig } from "./config.js";
+import { sameAgents, validateAgentEdit } from "./agent-settings.js";
 import { normalizeTestReports } from "./test-reports.js";
 import { runTestCommand } from "./test-runner.js";
 import { ExecutionInbox, validateMessageDraft } from "./inbox.js";
@@ -92,6 +94,8 @@ export class Orchestrator {
   private readonly inboxes = new Map<string, ExecutionInbox>();
   private readonly adapters = new Map<string, AgentAdapter>();
   private readonly agentSettings = new Map<string, AgentConfig[]>();
+  /** Last config-file agents seen per project; only used to skip no-op reconfiguration events. */
+  private readonly agentSources = new Map<string, AgentConfig[]>();
   private readonly controllers = new Map<string, AbortController>();
   private readonly subscribers = new Set<(notice: OrchestratorNotice) => void>();
   private readonly permissions: PermissionBroker;
@@ -101,8 +105,11 @@ export class Orchestrator {
   private readonly packageCounts = new Map<string, number>();
   private readonly resolvedCounts = new Map<string, number>();
   private lastAppliedId: string | null = null;
+  /** Replays the journal without the restart recovery and refuses every write (read-only viewers). */
+  private readonly replayOnly: boolean;
 
-  constructor(private readonly journal: EventStore, private readonly worktrees?: WorktreeManager) {
+  constructor(private readonly journal: EventStore, private readonly worktrees?: WorktreeManager, options: { replayOnly?: boolean } = {}) {
+    this.replayOnly = !!options.replayOnly;
     this.diskHistory = !!(journal.scan && journal.contextHistoryPage && journal.contextPackagesPage && journal.resolvedContextPage);
     this.diskDeliveries = !!(journal.readDelivery && journal.scanDeliveries);
     this.diskMessages = !!(journal.readEvent && journal.scanMessageReferences && journal.messageReferencePage && journal.messageCount && journal.findMessageReference);
@@ -118,6 +125,8 @@ export class Orchestrator {
       if (payload.type === "permission.requested") unresolved.set(payload.requestId, payload);
       if (payload.type === "permission.resolved") unresolved.delete(payload.requestId);
     }
+    // A viewer next to a live writer: running tasks and open requests are the truth, not leftovers of a crash.
+    if (this.replayOnly) return;
     for (const delivery of this.deliveries.values()) if (delivery.status === "sending") {
       const task = this.requireTask(delivery.taskId);
       this.emit({ type: "message.delivery", projectId: task.projectId, delivery: { ...delivery, status: "uncertain" } });
@@ -197,6 +206,7 @@ export class Orchestrator {
       return true;
     } catch {
       for (const map of [this.projects, this.tasks, this.facts, this.contextConflicts, this.deliveries, this.agentSettings, this.packageCounts, this.resolvedCounts]) map.clear();
+      this.agentSources.clear();
       this.messages.length = 0;
       return false;
     }
@@ -212,7 +222,11 @@ export class Orchestrator {
     if (this.controllers.size) throw new Error("Önce çalışan görevleri durdurun");
     const snapshot = this.snapshot(projectId, false);
     validate({ projectId, repoPath: snapshot.project.workspaceRoot, agents, tasks: snapshot.tasks });
-    for (const agent of agents) validateAgentEdit(this.agentSettings.get(projectId) ?? [], agent, snapshot.tasks);
+    const current = this.agentSettings.get(projectId);
+    for (const agent of agents) validateAgentEdit(current ?? [], agent, snapshot.tasks);
+    // Reopening a project re-applies the same agents; journaling that every time only adds noise.
+    const previousSources = this.agentSources.get(projectId);
+    if (current && previousSources && sameAgents(current, agents) && sameAgents(previousSources, sourceAgents)) return;
     this.emit({ type: "project.agents.configured", projectId, agents: structuredClone(agents), sourceAgents: structuredClone(sourceAgents) });
   }
 
@@ -223,8 +237,8 @@ export class Orchestrator {
 
   pendingPermissions(projectId: string) { return this.permissions.list(projectId); }
 
-  decidePermission(projectId: string, requestId: string, executionId: string, digest: string, decision: PermissionDecision) {
-    this.permissions.decide(projectId, requestId, executionId, digest, decision);
+  decidePermission(projectId: string, requestId: string, executionId: string, digest: string, decision: PermissionDecision, reason?: string) {
+    this.permissions.decide(projectId, requestId, executionId, digest, decision, reason);
   }
 
   subscribe(listener: (notice: OrchestratorNotice) => void): () => void {
@@ -273,9 +287,113 @@ export class Orchestrator {
     if (testCommand && (testCommand.length > 1000 || /[\0\r\n]/.test(testCommand))) throw new Error("Test komutu tek satır ve en fazla 1000 karakter olmalı");
     if (settings.autoContinue !== undefined && typeof settings.autoContinue !== "boolean") throw new Error("Otomatik devam açık/kapalı olmalı");
     if (settings.fullMode !== undefined && typeof settings.fullMode !== "boolean") throw new Error("Full Mode açık/kapalı olmalı");
+    let permissionRules: PermissionRule[] | undefined;
+    if (settings.permissionRules !== undefined) {
+      if (!Array.isArray(settings.permissionRules) || settings.permissionRules.length > 50) throw new Error("İzin kuralları en fazla 50 öğeli dizi olmalı");
+      permissionRules = settings.permissionRules.map((rule) => {
+        if (!rule || typeof rule !== "object" || Array.isArray(rule)
+          || typeof rule.id !== "string" || !rule.id.trim() || rule.id.length > 120
+          || !["command", "file", "any"].includes(rule.kind)
+          || !["allow", "ask", "deny"].includes(rule.action)
+          || typeof rule.pattern !== "string" || !rule.pattern.trim() || rule.pattern.length > 300 || /[\0\r\n]/.test(rule.pattern)
+          || (rule.note !== undefined && (typeof rule.note !== "string" || rule.note.length > 200 || /[\0\r\n]/.test(rule.note)))) {
+          throw new Error("Geçersiz izin kuralı");
+        }
+        return { id: rule.id.trim(), kind: rule.kind, action: rule.action, pattern: rule.pattern.trim(),
+          ...(rule.note?.trim() ? { note: rule.note.trim() } : {}) };
+      });
+    }
+    if (settings.maxCostUsd !== undefined && (typeof settings.maxCostUsd !== "number" || !Number.isFinite(settings.maxCostUsd) || settings.maxCostUsd <= 0 || settings.maxCostUsd > 10000)) {
+      throw new Error("Maksimum bütçe 0 ile 10000 USD arasında olmalı");
+    }
+    if (settings.maxTokens !== undefined && (!Number.isSafeInteger(settings.maxTokens) || settings.maxTokens < 1 || settings.maxTokens > 1_000_000_000)) {
+      throw new Error("Maksimum token sınırı geçerli bir pozitif tam sayı olmalı");
+    }
+    if (settings.taskTimeoutSec !== undefined && (!Number.isInteger(settings.taskTimeoutSec) || settings.taskTimeoutSec < 10 || settings.taskTimeoutSec > 86400)) {
+      throw new Error("Görev zaman aşımı 10 ile 86400 saniye arasında olmalı");
+    }
+    const autoReviewAgentId = typeof settings.autoReviewAgentId === "string" ? settings.autoReviewAgentId.trim() : undefined;
+    if (settings.autoReviewAgentId !== undefined && typeof settings.autoReviewAgentId !== "string") {
+      throw new Error("Çapraz inceleme ajanı kimliği metin olmalı");
+    }
+    if (autoReviewAgentId && (autoReviewAgentId.length > 200 || /[\0\r\n]/.test(autoReviewAgentId))) {
+      throw new Error("Geçersiz çapraz inceleme ajanı kimliği");
+    }
+    const agentIdSetting = (value: unknown, label: string) => {
+      if (value === undefined) return undefined;
+      if (typeof value !== "string" || value.trim().length > 200 || /[\0\r\n]/.test(value)) throw new Error(`Geçersiz ${label} kimliği`);
+      return value.trim() || undefined;
+    };
+    const managerAgentId = agentIdSetting(settings.managerAgentId, "yönetici ajan");
+    const managerEscalateAgentId = agentIdSetting(settings.managerEscalateAgentId, "yedek ajan");
+    if (settings.managerMaxRounds !== undefined && (!Number.isInteger(settings.managerMaxRounds) || settings.managerMaxRounds < 1 || settings.managerMaxRounds > 10)) {
+      throw new Error("Yönetici tur sınırı 1 ile 10 arasında olmalı");
+    }
     this.emit({ type: "project.settings.updated", projectId, settings: {
       ...(testCommand ? { testCommand } : {}), ...(settings.autoContinue ? { autoContinue: true } : {}),
-      ...(settings.fullMode ? { fullMode: true } : {}) } });
+      ...(settings.fullMode ? { fullMode: true } : {}),
+      ...(permissionRules?.length ? { permissionRules } : {}),
+      ...(settings.maxCostUsd !== undefined ? { maxCostUsd: settings.maxCostUsd } : {}),
+      ...(settings.maxTokens !== undefined ? { maxTokens: settings.maxTokens } : {}),
+      ...(settings.taskTimeoutSec !== undefined ? { taskTimeoutSec: settings.taskTimeoutSec } : {}),
+      ...(autoReviewAgentId ? { autoReviewAgentId } : {}),
+      ...(managerAgentId ? { managerAgentId } : {}),
+      ...(managerAgentId && settings.managerMaxRounds !== undefined ? { managerMaxRounds: settings.managerMaxRounds } : {}),
+      ...(managerAgentId && managerEscalateAgentId ? { managerEscalateAgentId } : {}),
+    } });
+  }
+
+  recordManagerReport(projectId: string, report: ManagerReport): void {
+    if (!this.projects.has(projectId)) throw new Error("Proje bulunamadı");
+    if (!report || typeof report.text !== "string" || !report.text.trim() || typeof report.agentId !== "string" || typeof report.at !== "string") throw new Error("Geçersiz yönetici raporu");
+    this.emit({ type: "manager.report.recorded", projectId, report: { at: report.at, agentId: report.agentId, text: safeLog(report.text, "storage").slice(0, 16000) } });
+  }
+
+  /** Time and tokens a manager-mode review spent on a task: counted in the task totals and the budget, not as a run. */
+  recordManagerUsage(taskId: string, durationMs: number, usage?: AgentUsage): void {
+    const task = this.requireTask(taskId);
+    if (!Number.isFinite(durationMs) || durationMs < 0) throw new Error("Geçersiz süre");
+    this.emit({ type: "task.usage.recorded", projectId: task.projectId, taskId, durationMs: Math.round(durationMs), role: "manager",
+      ...(usage ? { usage: sanitizeUsage(usage) } : {}) });
+  }
+
+  recordManagerReview(taskId: string, review: ManagerReviewRecord): void {
+    const task = this.requireTask(taskId);
+    if (!review || !["approve", "changes", "escalate", "stuck"].includes(review.decision) || typeof review.agentId !== "string"
+      || typeof review.by !== "string" || typeof review.at !== "string") throw new Error("Geçersiz yönetici kararı");
+    this.emit({ type: "task.manager.reviewed", projectId: task.projectId, taskId, review: {
+      at: review.at, decision: review.decision, agentId: review.agentId, by: review.by,
+      ...(review.feedback ? { feedback: safeLog(review.feedback, "storage").slice(0, 4000) } : {}) } });
+  }
+
+  recordCrossReview(taskId: string, review: CrossReviewRecord): void {
+    const task = this.requireTask(taskId);
+    if (!review || typeof review.reviewerAgentId !== "string" || !review.reviewerAgentId.trim() || review.reviewerAgentId.length > 200
+      || typeof review.summary !== "string" || !review.summary.trim() || review.summary.length > 8000
+      || typeof review.digest !== "string" || !/^[a-f0-9]{64}$/.test(review.digest)
+      || typeof review.at !== "string" || !review.at) {
+      throw new Error("Geçersiz çapraz inceleme kaydı");
+    }
+    this.emit({ type: "task.cross_review.recorded", projectId: task.projectId, taskId, review: structuredClone(review) });
+  }
+
+  private budgetExceeded(projectId: string): string | undefined {
+    const settings = this.projects.get(projectId)?.settings;
+    if (!settings || (settings.maxCostUsd === undefined && settings.maxTokens === undefined)) return undefined;
+    let cost = 0;
+    let tokens = 0;
+    for (const task of this.tasks.values()) {
+      if (task.projectId !== projectId || !task.usage) continue;
+      cost += task.usage.costUsd ?? 0;
+      tokens += (task.usage.inputTokens ?? 0) + (task.usage.outputTokens ?? 0);
+    }
+    if (settings.maxCostUsd !== undefined && cost >= settings.maxCostUsd) {
+      return `Maliyet sınırı aşıldı ($${cost.toFixed(2)} / $${settings.maxCostUsd.toFixed(2)})`;
+    }
+    if (settings.maxTokens !== undefined && tokens >= settings.maxTokens) {
+      return `Token sınırı aşıldı (${tokens} / ${settings.maxTokens})`;
+    }
+    return undefined;
   }
 
   addTask(task: AgentTask): void {
@@ -295,6 +413,68 @@ export class Orchestrator {
       }
     }
     this.emit({ type: "task.created", task: structuredClone(task) });
+  }
+
+  updateTask(task: AgentTask): void {
+    if (this.controllers.size) throw new Error("Görev düzenlemeden önce çalışan görevleri durdurun");
+    const existing = this.requireTask(task.id);
+    if (existing.projectId !== task.projectId) throw new Error("Görev başka projeye ait");
+    if (existing.status !== "pending" || existing.worktree || existing.usage) {
+      throw new Error("Yalnızca henüz başlamamış bekleyen görevler düzenlenebilir");
+    }
+    validateContextKeys(task.contextKeys);
+    validateTaskModel(task.model);
+    if (!this.adapters.has(task.agentId)) throw new Error(`Ajan kayıtlı değil: ${task.agentId}`);
+    if (typeof task.title !== "string" || !task.title.trim() || typeof task.instruction !== "string" || !task.instruction.trim()) {
+      throw new Error("Görev başlığı ve talimatı zorunlu");
+    }
+    if (!Array.isArray(task.allowedPaths) || !task.allowedPaths.length || task.allowedPaths.some((p) => typeof p !== "string" || !p.trim())) {
+      throw new Error("En az bir izinli dosya deseni zorunlu");
+    }
+    if (task.dependsOn.includes(task.id)) throw new Error("Görev kendisine bağımlı olamaz");
+    if (new Set(task.dependsOn).size !== task.dependsOn.length) throw new Error("Tekrarlanan görev bağımlılığı");
+    for (const dependencyId of task.dependsOn) {
+      const dependency = this.tasks.get(dependencyId);
+      if (!dependency || dependency.projectId !== task.projectId) throw new Error(`Geçersiz bağımlılık: ${dependencyId}`);
+    }
+    const projectTasks = [...this.tasks.values()]
+      .filter((item) => item.projectId === task.projectId)
+      .map((item) => (item.id === task.id ? task : item));
+    orderTasks(projectTasks);
+    this.emit({ type: "task.updated", projectId: task.projectId, task: structuredClone(task) });
+  }
+
+  /**
+   * Changes only the model of a task that is not running and not done (e.g. it failed on a model the
+   * account does not have); its worktree, history and feedback stay. Full edits remain for unstarted tasks.
+   */
+  setTaskModel(taskId: string, model: string | undefined): void {
+    const task = this.requireTask(taskId);
+    if (this.controllers.has(taskId) || !Orchestrator.REASSIGNABLE.includes(task.status)) {
+      throw new Error("Model yalnızca çalışmayan ve bitmemiş görevde değiştirilebilir");
+    }
+    const value = model?.trim() || undefined;
+    validateTaskModel(value);
+    const { status: _status, ...rest } = task;
+    this.emit({ type: "task.updated", projectId: task.projectId, task: structuredClone({
+      id: rest.id, projectId: rest.projectId, agentId: rest.agentId, title: rest.title, instruction: rest.instruction,
+      dependsOn: rest.dependsOn, allowedPaths: rest.allowedPaths, ...(rest.contextKeys ? { contextKeys: rest.contextKeys } : {}),
+      ...(value ? { model: value } : {}) }) });
+  }
+
+  deleteTask(taskId: string): void {
+    if (this.controllers.size) throw new Error("Görev silmeden önce çalışan görevleri durdurun");
+    const existing = this.requireTask(taskId);
+    if (existing.status !== "pending" || existing.worktree || existing.usage) {
+      throw new Error("Yalnızca henüz başlamamış bekleyen görevler silinebilir");
+    }
+    const dependents = [...this.tasks.values()].filter(
+      (item) => item.projectId === existing.projectId && item.id !== taskId && item.dependsOn.includes(taskId),
+    );
+    if (dependents.length) {
+      throw new Error("Bu göreve bağımlı başka görevler var; önce bağımlılıkları güncelleyin");
+    }
+    this.emit({ type: "task.deleted", projectId: existing.projectId, taskId });
   }
 
   contextHistoryPage(projectId: string, key: string, before?: number): import("./contracts.js").ContextHistoryPage {
@@ -573,7 +753,9 @@ export class Orchestrator {
         if (signal?.aborted) break;
         if ([...this.contextConflicts.get(projectId)?.values() ?? []].some((conflict) => conflict.status === "pending")) break;
         const tasks = this.snapshot(projectId, false).tasks;
-        if (this.projects.get(projectId)?.settings?.fullMode) {
+        // With a manager, the manager decides what is merged; Full Mode only covers permissions then.
+        const projectSettings = this.projects.get(projectId)?.settings;
+        if (projectSettings?.fullMode && !projectSettings.managerAgentId) {
           if (tasks.some((task) => ["failed", "blocked", "needs_review", "cancelled"].includes(task.status))) break;
           let stopped = false;
           for (const task of tasks.filter((item) => item.status === "pending_review")) {
@@ -599,6 +781,12 @@ export class Orchestrator {
           task.status === "pending" && task.dependsOn.every((id) => this.requireTask(id).status === "completed"),
         );
         if (available.length === 0) break;
+        const budgetStop = this.budgetExceeded(projectId);
+        if (budgetStop) {
+          this.notify({ kind: "output", projectId, taskId: available[0]!.id,
+            output: { channel: "stderr", data: safeLog(`Bütçe koruması durdurdu: ${budgetStop}`) } });
+          break;
+        }
         await Promise.all(available.slice(0, maxParallel).map((task) => this.runTask(task)));
       }
       return this.snapshot(projectId, includeHistory);
@@ -617,6 +805,10 @@ export class Orchestrator {
     let permissionEnd: "execution_ended" | "disconnect" = "execution_ended";
     let runStarted: number | undefined;
     let inbox: ExecutionInbox | undefined;
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    let timedOut = false;
+    const timeoutSec = this.projects.get(task.projectId)?.settings?.taskTimeoutSec;
+    const timeoutMessage = timeoutSec ? `Görev zaman aşımına uğradı (${timeoutSec} sn)` : "";
     try {
       const contextPackage = prepareContext(task, snapshot.tasks, snapshot.context, executionId);
       let workspaceRoot = snapshot.project.workspaceRoot;
@@ -675,7 +867,7 @@ export class Orchestrator {
         delivery: { taskId: task.id, messageId: message.id, executionId, status: "sending" as const, mode: "prompt" as const } })));
       let sent = 0;
       runStarted = Date.now();
-      const output = await adapter.execute({
+      const executePromise = adapter.execute({
         task: handoffTask(task),
         workspaceRoot,
         context: contextPackage.context,
@@ -701,9 +893,13 @@ export class Orchestrator {
         requestPermission: (proposal, signal) => {
           if (!controller || controller.signal.aborted || this.controllers.get(task.id) !== controller
             || this.requireTask(task.id).status !== "running") return Promise.resolve("deny");
+          const settings = this.projects.get(task.projectId)?.settings;
+          const rule = matchPermissionRule(proposal, settings?.permissionRules);
+          const mode = rule
+            ? (rule.action === "deny" ? "deny_rule" : rule.action === "allow" ? "allow_rule" : "prompt")
+            : (settings?.fullMode || settings?.managerAgentId ? "allow_full_mode" : "prompt");
           return this.permissions.request({ projectId: task.projectId, taskId: task.id, executionId }, proposal,
-            signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
-            !!this.projects.get(task.projectId)?.settings?.fullMode);
+            signal ? AbortSignal.any([controller.signal, signal]) : controller.signal, mode);
         },
         onOutput: (event) => this.notify({
           kind: "output", projectId: task.projectId, taskId: task.id,
@@ -712,6 +908,21 @@ export class Orchestrator {
             : { channel: "stdout", data: { text: safeLog(typeof event.data.text === "string" ? event.data.text : JSON.stringify(event.data)) } },
         }),
       });
+      if (timeoutSec) executePromise.catch(() => {});
+      const output = timeoutSec
+        ? await Promise.race([
+            executePromise,
+            new Promise<never>((_, reject) => {
+              timeoutHandle = setTimeout(() => {
+                timedOut = true;
+                controller?.abort();
+                reject(new Error(timeoutMessage));
+              }, timeoutSec * 1000);
+            }),
+          ])
+        : await executePromise;
+      clearTimeout(timeoutHandle);
+      if (timedOut) throw new Error(timeoutMessage);
       if (controller.signal.aborted || this.requireTask(task.id).status === "cancelled") return;
       this.emit({ type: "task.usage.recorded", projectId: task.projectId, taskId: task.id, durationMs: Date.now() - runStarted,
         ...(output.usage ? { usage: sanitizeUsage(output.usage) } : {}) });
@@ -754,16 +965,18 @@ export class Orchestrator {
       this.emitBatch(this.resultEvents(task, output));
     } catch (error) {
       permissionEnd = "disconnect";
-      if (this.requireTask(task.id).status === "cancelled") return;
+      if (!timedOut && this.requireTask(task.id).status === "cancelled") return;
       // A failed run still took time; record it so the task's totals stay honest.
       if (runStarted !== undefined) this.emit({ type: "task.usage.recorded", projectId: task.projectId, taskId: task.id, durationMs: Date.now() - runStarted });
+      const finalError = timedOut ? timeoutMessage : safeLog(error instanceof Error ? error.message : String(error), "storage");
       this.emit({
         type: "task.failed",
         projectId: task.projectId,
         taskId: task.id,
-        error: safeLog(error instanceof Error ? error.message : String(error), "storage"),
+        error: finalError,
       });
     } finally {
+      clearTimeout(timeoutHandle);
       await inbox?.close();
       this.inboxes.delete(task.id);
       const uncertain = [...this.deliveries.values()].filter((delivery) => delivery.executionId === executionId && delivery.status === "sending");
@@ -822,6 +1035,7 @@ export class Orchestrator {
   }
 
   private emitBatch(payloads: readonly DomainEvent[]): void {
+    if (this.replayOnly) throw new Error("Salt-okunur orkestratör olay yazamaz");
     const entries = this.journal.appendBatch(payloads);
     for (const event of entries) this.apply(event.payload, event.id);
     if (entries.length) this.lastAppliedId = entries.at(-1)!.id;
@@ -840,6 +1054,10 @@ export class Orchestrator {
         break;
       case "project.agents.configured":
         this.agentSettings.set(event.projectId, structuredClone(event.agents));
+        this.agentSources.set(event.projectId, structuredClone(event.sourceAgents));
+        break;
+      case "manager.report.recorded":
+        this.projects.get(event.projectId)!.managerReport = structuredClone(event.report);
         break;
       case "project.settings.updated":
         this.projects.get(event.projectId)!.settings = { ...event.settings };
@@ -855,6 +1073,22 @@ export class Orchestrator {
           ...(event.task.contextKeys === undefined ? {} : { contextKeys: [...event.task.contextKeys] }),
           status: "pending",
         });
+        break;
+      case "task.updated": {
+        const current = this.requireTask(event.task.id);
+        current.title = event.task.title;
+        current.instruction = event.task.instruction;
+        current.agentId = event.task.agentId;
+        current.model = event.task.model;
+        current.dependsOn = [...event.task.dependsOn];
+        current.allowedPaths = [...event.task.allowedPaths];
+        if (event.task.contextKeys === undefined) delete current.contextKeys;
+        else current.contextKeys = [...event.task.contextKeys];
+        break;
+      }
+      case "task.deleted":
+        this.tasks.delete(event.taskId);
+        this.packageCounts.delete(event.taskId);
         break;
       case "task.started":
         this.requireTask(event.taskId).status = "running";
@@ -896,6 +1130,7 @@ export class Orchestrator {
         task.error = undefined;
         task.summary = undefined;
         task.review = undefined;
+        task.crossReview = undefined;
         task.tests = undefined;
         task.testDigest = undefined;
         break;
@@ -913,7 +1148,17 @@ export class Orchestrator {
         const costUsd = add(total.costUsd, event.usage?.costUsd);
         const inputTokens = add(total.inputTokens, event.usage?.inputTokens);
         const outputTokens = add(total.outputTokens, event.usage?.outputTokens);
-        task.usage = { durationMs: total.durationMs + event.durationMs, runs: total.runs + 1,
+        const manager = event.role === "manager";
+        const managerReviews = (total.managerReviews ?? 0) + (manager ? 1 : 0);
+        const previous = total.manager;
+        const managerShare = manager ? {
+          durationMs: (previous?.durationMs ?? 0) + event.durationMs,
+          ...(add(previous?.costUsd, event.usage?.costUsd) !== undefined ? { costUsd: add(previous?.costUsd, event.usage?.costUsd) } : {}),
+          ...(add(previous?.inputTokens, event.usage?.inputTokens) !== undefined ? { inputTokens: add(previous?.inputTokens, event.usage?.inputTokens) } : {}),
+          ...(add(previous?.outputTokens, event.usage?.outputTokens) !== undefined ? { outputTokens: add(previous?.outputTokens, event.usage?.outputTokens) } : {}),
+        } : previous;
+        task.usage = { durationMs: total.durationMs + event.durationMs, runs: total.runs + (manager ? 0 : 1),
+          ...(managerReviews ? { managerReviews } : {}), ...(managerShare ? { manager: managerShare } : {}),
           ...(costUsd !== undefined ? { costUsd } : {}), ...(inputTokens !== undefined ? { inputTokens } : {}), ...(outputTokens !== undefined ? { outputTokens } : {}) };
         break;
       }
@@ -922,6 +1167,7 @@ export class Orchestrator {
         task.status = "pending";
         task.feedback = { text: event.feedback, at: event.at, round: (task.feedback?.round ?? 0) + 1, addressed: false };
         task.review = undefined;
+        task.crossReview = undefined;
         task.summary = undefined;
         task.tests = undefined;
         task.testDigest = undefined;
@@ -939,6 +1185,7 @@ export class Orchestrator {
         task.error = undefined;
         task.summary = undefined;
         task.review = undefined;
+        task.crossReview = undefined;
         task.tests = undefined;
         task.testDigest = undefined;
         break;
@@ -965,6 +1212,14 @@ export class Orchestrator {
       case "task.review.approved":
         this.requireTask(event.taskId).integratedCommit = event.commit;
         break;
+      case "task.cross_review.recorded":
+        this.requireTask(event.taskId).crossReview = structuredClone(event.review);
+        break;
+      case "task.manager.reviewed": {
+        const task = this.requireTask(event.taskId);
+        task.managerHistory = [...(task.managerHistory ?? []), structuredClone(event.review)].slice(-30);
+        break;
+      }
       case "context.updated": {
         const facts = this.facts.get(event.projectId) ?? new Map<string, Fact>();
         const fact = { ...event.fact, revision: (facts.get(event.fact.key)?.revision ?? 0) + 1 };

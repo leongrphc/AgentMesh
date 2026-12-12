@@ -3,10 +3,11 @@ import { test } from "node:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PermissionBroker, type PermissionProposal } from "../src/core/permissions.js";
+import { matchPermissionRule, PermissionBroker, type PermissionProposal } from "../src/core/permissions.js";
 import type { DomainEvent } from "../src/core/contracts.js";
 import { Journal } from "../src/core/journal.js";
 import { Orchestrator } from "../src/core/orchestrator.js";
+import { describeEvent } from "../src/desktop/event-text.js";
 
 const scope = { projectId: "p", taskId: "t", executionId: "exec-1" };
 const proposal: PermissionProposal = { provider: "codex", sessionId: "thread", nativeRequestId: "turn:request-1", kind: "command", description: "npm test token=secret-value" };
@@ -112,5 +113,67 @@ test("early session identity survives a failed execution and is supplied on expl
     } });
     restored.retryTask("t");
     assert.equal((await restored.run("p")).tasks[0]?.status, "completed");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("permission rules match safely, override Full Mode and preserve deny reasons", async () => {
+  const rules = [
+    { id: "r1", kind: "command" as const, pattern: "*git push*", action: "deny" as const },
+    { id: "r2", kind: "command" as const, pattern: "rm -rf", action: "ask" as const },
+    { id: "r3", kind: "file" as const, pattern: "*.ts", action: "allow" as const },
+  ];
+  assert.equal(matchPermissionRule({ kind: "command", description: "git push origin main" }, rules)?.id, "r1");
+  assert.equal(matchPermissionRule({ kind: "command", description: "sudo rm -rf /tmp" }, rules)?.id, "r2");
+  assert.equal(matchPermissionRule({ kind: "file", description: "src/app.ts" }, rules)?.id, "r3");
+  assert.equal(matchPermissionRule({ kind: "command", description: "src/app.ts" }, rules), undefined);
+
+  const root = mkdtempSync(join(tmpdir(), "mesh-perm-rules-"));
+  try {
+    const store = new Journal(join(root, "events.jsonl"));
+    const engine = new Orchestrator(store);
+    engine.createProject({ id: "p", workspaceRoot: root });
+    engine.updateSettings("p", { fullMode: true, permissionRules: rules });
+
+    let prompted = false;
+    engine.registerAgent({
+      id: "a", provider: "test", connection: "mock",
+      async execute(input) {
+        const pushDecision = await input.requestPermission!({
+          provider: "codex", sessionId: "s1", nativeRequestId: "1", kind: "command", description: "git push",
+        });
+        assert.equal(pushDecision, "deny");
+
+        const fileDecision = await input.requestPermission!({
+          provider: "codex", sessionId: "s1", nativeRequestId: "2", kind: "file", description: "src/index.ts",
+        });
+        assert.equal(fileDecision, "allow_once");
+
+        const askPromise = input.requestPermission!({
+          provider: "codex", sessionId: "s1", nativeRequestId: "3", kind: "command", description: "rm -rf ./cache",
+        });
+        const pending = engine.pendingPermissions("p")[0]!;
+        assert.ok(pending, "ask rule should prompt even with Full Mode active");
+        prompted = true;
+        engine.decidePermission("p", pending.id, pending.executionId, pending.digest, "deny", "Silme işlemi engellendi");
+        assert.equal(await askPromise, "deny");
+
+        const fullDecision = await input.requestPermission!({
+          provider: "codex", sessionId: "s1", nativeRequestId: "4", kind: "command", description: "npm test",
+        });
+        assert.equal(fullDecision, "allow_once");
+        return { summary: "done" };
+      },
+    });
+    engine.addTask({ id: "t", projectId: "p", agentId: "a", title: "Rules", instruction: "run", dependsOn: [], allowedPaths: [] });
+    const snap = await engine.run("p");
+    assert.equal(snap.tasks[0]?.status, "completed");
+    assert.equal(prompted, true);
+
+    const resolved = store.all()
+      .map((e) => e.payload)
+      .filter((e): e is Extract<DomainEvent, { type: "permission.resolved" }> => e.type === "permission.resolved");
+    assert.deepEqual(resolved.map((e) => e.source), ["rule", "rule", "user", "full_mode"]);
+    assert.equal(resolved[2]?.reason, "Silme işlemi engellendi");
+    assert.match(describeEvent(resolved[2]!), /Silme işlemi engellendi/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

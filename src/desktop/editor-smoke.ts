@@ -35,6 +35,7 @@ export async function editorSmoke(window: BrowserWindow, service: DesktopService
   await new Promise<void>((resolve) => { window.webContents.once("did-finish-load", () => resolve()); window.webContents.reload(); });
   await run(`
     (await wait(()=>[...document.querySelectorAll('.task-row')].find(e=>e.textContent.includes('Smoke second')))).click();
+    document.querySelector('[data-testid="view-code"]').click();
     await wait(()=>document.querySelectorAll('.file-tabs [role=tab]').length===2);
     await wait(()=>document.documentElement.dataset.unsaved==='true');
   `);

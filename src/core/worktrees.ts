@@ -29,6 +29,16 @@ export interface WorktreeInspection {
   untrackedPreviews: Array<{ path: string; preview: string; truncated: boolean; binary: boolean }>;
 }
 
+export interface IntegrationCommit {
+  hash: string;
+  shortHash: string;
+  subject: string;
+  date: string;
+  parents: number;
+  pending: boolean;
+  taskId?: string;
+}
+
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", ["-C", cwd, ...args], {
     encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 16 * 1024 * 1024,
@@ -37,7 +47,8 @@ function git(cwd: string, ...args: string[]): string {
 
 function exactRoot(path: string): string {
   const root = git(path, "rev-parse", "--show-toplevel").trim();
-  if (resolve(root).toLowerCase() !== resolve(path).toLowerCase()) {
+  // realpath.native expands Windows 8.3 short names (C:\Users\RUNNER~1) that git reports in long form.
+  if (!samePath(root, path)) {
     throw new Error(`Depo kökü kullanılmalı: ${root}`);
   }
   return realpathSync(path);
@@ -102,7 +113,7 @@ export class WorktreeManager {
     excludeAgentmeshDir(root);
     const path = join(worktreesRoot(root), "integration");
     const existing = checkedOutAt(root, branch);
-    if (existing && resolve(existing).toLowerCase() !== resolve(path).toLowerCase()) {
+    if (existing && !samePath(existing, path)) {
       // Earlier versions kept it next to the repository. Move it inside when it is clean; an
       // in-progress merge resolution stays where it is so nothing half-done is disturbed.
       const clean = !git(existing, "status", "--porcelain", "--untracked-files=normal").trim() && !mergeInProgress(existing);
@@ -192,6 +203,16 @@ export class WorktreeManager {
   }
 
   /** Number of approved commits on the integration branch that the checked-out branch does not have yet. */
+  /** What the integration branch adds on top of the checked-out branch: stat and (clipped) diff. */
+  integrationDiff(repoPath: string, maxChars = 80_000): { stat: string; diff: string } {
+    const root = exactRoot(repoPath);
+    const branch = integrationBranch(root);
+    if (!git(root, "branch", "--list", branch).trim()) return { stat: "", diff: "" };
+    const stat = git(root, "diff", "--stat", `HEAD...${branch}`).trim();
+    const diff = git(root, "diff", "--no-color", `HEAD...${branch}`);
+    return { stat, diff: diff.length > maxChars ? `${diff.slice(0, maxChars)}\n… (clipped)` : diff };
+  }
+
   pendingIntegration(repoPath: string): number {
     const root = exactRoot(repoPath);
     const branch = integrationBranch(root);
@@ -248,7 +269,7 @@ export class WorktreeManager {
     const root = exactRoot(repoPath);
     if (!isAbsolute(lease.path) || !existsSync(lease.path)) throw new Error(`Worktree bulunamadı: ${lease.path}`);
     const actual = realpathSync(lease.path);
-    const inside = (base: string) => actual.toLowerCase().startsWith((realpathSafe(base) + sep).toLowerCase());
+    const inside = (base: string) => canonicalPath(actual).toLowerCase().startsWith((canonicalPath(base) + sep).toLowerCase());
     if (!inside(worktreesRoot(root)) && !inside(legacyWorktreesRoot(root))) {
       throw new Error(`Beklenmeyen worktree konumu: ${lease.path}`);
     }
@@ -256,7 +277,7 @@ export class WorktreeManager {
     if (actualBranch !== lease.branch) throw new Error("Worktree branch eşleşmiyor");
     const commonDir = git(actual, "rev-parse", "--path-format=absolute", "--git-common-dir").trim();
     const expectedCommon = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").trim();
-    if (resolve(commonDir).toLowerCase() !== resolve(expectedCommon).toLowerCase()) {
+    if (!samePath(commonDir, expectedCommon)) {
       throw new Error("Worktree farklı repoya ait");
     }
     return { path: actual, branch: lease.branch, baseCommit: lease.baseCommit };
@@ -427,8 +448,81 @@ export class WorktreeManager {
     if (state.changedPaths.length > 0) throw new Error("Değişiklik içeren worktree kaldırılmaz");
     git(repoPath, "worktree", "remove", verified.path);
   }
+
+  integrationHistory(repoPath: string, limit = 30): IntegrationCommit[] {
+    const root = exactRoot(repoPath);
+    const branch = integrationBranch(root);
+    if (!git(root, "branch", "--list", branch).trim()) return [];
+    const cap = Math.min(Math.max(1, Math.round(limit)), 100);
+    let pending = new Set<string>();
+    try { pending = new Set(git(root, "rev-list", `HEAD..${branch}`).split(/\r?\n/).filter(Boolean)); }
+    catch { /* Unrelated histories or unborn HEAD. */ }
+    const raw = git(root, "log", "--first-parent", "-n", String(cap), "--format=%H%x1f%h%x1f%s%x1f%aI%x1f%P%x1e", branch);
+    const items: IntegrationCommit[] = [];
+    for (const row of raw.split("\x1e")) {
+      const trimmed = row.trim();
+      if (!trimmed) continue;
+      const [hash = "", shortHashValue = "", subject = "", date = "", parentsRaw = ""] = trimmed.split("\x1f");
+      if (!hash) continue;
+      const parentsList = parentsRaw.trim().split(/\s+/).filter(Boolean);
+      let taskId: string | undefined;
+      if (parentsList.length >= 2) {
+        try {
+          const parentSubject = git(root, "show", "-s", "--format=%s", parentsList[1]!).trim();
+          const match = /^agentmesh: approve (.+)$/.exec(parentSubject);
+          if (match) taskId = match[1];
+        } catch { /* Ignore unreachable parent metadata. */ }
+      } else {
+        const directMatch = /^agentmesh: approve (.+)$/.exec(subject);
+        if (directMatch) taskId = directMatch[1];
+      }
+      const isPending = pending.has(hash);
+      if (!isPending && !taskId && parentsList.length < 2 && !subject.startsWith("Revert ")) continue;
+      items.push({ hash, shortHash: shortHashValue, subject, date, parents: parentsList.length, pending: isPending, ...(taskId ? { taskId } : {}) });
+    }
+    return items;
+  }
+
+  revertIntegrationCommit(repoPath: string, commit: string): { revertCommit: string } {
+    if (typeof commit !== "string" || !/^[a-f0-9]{40,64}$/.test(commit)) {
+      throw new Error("Geçersiz commit özeti");
+    }
+    const root = exactRoot(repoPath);
+    const destination = this.integration(root);
+    if (git(destination.path, "status", "--porcelain", "--untracked-files=normal").trim()) {
+      throw new Error("Entegrasyon worktree temiz değil");
+    }
+    try { git(destination.path, "merge-base", "--is-ancestor", commit, "HEAD"); }
+    catch { throw new Error("Commit entegrasyon dalında bulunamadı"); }
+    const parentLine = git(destination.path, "rev-list", "--parents", "-n", "1", commit).trim();
+    const parentCount = Math.max(0, parentLine.split(/\s+/).length - 1);
+    try {
+      git(
+        destination.path,
+        "-c", "core.hooksPath=",
+        "-c", "user.name=AgentMesh",
+        "-c", "user.email=agentmesh@localhost",
+        "revert", "--no-edit",
+        ...(parentCount > 1 ? ["-m", "1"] : []),
+        commit,
+      );
+    } catch {
+      try { git(destination.path, "revert", "--abort"); } catch { /* Ignore cleanup failure. */ }
+      throw new Error("Commit geri alınırken çakışma oluştu; entegrasyon dalı korundu.");
+    }
+    return { revertCommit: git(destination.path, "rev-parse", "HEAD").trim() };
+  }
 }
 
-function realpathSafe(path: string): string {
-  return existsSync(path) ? realpathSync(path) : resolve(path);
+/**
+ * Spelling-independent form of a path for comparisons: realpath.native also expands Windows 8.3
+ * short names (C:\Users\RUNNER~1), which git always reports in long form. Not used for hashing.
+ */
+function canonicalPath(path: string): string {
+  try { return realpathSync.native(resolve(path)); } catch { return resolve(path); }
 }
+
+function samePath(a: string, b: string): boolean {
+  return canonicalPath(a).toLowerCase() === canonicalPath(b).toLowerCase();
+}
+

@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "rework/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    env:
+      # Unit tests never start Electron; the desktop smoke needs a display and runs locally.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      # No test may reach a real provider: these keep any accidental call from authenticating.
+      ANTHROPIC_API_KEY: ""
+      OPENAI_API_KEY: ""
+      AGENTMESH_LANG: tr
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Git identity for test repositories
+        run: |
+          git config --global user.name "AgentMesh CI"
+          git config --global user.email "ci@agentmesh.invalid"
+          git config --global init.defaultBranch main
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: CLI demo (mock agents, no model calls)
+        run: npx tsx src/cli.ts demo --no-color

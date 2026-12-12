@@ -8,6 +8,11 @@ export function cleanAgent(agent: AgentConfig): AgentConfig {
     ...(agent.codexHome !== undefined ? { codexHome: agent.codexHome } : {}) };
 }
 
+/** Order-preserving comparison that ignores defaulted fields such as transport "exec". */
+export function sameAgents(a: readonly AgentConfig[], b: readonly AgentConfig[]) {
+  return JSON.stringify(a.map(cleanAgent)) === JSON.stringify(b.map(cleanAgent));
+}
+
 function signature(agents: readonly AgentConfig[]) {
   return JSON.stringify(agents.map(cleanAgent).sort((a, b) => a.id.localeCompare(b.id)));
 }
