@@ -38,3 +38,32 @@ test("task show lists dependency statuses and what a queued task waits on", asyn
     assert.doesNotMatch((await cli("tr", ...base, "task", "show", "model")).out, /bekliyor/);
   } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });
+
+test("task show explains a blocked task through blocked dependencies to the failed root", async () => {
+  const root = mkdtempSync(join(tmpdir(), "agentmesh-blocked-"));
+  const project = join(root, "project"), data = join(root, "data");
+  try {
+    mkdirSync(project);
+    writeFileSync(join(project, "a.txt"), "a\n");
+    const base = ["--dir", project, "--data", data];
+    const init = JSON.parse((await cli("tr", ...base, "--json", "init")).out) as { projectId: string; root: string };
+    assert.equal((await cli("tr", ...base, "task", "add", "Model", "--id", "model")).code, 0);
+    assert.equal((await cli("tr", ...base, "task", "add", "Ekran", "--id", "ui", "--after", "model")).code, 0);
+    assert.equal((await cli("tr", ...base, "task", "add", "Test", "--id", "e2e", "--after", "ui")).code, 0);
+    const journal = new SqliteJournal(join(data, "repos", repositoryKey(init.root), "events.sqlite"));
+    try {
+      journal.append({ type: "task.failed", projectId: init.projectId, taskId: "model", error: "usage limit reached" });
+      journal.append({ type: "task.blocked", projectId: init.projectId, taskId: "ui" });
+      journal.append({ type: "task.blocked", projectId: init.projectId, taskId: "e2e" });
+    } finally { journal.close(); }
+
+    const tr = await cli("tr", ...base, "task", "show", "e2e");
+    assert.match(tr.out, /Engelleyen: model \(Başarısız\)/);
+    assert.match(tr.out, /agentmesh task retry --failed/);
+    const en = await cli("en", ...base, "task", "show", "ui");
+    assert.match(en.out, /Blocked by: model \(Failed\)/);
+    const json = JSON.parse((await cli("tr", ...base, "--json", "task", "show", "e2e")).out) as { blockedBy: string[] };
+    assert.deepEqual(json.blockedBy, ["model"]);
+    assert.equal((JSON.parse((await cli("tr", ...base, "--json", "task", "show", "model")).out) as { blockedBy?: string[] }).blockedBy, undefined);
+  } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+});

@@ -178,6 +178,21 @@ function taskSummary(task: TaskRecord) {
     integratedCommit: task.integratedCommit, usage: task.usage, feedback: task.feedback, handoff: task.handoff };
 }
 
+const STUCK: readonly string[] = ["failed", "blocked", "needs_review", "cancelled"];
+
+/** The dependencies (followed through blocked ones) that keep a blocked task from running, without duplicates. */
+export function blockingRoots(task: TaskRecord, tasks: readonly TaskRecord[], seen = new Set<string>()): TaskRecord[] {
+  const roots: TaskRecord[] = [];
+  for (const id of task.dependsOn) {
+    const dep = tasks.find((item) => item.id === id);
+    if (!dep || seen.has(dep.id) || !STUCK.includes(dep.status)) continue;
+    seen.add(dep.id);
+    const deeper = dep.status === "blocked" ? blockingRoots(dep, tasks, seen) : [];
+    roots.push(...(deeper.length ? deeper : [dep]));
+  }
+  return roots;
+}
+
 function nextHint(state: DesktopState): string | undefined {
   const tasks = state.snapshot.tasks;
   const review = tasks.find((task) => task.status === "pending_review");
@@ -305,6 +320,7 @@ const COMMANDS: Record<string, Handler> = {
         const waiting = deps.filter((dep) => dep.status !== "completed").map((dep) => dep.id);
         if (ctx.json) return emit(ctx, { ...taskSummary(task), instruction: task.instruction, tests: task.tests, crossReview: task.crossReview,
           dependsOnStatus: Object.fromEntries(deps.map((dep) => [dep.id, dep.status ?? "missing"])),
+          ...(task.status === "blocked" ? { blockedBy: blockingRoots(task, state.snapshot.tasks).map((root) => root.id) } : {}),
           ...(advice ? { errorKind: advice.kind, errorHint: T.errorHint(advice, provider) } : {}) });
         ctx.out(`${statusBadge(task.status)}  ${c.bold(task.title)}`);
         ctx.out(table([
@@ -313,6 +329,8 @@ const COMMANDS: Record<string, Handler> = {
           [c.dim(T.branch), task.worktree?.branch ?? "—"],
           ...(task.usage ? [[c.dim(T.usage), `${T.usageLine(task.usage.runs, duration(task.usage.durationMs))}${task.usage.costUsd ? ` · $${task.usage.costUsd.toFixed(4)}` : ""}`]] : []),
         ]));
+        const roots = task.status === "blocked" ? blockingRoots(task, state.snapshot.tasks) : [];
+        if (roots.length) ctx.out(`\n  ${c.red("⊘")} ${T.blockedBy(roots.map((root) => `${root.id} (${T.status[root.status]})`).join(", "))}\n  ${c.dim("→")} ${roots.every((root) => root.status === "failed") ? "agentmesh task retry --failed" : `agentmesh task retry ${roots[0]!.id}`}`);
         if (task.status === "pending" && waiting.length) ctx.out(`\n  ${c.yellow("◷")} ${T.waitingOn(waiting.join(", "))}`);
         ctx.out(`\n  ${c.bold(T.instruction)}\n${indent(task.instruction)}`);
         if (task.feedback) ctx.out(`\n  ${c.bold(T.feedback)} ${c.dim(T.round(task.feedback.round, !!task.feedback.addressed))}\n${indent(task.feedback.text)}`);
