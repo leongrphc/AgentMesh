@@ -32,3 +32,14 @@ test("agent output lines get an English twin for AgentMesh's own labels only", a
   const entry = describeOutputEntry({ channel: "stdout", data: { text: JSON.stringify({ method: "turn/started", params: {} }) } } as never);
   if (entry) assert.equal(entry.textEn ?? entry.text, entry.textEn ? "Model turn started" : entry.text);
 });
+
+test("manager notes get English twins; errors and feedback inside them are kept", async () => {
+  const { englishManagerNote } = await import("../src/desktop/event-text.js");
+  assert.equal(englishManagerNote("Yönetici kabul etti (1 düzeltme turu)"), "Manager accepted (1 round(s) of changes)");
+  assert.equal(englishManagerNote("Yönetici düzeltme istedi (tur 2/3): Handle null input"), "Manager asked for changes (round 2/3): Handle null input");
+  assert.equal(englishManagerNote("Yönetici: codex görevi bitiremedi (model); görev claude ajanına devredildi"), "Manager: codex could not finish the task (model); handed to claude");
+  assert.equal(englishManagerNote("Yönetici final raporu: iş tamam. Final check: durations"), "Manager final report: job done. Final check: durations");
+  assert.equal(englishManagerNote("Yönetici: tüm görevler kabul edildi. Sonuç entegrasyon dalında; projeye uygulamak size kalmış."),
+    "Manager: all tasks accepted. The result is on the integration branch; applying it to the project is up to you.");
+  assert.equal(englishManagerNote("something else"), undefined);
+});

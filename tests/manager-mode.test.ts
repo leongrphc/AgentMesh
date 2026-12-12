@@ -41,7 +41,13 @@ async function until(service: DesktopService, done: () => boolean, label: string
 
 const writes = (text: string): Worker => (input) => { writeFileSync(join(input.workspaceRoot, "feature.txt"), `${text}\n`); return { summary: `wrote ${text}` }; };
 const status = (service: DesktopService) => service.state().snapshot.tasks[0]!;
-const notes = (service: DesktopService) => service.state().events.filter((event) => event.tool === "MGR").map((event) => event.text);
+const notes = (service: DesktopService) => {
+  const events = service.state().events.filter((event) => event.tool === "MGR");
+  // Every manager note has an English twin for the English UI and --lang en.
+  const missing = events.filter((event) => !event.textEn).map((event) => event.text);
+  assert.deepEqual(missing, [], "manager notes without English");
+  return events.map((event) => event.text);
+};
 
 test("manager sends a weak result back with feedback and accepts the fix, without the user", async () => {
   const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }];

@@ -26,7 +26,7 @@ import { HeadlessCliAdapter } from "../adapters/headless-cli.js";
 import { CopilotSdkAdapter } from "../adapters/copilot-sdk.js";
 import { listProviderModels, type ModelOption } from "../adapters/model-catalog.js";
 import { buildPlanPrompt, parsePlan, projectConventions, projectOverview } from "./planner.js";
-import { describeEventEntry, describeOutputEntry, eventTaskId, type StructuredActivity } from "./event-text.js";
+import { describeEventEntry, describeOutputEntry, englishManagerNote, eventTaskId, type StructuredActivity } from "./event-text.js";
 import { exportPlan, planImport, type ImportPlan, type PlanFile } from "./plan-file.js";
 import { DEFAULT_MANAGER_ROUNDS, MANAGER_RETRY_NOTE, MAX_FINAL_ROUNDS, decisionObjects, failedTestFeedback, finalPrompt, managerPrompt, nextStep, parseFinal, parseVerdict } from "../core/manager.js";
 import { classifyProviderError } from "../core/provider-errors.js";
@@ -953,7 +953,9 @@ export class DesktopService {
   }
 
   private managerNote(taskId: string | undefined, text: string, error = false, detail?: string) {
+    const textEn = englishManagerNote(text);
     this.events.push({ at: new Date().toISOString(), ...(taskId ? { taskId } : {}), kind: error ? "error" : "event", tool: "MGR", text: safeLog(text),
+      ...(textEn ? { textEn: safeLog(textEn) } : {}),
       ...(detail ? { detail: safeLog(detail).slice(0, 12000) } : {}) });
     this.events = this.events.slice(-200);
     this.publish();

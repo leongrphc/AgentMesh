@@ -12,7 +12,7 @@ export interface AlertState {
   permissions: ReadonlyArray<{ id: string; taskId: string; kind: string }>;
   tasks: ReadonlyArray<{ id: string; title: string; status: TaskStatus }>;
   /** Activity lines; manager notes (tool "MGR") that need the user, or end the job, become alerts. */
-  events?: ReadonlyArray<{ at: string; tool?: string; kind?: string; text: string; detail?: string }>;
+  events?: ReadonlyArray<{ at: string; tool?: string; kind?: string; text: string; textEn?: string; detail?: string }>;
 }
 
 export interface Alert { title: string; body: string }
@@ -76,7 +76,7 @@ export class AlertTracker {
       const key = noteKey(note);
       if (this.seenManagerNotes.has(key)) continue;
       this.seenManagerNotes.add(key);
-      if (note.kind === "error" || note.detail) alerts.push({ title: text.manager, body: note.text.slice(0, 200) });
+      if (note.kind === "error" || note.detail) alerts.push({ title: text.manager, body: (this.locale === "en" && note.textEn ? note.textEn : note.text).slice(0, 200) });
     }
     if (this.busy && !state.busy) {
       const summary = runSummary([...this.run.values()], this.locale);

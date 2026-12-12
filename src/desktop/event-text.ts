@@ -352,3 +352,39 @@ function describeJsonlEntry(data: Record<string, unknown>): StructuredActivity |
     default: return undefined;
   }
 }
+
+/** English for the manager-mode notes (fixed Turkish templates); the errors and feedback inside them stay as written. */
+const MANAGER_NOTES_EN: Array<[RegExp, string]> = [
+  [/^Yönetici: (\S+) görevi bitiremedi( \(\w+\))?; görev (\S+) ajanına devredildi$/, "Manager: $1 could not finish the task$2; handed to $3"],
+  [/^Yönetici: görev başarısız oldu \(yedek ajan da bitiremedi\); karar sizde$/, "Manager: the task failed (the escalation agent could not finish it either); left to you"],
+  [/^Yönetici: görev başarısız oldu; karar sizde$/, "Manager: the task failed; left to you"],
+  [/^Yönetici: görev kabul edilmiş işle çakışıyor \((.*)\); çözüm incelemenizde bekliyor$/, "Manager: the task conflicts with accepted work ($1); waiting for you to resolve it"],
+  [/^Yönetici sonucu okuyamadı: (.*); görev incelemenizde bekliyor$/s, "Manager could not read the result: $1; waiting for your review"],
+  [/^Yönetici incelemesi yapılamadı: (.*)$/s, "Manager review failed: $1"],
+  [/^Yönetici kabul etti; terminal sekmeleri açık olduğu için birleştirilmedi\. Terminalleri kapatıp yöneticiye yeniden inceletin\.$/, "Manager accepted; not merged because terminal tabs are open. Close them and ask the manager again."],
+  [/^Yönetici kabul etti ama inceleme onaylanabilir durumda değil; karar sizde$/, "Manager accepted, but the review cannot be approved; left to you"],
+  [/^Yönetici kabul etti ama kabul edilmiş işle çakışıyor \((.*)\); çözüm incelemenizde bekliyor$/, "Manager accepted, but it conflicts with accepted work ($1); waiting for you to resolve it"],
+  [/^Yönetici kabul etti ama birleştirilemedi: (.*)$/s, "Manager accepted, but it could not be merged: $1"],
+  [/^Yönetici kabul etti \((\d+) düzeltme turu\)$/, "Manager accepted ($1 round(s) of changes)"],
+  [/^Yönetici düzeltme istedi \(tur (\d+)\/(\d+)\): (.*)$/s, "Manager asked for changes (round $1/$2): $3"],
+  [/^Yönetici: (\d+) turda kabul edilmedi; görev (\S+) ajanına devredildi$/, "Manager: not accepted in $1 rounds; handed to $2"],
+  [/^Yönetici karar veremedi \((.*)\); görev incelemenizde bekliyor$/s, "Manager could not decide ($1); waiting for your review"],
+  [/^Yönetici durdu: (.*)$/s, "Manager stopped: $1"],
+  [/^Yönetici durduruldu$/, "Manager stopped"],
+  [/^Yönetici sonraki turu başlatamadı: (.*)$/s, "Manager could not start the next run: $1"],
+  [/^Yönetici: tüm görevler kabul edildi\. Sonuç entegrasyon dalında; projeye uygulamak size kalmış\.$/, "Manager: all tasks accepted. The result is on the integration branch; applying it to the project is up to you."],
+  [/^Projeye uygulanamadı: (.*)$/s, "Could not apply to the project: $1"],
+  [/^Yönetici yanıt vermedi, yeniden soruluyor: (.*)$/s, "Manager did not answer, asking again: $1"],
+  [/^Yönetici final kontrolü yapılamadı: (.*)$/s, "Manager final check failed: $1"],
+  [/^Yönetici final raporu okunamadı$/, "Manager final report could not be read"],
+  [/^Yönetici final raporu: iş tamam\. ?(.*)$/s, "Manager final report: job done. $1"],
+  [/^Ek görev eklenemedi \((.*?)\): (.*)$/s, "Could not add a follow-up task ($1): $2"],
+  [/^Yönetici final kontrolü: eksikler var, (\d+) ek görev açıldı \((.*)\)$/, "Manager final check: work is missing, $1 follow-up task(s) opened ($2)"],
+  [/^Ek görevler başlatılamadı: (.*)$/s, "Could not start the follow-up tasks: $1"],
+];
+
+/** English twin of a manager note; undefined for a text no template matches. */
+export function englishManagerNote(text: string): string | undefined {
+  const rule = MANAGER_NOTES_EN.find(([pattern]) => pattern.test(text));
+  return rule ? text.replace(rule[0], rule[1]).trimEnd() : undefined;
+}
