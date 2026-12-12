@@ -224,7 +224,9 @@ export interface TaskRecord extends AgentTask {
   managerHistory?: ManagerReviewRecord[];
   /** Totals over every run of this task, including change rounds and retries. */
   /** All runs of the task; `managerReviews` counts manager-mode reviews, whose cost is included. */
-  usage?: AgentUsage & { durationMs: number; runs: number; managerReviews?: number };
+  usage?: AgentUsage & { durationMs: number; runs: number; managerReviews?: number;
+    /** The manager's share of the totals above (manager mode). */
+    manager?: AgentUsage & { durationMs: number } };
 }
 
 export interface ContextPackage {

@@ -1140,8 +1140,15 @@ export class Orchestrator {
         const outputTokens = add(total.outputTokens, event.usage?.outputTokens);
         const manager = event.role === "manager";
         const managerReviews = (total.managerReviews ?? 0) + (manager ? 1 : 0);
+        const previous = total.manager;
+        const managerShare = manager ? {
+          durationMs: (previous?.durationMs ?? 0) + event.durationMs,
+          ...(add(previous?.costUsd, event.usage?.costUsd) !== undefined ? { costUsd: add(previous?.costUsd, event.usage?.costUsd) } : {}),
+          ...(add(previous?.inputTokens, event.usage?.inputTokens) !== undefined ? { inputTokens: add(previous?.inputTokens, event.usage?.inputTokens) } : {}),
+          ...(add(previous?.outputTokens, event.usage?.outputTokens) !== undefined ? { outputTokens: add(previous?.outputTokens, event.usage?.outputTokens) } : {}),
+        } : previous;
         task.usage = { durationMs: total.durationMs + event.durationMs, runs: total.runs + (manager ? 0 : 1),
-          ...(managerReviews ? { managerReviews } : {}),
+          ...(managerReviews ? { managerReviews } : {}), ...(managerShare ? { manager: managerShare } : {}),
           ...(costUsd !== undefined ? { costUsd } : {}), ...(inputTokens !== undefined ? { inputTokens } : {}), ...(outputTokens !== undefined ? { outputTokens } : {}) };
         break;
       }

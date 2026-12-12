@@ -5,7 +5,8 @@ import { budgetUsage, type BudgetLevel } from "../core/budget.js";
 export interface UsageRow { durationMs: number; runs: number; inputTokens: number; outputTokens: number; costUsd: number; tasks: number }
 export interface UsageReport {
   tasks: Array<UsageRow & { id: string; title: string; agentId: string; status: TaskRecord["status"] }>;
-  agents: Array<UsageRow & { agentId: string }>;
+  /** `role: "manager"` rows hold what manager-mode reviews cost, attributed to the manager agent. */
+  agents: Array<UsageRow & { agentId: string; role?: "manager" }>;
   total: UsageRow;
   budget: { maxCostUsd?: number; maxTokens?: number; costPercent?: number; tokenPercent?: number; level?: BudgetLevel };
 }
@@ -19,16 +20,28 @@ const percent = (ratio?: number) => ratio === undefined ? undefined : Math.round
 const byCost = (a: UsageRow, b: UsageRow) => b.costUsd - a.costUsd || b.durationMs - a.durationMs;
 
 export function usageReport(tasks: readonly TaskRecord[], settings?: ProjectSettings): UsageReport {
+  const managerId = settings?.managerAgentId ?? "manager";
   const rows = tasks.filter((task) => task.usage).map((task) => ({
     id: task.id, title: task.title, agentId: task.agentId, status: task.status, tasks: 1,
     durationMs: task.usage!.durationMs, runs: task.usage!.runs, inputTokens: task.usage!.inputTokens ?? 0,
     outputTokens: task.usage!.outputTokens ?? 0, costUsd: task.usage!.costUsd ?? 0,
   }));
-  const byAgent = new Map<string, UsageRow & { agentId: string }>();
+  const byAgent = new Map<string, UsageRow & { agentId: string; role?: "manager" }>();
   const total = empty();
   for (const row of rows) {
+    // The manager's share of a task goes to the manager's row, the rest to the worker's.
+    const share = tasks.find((task) => task.id === row.id)!.usage!.manager;
+    const managerPart: UsageRow = share ? { durationMs: share.durationMs, runs: 0, inputTokens: share.inputTokens ?? 0,
+      outputTokens: share.outputTokens ?? 0, costUsd: share.costUsd ?? 0, tasks: 0 } : empty();
+    const workerPart: UsageRow = { durationMs: row.durationMs - managerPart.durationMs, runs: row.runs, inputTokens: row.inputTokens - managerPart.inputTokens,
+      outputTokens: row.outputTokens - managerPart.outputTokens, costUsd: row.costUsd - managerPart.costUsd, tasks: 1 };
     const agent = byAgent.get(row.agentId) ?? { ...empty(), agentId: row.agentId };
-    add(agent, row); byAgent.set(row.agentId, agent); add(total, row);
+    add(agent, workerPart); byAgent.set(row.agentId, agent); add(total, row);
+    if (share) {
+      const key = `manager:${managerId}`;
+      const lead = byAgent.get(key) ?? { ...empty(), agentId: managerId, role: "manager" as const };
+      add(lead, managerPart); byAgent.set(key, lead);
+    }
   }
   const budget = budgetUsage(tasks, settings);
   const limited = settings?.maxCostUsd !== undefined || settings?.maxTokens !== undefined;

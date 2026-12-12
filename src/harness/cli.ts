@@ -756,7 +756,7 @@ const COMMANDS: Record<string, Handler> = {
     const cells = (row: UsageRow) => [duration(row.durationMs), c.dim(`${row.runs}×`), tokenText(row.inputTokens), tokenText(row.outputTokens), costText(row.costUsd)];
     const head = [T.time, T.runs, T.tokensIn, T.tokensOut, T.cost].map((label) => c.dim(label));
     ctx.out(c.bold(T.byAgent));
-    ctx.out(table([[c.dim(T.agent), ...head], ...report.agents.map((row) => [c.bold(row.agentId), ...cells(row)]), [c.bold(T.total), ...cells(report.total)]]));
+    ctx.out(table([[c.dim(T.agent), ...head], ...report.agents.map((row) => [c.bold(row.agentId) + (row.role === "manager" ? c.dim(` (${T.managerRole})`) : ""), ...cells(row)]), [c.bold(T.total), ...cells(report.total)]]));
     ctx.out(`\n${c.bold(T.byTask)}`);
     ctx.out(table([[c.dim(T.id), ...head], ...report.tasks.map((row) => [c.bold(truncate(row.id, 28)), ...cells(row)])]));
     const { budget } = report;

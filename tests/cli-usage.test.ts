@@ -53,3 +53,15 @@ test("agentmesh usage on a project with no runs", async () => {
     assert.deepEqual([json.tasks.length, json.total.runs], [0, 0]);
   } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });
+
+test("manager-mode reviews are reported on the manager's row, not the worker's", async () => {
+  const { usageReport } = await import("../src/harness/usage.js");
+  const task = (id: string, agentId: string, costUsd: number, manager?: number) => ({ id, title: id, agentId, status: "completed", dependsOn: [], allowedPaths: [], projectId: "p", instruction: "",
+    usage: { durationMs: 1000, runs: 1, costUsd, inputTokens: 100, ...(manager ? { managerReviews: 1, manager: { durationMs: 200, costUsd: manager, inputTokens: 40 } } : {}) } });
+  const report = usageReport([task("a", "codex", 0.5, 0.2), task("b", "codex", 0.3)] as never, { managerAgentId: "claude" });
+  const codex = report.agents.find((row) => row.agentId === "codex")!;
+  const lead = report.agents.find((row) => row.role === "manager")!;
+  assert.deepEqual([lead.agentId, Math.round(lead.costUsd * 100), lead.inputTokens, lead.runs], ["claude", 20, 40, 0]);
+  assert.deepEqual([Math.round(codex.costUsd * 100), codex.inputTokens, codex.tasks], [60, 160, 2]);
+  assert.equal(Math.round(report.total.costUsd * 100), 80, "the total is unchanged");
+});
