@@ -99,3 +99,27 @@ test("status points at a cancelled root that retry --failed would not requeue", 
     assert.equal(json.next, "Root cause: model. Fix it first: agentmesh task show model   ·   retry: agentmesh task retry model");
   } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });
+
+test("task show tells how to restart a cancelled or interrupted task", async () => {
+  const root = mkdtempSync(join(tmpdir(), "agentmesh-stopped-"));
+  const project = join(root, "project"), data = join(root, "data");
+  try {
+    mkdirSync(project);
+    writeFileSync(join(project, "a.txt"), "a\n");
+    const base = ["--dir", project, "--data", data];
+    const init = JSON.parse((await cli("tr", ...base, "--json", "init")).out) as { projectId: string; root: string };
+    assert.equal((await cli("tr", ...base, "task", "add", "Model", "--id", "model")).code, 0);
+    assert.equal((await cli("tr", ...base, "task", "add", "Api", "--id", "api")).code, 0);
+    const journal = new SqliteJournal(join(data, "repos", repositoryKey(init.root), "events.sqlite"));
+    try {
+      journal.append({ type: "task.cancelled", projectId: init.projectId, taskId: "model" });
+      journal.append({ type: "task.interrupted", projectId: init.projectId, taskId: "api" });
+    } finally { journal.close(); }
+    const cancelled = await cli("tr", ...base, "task", "show", "model");
+    assert.match(cancelled.out, /Ne yapmalı\n\s+Görev durduruldu\. Yeniden sıraya al: agentmesh task retry model   ·   başka ajana ver: agentmesh task assign model <ajan>/);
+    const interrupted = await cli("en", ...base, "task", "show", "api");
+    assert.match(interrupted.out, /What to do\n\s+The run was interrupted .* Requeue: agentmesh task retry api/);
+    const json = JSON.parse((await cli("en", ...base, "--json", "task", "show", "model")).out) as { hint?: string };
+    assert.equal(json.hint, "The task was stopped. Requeue: agentmesh task retry model   ·   hand to another agent: agentmesh task assign model <agent>");
+  } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+});

@@ -320,10 +320,12 @@ const COMMANDS: Record<string, Handler> = {
         const advice = task.status === "failed" || task.status === "needs_review" || task.status === "blocked" ? classifyProviderError(task.error, provider) : undefined;
         const deps = task.dependsOn.map((id) => ({ id, status: state.snapshot.tasks.find((other) => other.id === id)?.status }));
         const waiting = waitingOn(task, state.snapshot.tasks);
+        // Cancelled or interrupted without a classified provider error: say how to get it going again.
+        const stopped = !advice && (task.status === "cancelled" || task.status === "needs_review") ? T.stoppedHint(task.status, task.id) : undefined;
         if (ctx.json) return emit(ctx, { ...taskSummary(task), instruction: task.instruction, tests: task.tests, crossReview: task.crossReview,
           dependsOnStatus: Object.fromEntries(deps.map((dep) => [dep.id, dep.status ?? "missing"])),
           ...(task.status === "blocked" ? { blockedBy: blockingRoots(task, state.snapshot.tasks).map((root) => root.id) } : {}),
-          ...(advice ? { errorKind: advice.kind, errorHint: T.errorHint(advice, provider) } : {}) });
+          ...(advice ? { errorKind: advice.kind, errorHint: T.errorHint(advice, provider) } : {}), ...(stopped ? { hint: stopped } : {}) });
         ctx.out(`${statusBadge(task.status)}  ${c.bold(task.title)}`);
         ctx.out(table([
           [c.dim(T.id), task.id], [c.dim(T.agent), task.agentId + (task.model ? c.dim(` / ${task.model}`) : "") + (task.handoff ? c.dim(`  ${T.handoff(task.handoff.from)}`) : "")],
@@ -340,7 +342,8 @@ const COMMANDS: Record<string, Handler> = {
         if (advice) ctx.out(`\n  ${c.yellow(c.bold(T.whatToDo))}\n${indent(T.errorHint(advice, provider))}`);
         if (task.summary) ctx.out(`\n  ${c.bold(T.report)}\n${indent(task.summary)}`);
         if (task.crossReview) ctx.out(`\n  ${c.bold(T.crossReview)} ${c.dim(task.crossReview.reviewerAgentId)}\n${indent(task.crossReview.summary)}`);
-        const hint = task.status === "pending_review" ? `agentmesh review ${task.id} --diff` : task.status === "failed" || task.status === "cancelled" ? `agentmesh task retry ${task.id}` : undefined;
+        if (stopped) ctx.out(`\n  ${c.yellow(c.bold(T.whatToDo))}\n${indent(stopped)}`);
+        const hint = task.status === "pending_review" ? `agentmesh review ${task.id} --diff` : task.status === "failed" ? `agentmesh task retry ${task.id}` : undefined;
         if (hint) ctx.out(`\n  ${c.dim("→")} ${hint}`);
         return;
       }

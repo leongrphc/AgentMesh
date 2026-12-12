@@ -65,6 +65,7 @@ const tr = {
   instruction: "Talimat", feedback: "Geri bildirim", report: "Rapor", crossReview: "Çapraz inceleme",
   round: (n: number, addressed: boolean) => `tur ${n}${addressed ? " · ele alındı" : ""}`,
   whatToDo: "Ne yapmalı",
+  stoppedHint: (status: "cancelled" | "needs_review", id: string) => `${status === "cancelled" ? "Görev durduruldu." : "Çalışma yarıda kesildi (uygulama kapandı ya da ajan süreci sonlandı)."} Yeniden sıraya al: agentmesh task retry ${id}   ·   başka ajana ver: agentmesh task assign ${id} <ajan>`,
   errorHint: (advice: ProviderErrorHint, _provider?: string): string => advice.hint,
   requeued: (id: string) => `${id} yeniden sıraya alındı.`,
   requeuedMany: (count: number) => `${count} görev yeniden sıraya alındı:`,
@@ -271,6 +272,7 @@ const en: Messages = {
   instruction: "Instruction", feedback: "Feedback", report: "Report", crossReview: "Cross-review",
   round: (n, addressed) => `round ${n}${addressed ? " · addressed" : ""}`,
   whatToDo: "What to do",
+  stoppedHint: (status, id) => `${status === "cancelled" ? "The task was stopped." : "The run was interrupted (the app closed or the agent process ended)."} Requeue: agentmesh task retry ${id}   ·   hand to another agent: agentmesh task assign ${id} <agent>`,
   errorHint: (advice, provider) => {
     const name = providerName(provider) ?? "The agent";
     switch (advice.kind) {
