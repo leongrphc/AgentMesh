@@ -226,7 +226,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 
 ## Faz 3g backlog (2026-12-12 öğleden sonra)
 
-- [ ] 127. Yönetici notları (MGR etkinlik satırları) İngilizce eşli (textEn): İngilizce arayüzde ve `--lang en` CLI\u0027de Türkçe kalıyordu; test.
+- [ ] 127. Yönetici notları (MGR etkinlik satırları) İngilizce eşli (textEn): İngilizce arayüzde ve `--lang en` CLI'de Türkçe kalıyordu; test.
 - [ ] 128. `agentmesh plan`: yönetici modu açıksa planlayıcı varsayılanı yönetici (masaüstü plan dialoguyla tutarlı); test.
 - [ ] 129. Proje ayarları: yönetici seçili ama yedek ajan yoksa tek satır öneri ("limit/hata durumunda iş durur; yedek ajan önerilir").
 - [ ] 130. CHANGELOG faz 3g; 15:50 kapanış.
