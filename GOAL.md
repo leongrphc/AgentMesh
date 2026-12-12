@@ -115,7 +115,15 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 55. Bütçe oranı tek yerde: kenar çubuğu ölçeri ve CLI `usage`/`status` aynı saf fonksiyonu kullansın (ör. src/core/budget.ts; maliyet/token oranı, %80 near, %100 over); test.
 - [x] 56. `blockingRoots` çekirdeğe (src/core/) taşınsın; masaüstü görev ayrıntısında engellenmiş görevde "Engelleyen: X" satırı + X'e git düğmesi; smoke'ta görünürlük.
 - [x] 57. Masaüstü: sıradaki görevin ayrıntısında bekleyen bağımlılıklar satırı (tıklanınca o göreve gider), CLI `task show` ile aynı bilgi.
-- [ ] 58. CLI `status`: engellenmiş görev varsa sonraki adım ipucunda kök neden (`blockingRoots`) + test.
+- [x] 58. CLI `status`: engellenmiş görev varsa sonraki adım ipucunda kök neden (`blockingRoots`) + test.
+
+## Faz 2j backlog (2026-12-12 sabah)
+
+- [ ] 59. CHANGELOG: faz 2i (ortak bütçe fonksiyonu, Engelleyen/bekleyen notları, status kök neden ipucu).
+- [ ] 60. Masaüstü görev özellikleri panelinde bağımlılık ve "Bekleyenler" satırları tıklanabilir (göreve gider; klavyeyle de); smoke.
+- [ ] 61. Masaüstü `nextStep`: bağımlılık bekleyen sıradaki görev için "Hazır" yerine "Bağımlılıkları bekliyor" cümlesi (waitingOn) + saf fonksiyon testi.
+- [ ] 62. CLI `tasks` metin çıktısı: engellenmiş satırda kök neden (`⊘ model`) kısa notu; test.
+- [ ] 63. docs/architecture.md: src/core/task-deps.ts ve src/core/budget.ts ortak çekirdek yardımcıları.
 
 ## Açık sorular
 
@@ -125,9 +133,12 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
-- 2026-12-12 07:45 — #57 sıradaki görevde "Başlamak için bekliyor" notu (waitingOn, her bağımlılığa "Göreve git"; Engelleyen ile ortak DependencyNote); smoke yeniden sıraya almadan sonra doğruluyor; 266/266, smoke yeşil.
+- 2026-12-12 07:29 — Faz 2j (59–63) eklendi.
+- 2026-12-12 07:28 — #58 status ipucu: engelli görevlerin kökü ("Kök neden: model.") toplu retry ipucunun önünde; iptal/inceleme gereken kökte kendi show/retry komutu; tr/en + `--json next` testli; docs; 267/267. Faz 2i bitti.
 
-- 2026-12-12 07:35 — #56 src/core/task-deps.ts (blockingRoots + waitingOn; CLI de kullanıyor); engellenmiş görev ayrıntısında "Engelleyen" notu + "Göreve git"; smoke engelli fikstürden köke gidiyor; 266/266, smoke yeşil. Notun görüntüsü ayrıca denetlenmedi.
+- 2026-12-12 07:26 — #57 sıradaki görevde "Başlamak için bekliyor" notu (waitingOn, her bağımlılığa "Göreve git"; Engelleyen ile ortak DependencyNote); smoke yeniden sıraya almadan sonra doğruluyor; 266/266, smoke yeşil.
+
+- 2026-12-12 07:23 — #56 src/core/task-deps.ts (blockingRoots + waitingOn; CLI de kullanıyor); engellenmiş görev ayrıntısında "Engelleyen" notu + "Göreve git"; smoke engelli fikstürden köke gidiyor; 266/266, smoke yeşil. Notun görüntüsü ayrıca denetlenmedi.
 
 - 2026-12-12 07:50 — #55 src/core/budget.ts (oran + ok/near/over) kenar çubuğu ölçeri, CLI bütçe çubuğu ve usage raporunda; `--json` budget'a `level` eklendi (2 test beklentisi güncellendi); 263/263, smoke yeşil. Oturum bağlam için burada temiz kapatıldı; sonraki çalıştırma #56'dan sürer.
 
@@ -212,7 +223,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T07:24:06+03:00
+Heartbeat: 2026-12-12T07:29:06+03:00
 
 ## Durum
 
