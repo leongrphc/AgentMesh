@@ -88,7 +88,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## Faz 2f backlog (2026-12-12 gece)
 
 - [x] 39. CHANGELOG: faz 2e (özellik paneli ellipsis, sınıflandırıcı sağlamlığı, `retry --failed`, boolean completion, README).
-- [ ] 40. Masaüstü: komut paletinde ve "Hata" filtresinde "Başarısızları yeniden sırala" — mantık `DesktopService.retryFailed()`'e taşınsın, CLI `task retry --failed` de onu kullansın; servis testi + smoke'ta palet komutu görünürlüğü.
+- [x] 40. Masaüstü: komut paletinde ve "Hata" filtresinde "Başarısızları yeniden sırala" — mantık `DesktopService.retryFailed()`'e taşınsın, CLI `task retry --failed` de onu kullansın; servis testi + smoke'ta palet komutu görünürlüğü.
 - [ ] 41. CLI `status`: birden çok başarısız/engellenmiş görev varsa sonraki adım ipucu `agentmesh task retry --failed` (tr/en) + test.
 - [ ] 42. Masaüstü açık tema görsel denetimi: welcome smoke'ta tema `light` iken "Ne yapmalı" notu ve özellikler paneli ekran görüntüsü (dist/desktop-error-advice-light.png); kontrast sorunlarını düzelt.
 - [ ] 43. CLI `--json` hata çıktısı: `--json` verildiğinde hatalar stderr'e `{"error": "...", "code": 1|2}` olarak; mevcut davranışı incele, scriptler için tutarlı yap; docs + test.
@@ -100,6 +100,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 05:55 — #40 palet + Hata filtresinde 'Başarısızları yeniden sıraya al'; mantık DesktopService.retryFailed() (CLI de kullanıyor); servis testi + smoke (filtre düğmesi, palet, görevler sırada); 254/254, smoke yeşil. Önceki oturumun yarım işi tamamlandı.
 
 - 2026-12-12 04:30 — #39 CHANGELOG faz 2e.
 - 2026-12-12 04:30 — Faz 2f (39–43) eklendi.
@@ -151,7 +153,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T04:30:09+03:00
+Heartbeat: 2026-12-12T05:47:13+03:00
 
 ## Durum
 
