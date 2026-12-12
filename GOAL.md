@@ -85,6 +85,14 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 37. README: `agentmesh doctor` yeni satırları ve docs/cli.md "Troubleshooting" bağlantısı (tr/en).
 - [x] 38. Completion: `settings set` sonrası boolean anahtarlarda `true/false` değerleri (`autoContinue=true`).
 
+## Faz 2f backlog (2026-12-12 gece)
+
+- [ ] 39. CHANGELOG: faz 2e (özellik paneli ellipsis, sınıflandırıcı sağlamlığı, `retry --failed`, boolean completion, README).
+- [ ] 40. Masaüstü: komut paletinde ve "Hata" filtresinde "Başarısızları yeniden sırala" — mantık `DesktopService.retryFailed()`'e taşınsın, CLI `task retry --failed` de onu kullansın; servis testi + smoke'ta palet komutu görünürlüğü.
+- [ ] 41. CLI `status`: birden çok başarısız/engellenmiş görev varsa sonraki adım ipucu `agentmesh task retry --failed` (tr/en) + test.
+- [ ] 42. Masaüstü açık tema görsel denetimi: welcome smoke'ta tema `light` iken "Ne yapmalı" notu ve özellikler paneli ekran görüntüsü (dist/desktop-error-advice-light.png); kontrast sorunlarını düzelt.
+- [ ] 43. CLI `--json` hata çıktısı: `--json` verildiğinde hatalar stderr'e `{"error": "...", "code": 1|2}` olarak; mevcut davranışı incele, scriptler için tutarlı yap; docs + test.
+
 ## Açık sorular
 
 - `agentmesh watch` (madde 15) çekirdekte salt-okunur journal + `replayOnly` orkestratör gerektiriyor (docs/watch-design.md). Gece kuralı "büyük riskli değişiklik yok" nedeniyle uygulanmadı; onaylarsanız tasarıma göre yapılır.
@@ -93,6 +101,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 04:30 — Faz 2f (39–43) eklendi.
 - 2026-12-12 04:29 — #38 completion: boolean ayarlarda true/false (bash '=' bölünmeli/bölünmesiz, pwsh davranış testli; zsh yalnız metin); 253/253. Faz 2e bitti.
 - 2026-12-12 04:27 — #37 README (tr/en): doctor satırları, `task retry --failed`, docs/cli.md#troubleshooting bağlantısı.
 - 2026-12-12 04:27 — #36 `task retry --failed` (failed+blocked; kimlikle birlikte kullanım hata; `--json` liste), completion + docs; test journal'a doğrudan task.failed yazıyor (ajan yok); 253/253.
