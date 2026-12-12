@@ -50,3 +50,18 @@ export function devElectron(repoRoot: string): string | undefined {
     return typeof path === "string" && existsSync(path) ? path : undefined;
   } catch { return undefined; }
 }
+
+export interface CliSource {
+  /** What bin/agentmesh.mjs runs: the TypeScript sources through tsx, the esbuild bundle, or nothing. */
+  kind: "tsx" | "bundle" | "none";
+  path?: string;
+}
+
+/** Mirrors bin/agentmesh.mjs: sources + tsx first, then dist/cli.mjs. */
+export function cliSource(repoRoot: string, exists: (path: string) => boolean): CliSource {
+  const sources = join(repoRoot, "src", "cli.ts");
+  if (exists(sources) && exists(join(repoRoot, "node_modules", "tsx"))) return { kind: "tsx", path: sources };
+  const bundle = join(repoRoot, "dist", "cli.mjs");
+  if (exists(bundle)) return { kind: "bundle", path: bundle };
+  return { kind: "none" };
+}

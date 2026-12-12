@@ -21,7 +21,7 @@ import { JournalLockedError } from "../core/sqlite-journal.js";
 import { completionScript, SHELLS } from "./completion.js";
 import { changeSettings, SettingError, settingRows } from "./settings.js";
 import { parsePlan, PlanError } from "../desktop/plan-file.js";
-import { devElectron, findLauncher } from "./launcher.js";
+import { cliSource, devElectron, findLauncher } from "./launcher.js";
 import { costText, tokenText, usageReport, type UsageRow } from "./usage.js";
 import { c, colorDiff, duration, setColor, statusBadge, table, TASK_GROUPS, time, truncate, STATUSES } from "./format.js";
 import { detectLang, LANGS, normalizeLang, setLang, T, type Lang } from "./messages.js";
@@ -680,6 +680,13 @@ const COMMANDS: Record<string, Handler> = {
     const profiles = listCodexProfiles();
     checks.push({ name: T.codexProfiles, ok: profiles.length ? true : "warn", detail: profiles.length ? profiles.map((item) => item.name).join(", ") : T.noProfiles });
     checks.push({ name: T.dataFolder, ok: true, detail: ctx.dataRoot });
+    const repoRoot = packageRoot() ?? process.cwd();
+    const source = cliSource(repoRoot, existsSync);
+    checks.push({ name: T.cliSource, ok: source.kind === "none" ? "warn" : true,
+      detail: source.kind === "tsx" ? T.cliTsx(source.path!) : source.kind === "bundle" ? T.cliBundle(source.path!) : T.cliNone });
+    const launcher = findLauncher({ env: process.env, platform: process.platform, repoRoot, exists: existsSync, electron: devElectron(repoRoot) });
+    checks.push({ name: T.desktopApp, ok: !launcher || launcher.needsBuild ? "warn" : true,
+      detail: !launcher ? T.noApp : launcher.kind === "dev" ? (launcher.needsBuild ? T.appNeedsBuild(launcher.args[0]!) : launcher.args[0]!) : launcher.command });
     let isRepo = false;
     try { execFileSync("git", ["-C", ctx.dir, "rev-parse", "--verify", "HEAD"], { stdio: "ignore" }); isRepo = true; } catch { isRepo = false; }
     checks.push({ name: T.project, ok: isRepo ? true : "warn", detail: isRepo ? ctx.dir : T.notRepoShort(ctx.dir) });
@@ -695,7 +702,7 @@ const COMMANDS: Record<string, Handler> = {
       }
     }
     if (ctx.json) return emit(ctx, checks);
-    for (const check of checks) ctx.out(`  ${check.ok === true ? c.green("✓") : check.ok === "warn" ? c.yellow("!") : c.red("✕")} ${check.name.padEnd(18)} ${c.dim(truncate(check.detail, 100))}`);
+    for (const check of checks) ctx.out(`  ${check.ok === true ? c.green("✓") : check.ok === "warn" ? c.yellow("!") : c.red("✕")} ${check.name.padEnd(20)} ${c.dim(truncate(check.detail, 100))}`);
     return checks.some((check) => check.ok === false) ? 1 : 0;
   },
 
