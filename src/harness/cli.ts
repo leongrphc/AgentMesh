@@ -420,6 +420,13 @@ const COMMANDS: Record<string, Handler> = {
         ctx.out(`${c.green("✓")} ${T.deleted(c.bold(task.id))}`);
         return;
       }
+      case "cancel": case "stop": {
+        const task = find(args[0]);
+        service.cancel(task.id);
+        if (ctx.json) return emit(ctx, taskSummary(find(task.id)));
+        ctx.out(`${c.green("✓")} ${T.cancelled(c.bold(task.id))}`);
+        return;
+      }
       default: throw new UsageError(T.unknownTaskSub(sub));
     }
   },

@@ -30,6 +30,7 @@ import { describeEventEntry, describeOutputEntry, eventTaskId, type StructuredAc
 import { exportPlan, planImport, type ImportPlan, type PlanFile } from "./plan-file.js";
 import { DEFAULT_MANAGER_ROUNDS, failedTestFeedback, managerPrompt, nextStep, parseVerdict } from "../core/manager.js";
 import { classifyProviderError } from "../core/provider-errors.js";
+import { blockingRoots } from "../core/task-deps.js";
 import { type RecentProject, forgetRecent, DEFAULT_ALLOWED_PATHS, folderConfig, commitWorkingChanges, hasUncommittedChanges, readRecent, rememberRecent, prepareRepository, repositoryKey } from "./folder-project.js";
 
 export class DesktopService {
@@ -660,12 +661,16 @@ export class DesktopService {
         ? settings.managerEscalateAgentId : undefined;
       for (const task of this.state().snapshot.tasks) {
         if (this.running || !this.engine) return;
-        if (task.status === "failed" && escalate && task.agentId !== escalate && !this.managerStuck.has(task.id)) {
-          const kind = classifyProviderError(task.error, this.config.agents.find((agent) => agent.id === task.agentId)?.provider)?.kind;
-          if (kind === "quota" || kind === "auth" || kind === "missing_cli") {
-            this.managerNote(task.id, `Yönetici: ${task.agentId} çalışamıyor (${kind}); görev ${escalate} ajanına devredildi`);
+        if (task.status === "failed" && !this.managerStuck.has(task.id)) {
+          // Whatever stopped the worker (limit, login, unusable model, crash), the escalation agent gets one go.
+          if (escalate && task.agentId !== escalate) {
+            const kind = classifyProviderError(task.error, this.config.agents.find((agent) => agent.id === task.agentId)?.provider)?.kind;
+            this.managerNote(task.id, `Yönetici: ${task.agentId} görevi bitiremedi${kind ? ` (${kind})` : ""}; görev ${escalate} ajanına devredildi`);
             this.engine.reassignTask(task.id, escalate);
             changed = true;
+          } else {
+            this.managerStuck.add(task.id);
+            this.managerNote(task.id, `Yönetici: görev başarısız oldu${escalate ? " (yedek ajan da bitiremedi)" : ""}; karar sizde`, true);
           }
           continue;
         }
@@ -682,7 +687,14 @@ export class DesktopService {
           try {
             const prompt = managerPrompt({ task, changedPaths: review.inspection.changedPaths, diff: review.inspection.trackedDiff,
               newFiles: review.inspection.untrackedPreviews, tests: task.tests, round, maxRounds, previousFeedback: task.feedback?.text });
-            verdict = parseVerdict(await this.askManager(managerId, prompt, task));
+            const answer = await this.askManager(managerId, prompt, task);
+            verdict = parseVerdict(answer);
+            // Keep the manager's reasoning on the task, where the cross-review card shows it.
+            const reasoning = answer.replace(/\{[^{}]*"decision"[^{}]*\}\s*$/, "").trim();
+            if (reasoning || verdict) {
+              this.engine.recordCrossReview(task.id, { reviewerAgentId: managerId, digest: review.inspection.digest, at: new Date().toISOString(),
+                summary: safeLog(`${verdict ? `**${verdict.decision === "approve" ? "Kabul" : "Düzeltme istendi"}** · ` : ""}${reasoning || verdict!.feedback || "—"}`).slice(0, 8000) });
+            }
           } catch (error) {
             this.managerNote(task.id, `Yönetici incelemesi yapılamadı: ${String(error)}`, true);
             this.managerStuck.add(task.id);
@@ -709,6 +721,12 @@ export class DesktopService {
           continue;
         }
         changed = true;
+      }
+      // Tasks blocked only by work that is now queued again can run once their dependencies finish.
+      for (const task of this.state().snapshot.tasks) {
+        if (task.status !== "blocked" || !this.engine) continue;
+        const tasks = this.state().snapshot.tasks;
+        if (!blockingRoots(task, tasks).length) { this.engine.retryTask(task.id); changed = true; }
       }
     } catch (error) {
       this.managerNote(undefined, `Yönetici durdu: ${String(error)}`, true);

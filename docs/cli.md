@@ -49,6 +49,7 @@ The app and the CLI see the same tasks. Do not run agents from both at the same 
 | `task edit <id> [--title t] [-m text \| --file f] [-a agent] [--after a,b] [--paths p] [--model m]` | Changes only the given fields of a queued task. `--after ""` clears dependencies; `--model ""` returns to the agent's default. `--json` lists what changed. |
 | `task retry <id>` | Queues a failed or cancelled task again. `task retry --failed` queues every failed or blocked task. |
 | `task assign <id> <agent>` | Hands the task to another agent; it continues in the same worktree. |
+| `task cancel <id>` | Cancels a queued or running task (`task retry` queues it again). |
 | `task rm <id>` | Deletes a task. |
 | `plan <goal> [-a agent] [--yes]` | Asks an agent (read-only) to split the goal into tasks. Prints the drafts; `--yes` adds them. |
 | `export [-o plan.json] [--force]` | Writes the task list as JSON (`format: "agentmesh-tasks"`, `version: 1`): ids, titles, instructions, agents, dependencies, scopes and models. Status, reports and usage stay behind. Without `-o` it prints to stdout; an existing file is only overwritten with `--force`. |

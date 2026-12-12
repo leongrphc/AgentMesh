@@ -11,7 +11,7 @@ import type { AgentConfig } from "../src/core/config.js";
 type Worker = (input: AgentExecution, agent: AgentConfig) => AgentResult | Promise<AgentResult>;
 
 /** A Git repo with one config project; workers are scripted, the manager is a judge function. No provider runs. */
-function fixture(agents: AgentConfig[], worker: Worker) {
+function fixture(agents: AgentConfig[], worker: Worker, extra: Array<{ id: string; dependsOn: string[] }> = []) {
   const root = mkdtempSync(join(tmpdir(), "mesh-manager-"));
   const repo = join(root, "repo");
   const git = (...args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
@@ -24,7 +24,8 @@ function fixture(agents: AgentConfig[], worker: Worker) {
   const service = new DesktopService(join(root, "data"), { adapters });
   const config = join(root, "config.json");
   const task = { id: "feature", projectId: "p", agentId: agents[0]!.id, title: "Feature", instruction: "Write v2 into feature.txt", dependsOn: [], allowedPaths: ["feature.txt"] };
-  writeFileSync(config, JSON.stringify({ projectId: "p", repoPath: repo, agents, tasks: [task] }));
+  const more = extra.map((item) => ({ ...task, id: item.id, title: item.id, dependsOn: item.dependsOn, allowedPaths: [`${item.id}.txt`] }));
+  writeFileSync(config, JSON.stringify({ projectId: "p", repoPath: repo, agents, tasks: [task, ...more] }));
   service.openConfig(config);
   return { root, repo, git, service, calls, cleanup: async () => { await service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } };
 }
@@ -61,6 +62,9 @@ test("manager sends a weak result back with feedback and accepts the fix, withou
     assert.equal(readFileSync(join(f.repo, "initial.txt"), "utf8").replace(/\r\n/g, "\n"), "initial\n");
     assert.ok(notes(f.service).some((text) => /düzeltme istedi \(tur 1\/3\): Use v2/.test(text)));
     assert.ok(notes(f.service).some((text) => /tüm görevler kabul edildi/.test(text)));
+    const record = status(f.service).crossReview;
+    assert.equal(record?.reviewerAgentId, "lead");
+    assert.match(record!.summary, /^\*\*Kabul\*\* · ok$/, "the manager reasoning is kept on the task");
   } finally { await f.cleanup(); }
 });
 
@@ -103,6 +107,24 @@ test("failed project tests go back to the worker without asking the manager; a l
     await until(f.service, () => status(f.service).status === "completed", "recovered");
     assert.deepEqual(f.calls, ["worker:feature", "senior:feature", "senior:feature"]);
     assert.equal(asked, 1, "the manager only saw the version whose tests pass");
-    assert.ok(notes(f.service).some((text) => /çalışamıyor \(quota\)/.test(text)));
+    assert.ok(notes(f.service).some((text) => /bitiremedi \(quota\)/.test(text)));
+  } finally { await f.cleanup(); }
+});
+
+test("any worker failure goes to the escalation agent once, and its blocked dependents run after it", async () => {
+  const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }, { id: "senior", provider: "claude" }];
+  const f = fixture(agents, (input, agent) => {
+    if (agent.id === "worker" && input.task.id === "feature") throw new Error("Codex turu tamamlanmadı: failed — The 'gpt-x' model is not supported");
+    const file = input.task.id === "feature" ? "feature.txt" : `${input.task.id}.txt`;
+    writeFileSync(join(input.workspaceRoot, file), "ok\n");
+    return { summary: `wrote ${input.task.id}` };
+  }, [{ id: "docs", dependsOn: ["feature"] }]);
+  try {
+    f.service.managerJudge = async () => '{"decision": "approve"}';
+    f.service.updateSettings({ managerAgentId: "lead", managerEscalateAgentId: "senior" });
+    f.service.start();
+    await until(f.service, () => f.service.state().snapshot.tasks.every((task) => task.status === "completed"), "all accepted");
+    assert.deepEqual(f.calls, ["worker:feature", "senior:feature", "worker:docs"]);
+    assert.ok(notes(f.service).some((text) => /worker görevi bitiremedi \(model\); görev senior/.test(text)));
   } finally { await f.cleanup(); }
 });

@@ -30,7 +30,7 @@ export interface CompletionSpec {
 
 export const SPEC: CompletionSpec = {
   globalFlags: ["--dir", "-C", "--data", "--lang", "--json", "--no-color", "--help", "--version"],
-  taskIdSubcommands: ["show", "edit", "retry", "assign", "rm"],
+  taskIdSubcommands: ["show", "edit", "retry", "assign", "cancel", "rm"],
   settingKeys: SETTING_KEYS,
   settingBooleans: BOOLEAN,
   statuses: STATUSES,
@@ -40,7 +40,7 @@ export const SPEC: CompletionSpec = {
     init: {},
     status: {},
     doctor: {},
-    task: { subcommands: ["add", "list", "show", "edit", "retry", "assign", "rm"], flags: ["--message", "--file", "--title", "--agent", "--after", "--paths", "--id", "--model", "--failed", "--status"] },
+    task: { subcommands: ["add", "list", "show", "edit", "retry", "assign", "cancel", "rm"], flags: ["--message", "--file", "--title", "--agent", "--after", "--paths", "--id", "--model", "--failed", "--status"] },
     tasks: { flags: ["--status"] },
     plan: { flags: ["--agent", "--yes"] },
     run: { flags: ["--parallel", "--yes", "--allow-files", "--full"] },
