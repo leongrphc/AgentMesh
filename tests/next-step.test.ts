@@ -20,3 +20,15 @@ test("completed dependencies leave a queued task ready; blocked differs from fai
   assert.match(nextStep(task("y", "failed"), false, tasks)!, /^Görev tamamlanamadı/);
   assert.equal(nextStep(task("z", "completed"), false, tasks), undefined);
 });
+
+test("next step follows the UI language", () => {
+  const tasks = [task("model", "running"), task("ui", "pending", ["model"])];
+  assert.match(nextStep(tasks[1]!, true, tasks, "en")!, /^Waiting on its dependencies\./);
+  assert.match(nextStep(tasks[1]!, false, tasks, "en")!, /“Start agents” runs them first/);
+  assert.match(nextStep(task("x", "blocked"), false, tasks, "en")!, /^It did not start because a task it depends on/);
+  for (const status of ["pending", "running", "pending_review", "blocked", "failed", "needs_review", "cancelled"] as const) {
+    const en = nextStep(task("t", status), false, [], "en")!;
+    assert.ok(en && !/[ğüşıöçİĞÜŞÖÇ]/.test(en), `${status}: ${en}`);
+    assert.notEqual(en, nextStep(task("t", status), false, [], "tr"));
+  }
+});

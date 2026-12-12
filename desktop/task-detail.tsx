@@ -103,7 +103,7 @@ function DependencyNote({ kind, tasks, locale, onSelectTask }: { kind: "blocked"
   return <div className={`note dep-note ${kind === "blocked" ? "warn" : ""}`} role="note" data-testid={kind === "blocked" ? "blocked-by" : "waiting-on"}>
     <b>{t(locale, `${kind}.title`)}</b><p>{t(locale, `${kind}.body`)}</p>
     <ul className="dep-roots">{tasks.map((dep) => <li key={dep.id}>
-      <span className={`status ${dep.status}`}>{STATUS_LABEL[dep.status]}</span>
+      <span className={`status ${dep.status}`}>{t(locale, `task.${dep.status}`)}</span>
       <span className="clip" title={dep.title}>{dep.title}</span>
       {onSelectTask && <button type="button" className="small" aria-label={`${t(locale, "blocked.go")}: ${dep.title}`} onClick={() => onSelectTask(dep.id)}>{t(locale, "blocked.go")}</button>}
     </li>)}</ul>
@@ -113,7 +113,7 @@ function DependencyNote({ kind, tasks, locale, onSelectTask }: { kind: "blocked"
 /** Main column of the overview tab: what happened and what to do next. */
 export function TaskDetail({ task, state, api, onOpenAgents, onSelectTask, locale = "tr" }: { task: TaskRecord; state: DesktopState; api: DesktopAPI; onOpenAgents?: () => void; onSelectTask?: (id: string) => void; locale?: LocalePreference }) {
   const { project } = state.snapshot;
-  const hint = nextStep(task, state.busy, state.snapshot.tasks);
+  const hint = nextStep(task, state.busy, state.snapshot.tasks, locale);
   const recent = state.events.filter((event) => event.taskId === task.id).slice(-4).reverse();
   const provider = state.agents.find((agent) => agent.id === task.agentId)?.provider;
   const advice = ["failed", "blocked", "needs_review"].includes(task.status) ? classifyProviderError(task.error, provider) : undefined;
