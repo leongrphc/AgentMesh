@@ -88,6 +88,7 @@ export function TaskProperties({ task, state, api, pending, act, onSelectTask, l
         {task.usage.costUsd !== undefined && <> · {formatCost(task.usage.costUsd)}</>}
         {(task.usage.inputTokens || task.usage.outputTokens) ? <> · {formatTokens((task.usage.inputTokens ?? 0) + (task.usage.outputTokens ?? 0))} {t(locale, "props.tokens")}</> : null}
         {task.usage.runs > 1 && <> · {t(locale, "props.runs").replace("{n}", String(task.usage.runs))}</>}
+        {!!task.usage.managerReviews && <> · {t(locale, "props.managerReviews").replace("{n}", String(task.usage.managerReviews))}</>}
       </dd></>}
     </dl>
     {REASSIGNABLE.includes(task.status) && state.agents.length > 1 && <div className="props-section">

@@ -109,3 +109,20 @@ test("project cost budget stops subsequent waves and task timeout records failur
     assert.equal(afterTimeout.tasks[0]?.usage?.runs, 1);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test("manager reviews count toward the budget and the task totals, but not as runs", async () => {
+  const root = mkdtempSync(join(tmpdir(), "mesh-budget-manager-"));
+  try {
+    const engine = new Orchestrator(new Journal(join(root, "events.jsonl")));
+    engine.createProject({ id: "p", workspaceRoot: root });
+    engine.updateSettings("p", { maxCostUsd: 0.05 });
+    let ran = false;
+    engine.registerAgent(new MockAgent("a", async () => { ran = true; return { summary: "ok" }; }));
+    engine.addTask({ id: "t1", projectId: "p", agentId: "a", title: "One", instruction: "x", dependsOn: [], allowedPaths: [] });
+    engine.recordManagerUsage("t1", 1500, { costUsd: 0.06, inputTokens: 900, outputTokens: 100 });
+    const usage = engine.snapshot("p").tasks[0]!.usage!;
+    assert.deepEqual([usage.runs, usage.managerReviews, usage.costUsd, usage.durationMs], [0, 1, 0.06, 1500]);
+    await engine.run("p", 1);
+    assert.equal(ran, false, "the manager's spending alone stops the next wave");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

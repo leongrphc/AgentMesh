@@ -341,6 +341,14 @@ export class Orchestrator {
     } });
   }
 
+  /** Time and tokens a manager-mode review spent on a task: counted in the task totals and the budget, not as a run. */
+  recordManagerUsage(taskId: string, durationMs: number, usage?: AgentUsage): void {
+    const task = this.requireTask(taskId);
+    if (!Number.isFinite(durationMs) || durationMs < 0) throw new Error("Geçersiz süre");
+    this.emit({ type: "task.usage.recorded", projectId: task.projectId, taskId, durationMs: Math.round(durationMs), role: "manager",
+      ...(usage ? { usage: sanitizeUsage(usage) } : {}) });
+  }
+
   recordCrossReview(taskId: string, review: CrossReviewRecord): void {
     const task = this.requireTask(taskId);
     if (!review || typeof review.reviewerAgentId !== "string" || !review.reviewerAgentId.trim() || review.reviewerAgentId.length > 200
@@ -1102,7 +1110,10 @@ export class Orchestrator {
         const costUsd = add(total.costUsd, event.usage?.costUsd);
         const inputTokens = add(total.inputTokens, event.usage?.inputTokens);
         const outputTokens = add(total.outputTokens, event.usage?.outputTokens);
-        task.usage = { durationMs: total.durationMs + event.durationMs, runs: total.runs + 1,
+        const manager = event.role === "manager";
+        const managerReviews = (total.managerReviews ?? 0) + (manager ? 1 : 0);
+        task.usage = { durationMs: total.durationMs + event.durationMs, runs: total.runs + (manager ? 0 : 1),
+          ...(managerReviews ? { managerReviews } : {}),
           ...(costUsd !== undefined ? { costUsd } : {}), ...(inputTokens !== undefined ? { inputTokens } : {}), ...(outputTokens !== undefined ? { outputTokens } : {}) };
         break;
       }

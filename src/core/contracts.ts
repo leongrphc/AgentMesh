@@ -209,7 +209,8 @@ export interface TaskRecord extends AgentTask {
   /** Read-only secondary agent review associated with the inspected diff digest. */
   crossReview?: CrossReviewRecord;
   /** Totals over every run of this task, including change rounds and retries. */
-  usage?: AgentUsage & { durationMs: number; runs: number };
+  /** All runs of the task; `managerReviews` counts manager-mode reviews, whose cost is included. */
+  usage?: AgentUsage & { durationMs: number; runs: number; managerReviews?: number };
 }
 
 export interface ContextPackage {
@@ -240,7 +241,7 @@ export type DomainEvent =
   | { type: "task.cancelled"; projectId: string; taskId: string }
   | { type: "task.retried"; projectId: string; taskId: string }
   | { type: "task.worktree.removed"; projectId: string; taskId: string }
-  | { type: "task.usage.recorded"; projectId: string; taskId: string; durationMs: number; usage?: AgentUsage }
+  | { type: "task.usage.recorded"; projectId: string; taskId: string; durationMs: number; usage?: AgentUsage; role?: "manager" }
   | { type: "task.changes.requested"; projectId: string; taskId: string; feedback: string; at: string }
   | { type: "task.reassigned"; projectId: string; taskId: string; agentId: string; previousAgentId: string; at: string }
   | { type: "task.session.saved"; projectId: string; taskId: string; sessionId: string }

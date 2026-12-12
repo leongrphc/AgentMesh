@@ -57,6 +57,8 @@ test("manager sends a weak result back with feedback and accepts the fix, withou
     await until(f.service, () => status(f.service).status === "completed", "accepted");
     assert.deepEqual(f.calls, ["worker:feature", "worker:feature"]);
     assert.equal(seen.length, 2);
+    assert.equal(status(f.service).usage?.runs, 2, "manager reviews are not worker runs");
+    assert.equal(status(f.service).usage?.managerReviews, 2, "but they are counted on the task");
     assert.match(seen[1]!, /Your previous feedback to the worker:\nUse v2, not v1/);
     assert.ok(f.service.state().integrationPending > 0, "accepted work waits on the integration branch for the user");
     assert.equal(readFileSync(join(f.repo, "initial.txt"), "utf8").replace(/\r\n/g, "\n"), "initial\n");

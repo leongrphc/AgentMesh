@@ -18,7 +18,7 @@ import { createWorkspaceEntry, listWorkspace, listAllWorkspaceFiles, readWorkspa
 import type { DesktopState, DesktopReview, StorageStats, StorageWorktreeInfo, TaskDraft } from "./contracts.js";
 import { Terminals } from "./terminals.js";
 import { sendProviderMessage, validateProviderMessage, type ProviderMessageInput, type ProviderMessageResult } from "../adapters/provider-message.js";
-import type { AgentAdapter, CrossReviewRecord, MessageDraft } from "../core/contracts.js";
+import type { AgentAdapter, AgentUsage, CrossReviewRecord, MessageDraft } from "../core/contracts.js";
 import { maintainJournal } from "../core/journal-maintenance.js";
 import { listCodexProfiles } from "../adapters/codex-profiles.js";
 import { CodexAppServerAdapter } from "../adapters/codex-app-server.js";
@@ -687,7 +687,9 @@ export class DesktopService {
           try {
             const prompt = managerPrompt({ task, changedPaths: review.inspection.changedPaths, diff: review.inspection.trackedDiff,
               newFiles: review.inspection.untrackedPreviews, tests: task.tests, round, maxRounds, previousFeedback: task.feedback?.text });
-            const answer = await this.askManager(managerId, prompt, task);
+            const started = Date.now();
+            const { text: answer, usage } = await this.askManager(managerId, prompt, task);
+            this.engine.recordManagerUsage(task.id, Date.now() - started, usage);
             verdict = parseVerdict(answer);
             // Keep the manager's reasoning on the task, where the cross-review card shows it.
             const reasoning = answer.replace(/\{[^{}]*"decision"[^{}]*\}\s*$/, "").trim();
@@ -756,9 +758,9 @@ export class DesktopService {
   }
 
   /** The manager's raw answer: the injected judge, a stub in the demo, otherwise the agent read-only. */
-  private async askManager(managerId: string, prompt: string, task: { id: string; title: string }): Promise<string> {
-    if (this.managerJudge) return this.managerJudge(prompt, task);
-    if (this.demo) return '{"decision": "approve", "feedback": ""}';
+  private async askManager(managerId: string, prompt: string, task: { id: string; title: string }): Promise<{ text: string; usage?: AgentUsage }> {
+    if (this.managerJudge) return { text: await this.managerJudge(prompt, task) };
+    if (this.demo) return { text: '{"decision": "approve", "feedback": ""}' };
     const agent = this.config!.agents.find((item) => item.id === managerId);
     if (!agent) throw new Error(`Yönetici ajan bu projede yok: ${managerId}`);
     const adapter = conversationAdapter(agent);
@@ -768,7 +770,7 @@ export class DesktopService {
       task: { id: `${task.id}-manager-review`, projectId: this.config!.projectId, agentId: agent.id, title: "Yönetici incelemesi",
         instruction: prompt, dependsOn: [], allowedPaths: [] },
     });
-    return result.summary ?? "";
+    return { text: result.summary ?? "", ...(result.usage ? { usage: result.usage } : {}) };
   }
 
   async runCrossReview(taskId: string, reviewerAgentId?: string): Promise<CrossReviewRecord> {
