@@ -64,6 +64,8 @@ test("manager sends a weak result back with feedback and accepts the fix, withou
     assert.equal(readFileSync(join(f.repo, "initial.txt"), "utf8").replace(/\r\n/g, "\n"), "initial\n");
     assert.ok(notes(f.service).some((text) => /düzeltme istedi \(tur 1\/3\): Use v2/.test(text)));
     assert.ok(notes(f.service).some((text) => /tüm görevler kabul edildi/.test(text)));
+    assert.deepEqual(status(f.service).managerHistory?.map((entry) => [entry.decision, entry.by, entry.feedback ?? ""]),
+      [["changes", "lead", "Use v2, not v1"], ["approve", "lead", ""]]);
     const record = status(f.service).crossReview;
     assert.equal(record?.reviewerAgentId, "lead");
     assert.match(record!.summary, /^\*\*Kabul\*\* · ok$/, "the manager reasoning is kept on the task");

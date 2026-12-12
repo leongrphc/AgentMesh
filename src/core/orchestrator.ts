@@ -19,6 +19,7 @@ import type {
   ContextConflict,
   ContextChoice,
   CrossReviewRecord,
+  ManagerReviewRecord,
 } from "./contracts.js";
 import type { EventStore } from "./journal.js";
 import type { WorktreeManager } from "./worktrees.js";
@@ -347,6 +348,15 @@ export class Orchestrator {
     if (!Number.isFinite(durationMs) || durationMs < 0) throw new Error("Geçersiz süre");
     this.emit({ type: "task.usage.recorded", projectId: task.projectId, taskId, durationMs: Math.round(durationMs), role: "manager",
       ...(usage ? { usage: sanitizeUsage(usage) } : {}) });
+  }
+
+  recordManagerReview(taskId: string, review: ManagerReviewRecord): void {
+    const task = this.requireTask(taskId);
+    if (!review || !["approve", "changes", "escalate", "stuck"].includes(review.decision) || typeof review.agentId !== "string"
+      || typeof review.by !== "string" || typeof review.at !== "string") throw new Error("Geçersiz yönetici kararı");
+    this.emit({ type: "task.manager.reviewed", projectId: task.projectId, taskId, review: {
+      at: review.at, decision: review.decision, agentId: review.agentId, by: review.by,
+      ...(review.feedback ? { feedback: safeLog(review.feedback, "storage").slice(0, 4000) } : {}) } });
   }
 
   recordCrossReview(taskId: string, review: CrossReviewRecord): void {
@@ -1188,6 +1198,11 @@ export class Orchestrator {
       case "task.cross_review.recorded":
         this.requireTask(event.taskId).crossReview = structuredClone(event.review);
         break;
+      case "task.manager.reviewed": {
+        const task = this.requireTask(event.taskId);
+        task.managerHistory = [...(task.managerHistory ?? []), structuredClone(event.review)].slice(-30);
+        break;
+      }
       case "context.updated": {
         const facts = this.facts.get(event.projectId) ?? new Map<string, Fact>();
         const fact = { ...event.fact, revision: (facts.get(event.fact.key)?.revision ?? 0) + 1 };

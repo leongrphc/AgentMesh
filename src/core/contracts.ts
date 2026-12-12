@@ -176,6 +176,18 @@ export interface ProjectSettings {
   managerEscalateAgentId?: string;
 }
 
+/** One manager-mode decision: accepted, sent back, handed to the escalation agent, or left to the user. */
+export interface ManagerReviewRecord {
+  at: string;
+  decision: "approve" | "changes" | "escalate" | "stuck";
+  /** Worker whose result was judged. */
+  agentId: string;
+  /** Feedback sent back, or why it was escalated or left. */
+  feedback?: string;
+  /** Who decided: the manager agent, or AgentMesh itself for failed tests and out-of-scope files. */
+  by: string;
+}
+
 export interface CrossReviewRecord {
   reviewerAgentId: string;
   summary: string;
@@ -208,6 +220,8 @@ export interface TaskRecord extends AgentTask {
   feedback?: { text: string; at: string; round: number; addressed: boolean };
   /** Read-only secondary agent review associated with the inspected diff digest. */
   crossReview?: CrossReviewRecord;
+  /** Manager-mode decisions on this task, oldest first (last 30). */
+  managerHistory?: ManagerReviewRecord[];
   /** Totals over every run of this task, including change rounds and retries. */
   /** All runs of the task; `managerReviews` counts manager-mode reviews, whose cost is included. */
   usage?: AgentUsage & { durationMs: number; runs: number; managerReviews?: number };
@@ -251,6 +265,7 @@ export type DomainEvent =
   | { type: "task.review.requested"; projectId: string; taskId: string; digest: string; result: AgentResult; testDigest?: string }
   | { type: "task.review.approved"; projectId: string; taskId: string; digest: string; commit: string }
   | { type: "task.cross_review.recorded"; projectId: string; taskId: string; review: CrossReviewRecord }
+  | { type: "task.manager.reviewed"; projectId: string; taskId: string; review: ManagerReviewRecord }
   | { type: "context.updated"; projectId: string; fact: Fact }
   | { type: "context.conflict.created"; projectId: string; conflict: ContextConflict }
   | { type: "context.conflict.resolved"; projectId: string; conflictId: string; choice: ContextChoice; revision: number; at: string }

@@ -710,6 +710,7 @@ export class DesktopService {
           if (escalate && task.agentId !== escalate) {
             const kind = classifyProviderError(task.error, this.config.agents.find((agent) => agent.id === task.agentId)?.provider)?.kind;
             this.managerNote(task.id, `Yönetici: ${task.agentId} görevi bitiremedi${kind ? ` (${kind})` : ""}; görev ${escalate} ajanına devredildi`);
+            this.engine.recordManagerReview(task.id, { at: new Date().toISOString(), decision: "escalate", agentId: task.agentId, feedback: task.error?.slice(0, 500), by: managerId });
             this.engine.reassignTask(task.id, escalate);
             changed = true;
           } else {
@@ -752,17 +753,22 @@ export class DesktopService {
         if (next.action === "approve") {
           if (!review.canApprove) { this.managerStuck.add(task.id); this.managerNote(task.id, "Yönetici kabul etti ama inceleme onaylanabilir durumda değil; karar sizde", true); continue; }
           this.engine.approveTask(task.id, task.review.digest);
+          this.engine.recordManagerReview(task.id, { at: new Date().toISOString(), decision: "approve", agentId: task.agentId, by: managerId });
           this.refreshIntegration();
           this.managerNote(task.id, `Yönetici kabul etti (${round} düzeltme turu)`);
         } else if (next.action === "changes") {
+          this.engine.recordManagerReview(task.id, { at: new Date().toISOString(), decision: "changes", agentId: task.agentId, feedback: next.feedback,
+            by: testFeedback || review.inspection.violations.length ? "agentmesh" : managerId });
           this.engine.requestChanges(task.id, next.feedback);
           this.managerNote(task.id, `Yönetici düzeltme istedi (tur ${round + 1}/${maxRounds}): ${next.feedback.split("\n")[0]}`);
         } else if (next.action === "escalate") {
+          this.engine.recordManagerReview(task.id, { at: new Date().toISOString(), decision: "escalate", agentId: task.agentId, feedback: next.feedback, by: managerId });
           this.engine.requestChanges(task.id, next.feedback);
           this.engine.reassignTask(task.id, next.agentId);
           this.managerNote(task.id, `Yönetici: ${maxRounds} turda kabul edilmedi; görev ${next.agentId} ajanına devredildi`);
         } else {
           this.managerStuck.add(task.id);
+          this.engine.recordManagerReview(task.id, { at: new Date().toISOString(), decision: "stuck", agentId: task.agentId, feedback: next.reason, by: managerId });
           this.managerNote(task.id, `Yönetici karar veremedi (${next.reason}); görev incelemenizde bekliyor`, true);
           continue;
         }

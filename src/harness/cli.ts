@@ -364,6 +364,12 @@ const COMMANDS: Record<string, Handler> = {
         if (advice) ctx.out(`\n  ${c.yellow(c.bold(T.whatToDo))}\n${indent(T.errorHint(advice, provider))}`);
         if (task.summary) ctx.out(`\n  ${c.bold(T.report)}\n${indent(task.summary)}`);
         if (task.crossReview) ctx.out(`\n  ${c.bold(T.crossReview)} ${c.dim(task.crossReview.reviewerAgentId)}\n${indent(task.crossReview.summary)}`);
+        if (task.managerHistory?.length) {
+          ctx.out(`\n  ${c.bold(T.managerHistory)}`);
+          for (const entry of task.managerHistory) {
+            ctx.out(`  ${c.dim(time(entry.at))}  ${T.managerDecision[entry.decision]}  ${c.dim(`@${entry.agentId} · ${entry.by === "agentmesh" ? "AgentMesh" : `@${entry.by}`}`)}${entry.feedback ? `\n${indent(truncate(entry.feedback.replace(/\s+/g, " "), 200), "      ")}` : ""}`);
+          }
+        }
         if (stopped) ctx.out(`\n  ${c.yellow(c.bold(T.whatToDo))}\n${indent(stopped)}`);
         const hint = task.status === "pending_review" ? `agentmesh review ${task.id} --diff` : task.status === "failed" ? `agentmesh task retry ${task.id}` : undefined;
         if (hint) ctx.out(`\n  ${c.dim("→")} ${hint}`);

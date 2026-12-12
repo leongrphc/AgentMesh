@@ -157,6 +157,15 @@ export function TaskDetail({ task, state, api, onOpenAgents, onSelectTask, local
       <div className="cross-review-body block-body"><SafeMarkdown text={task.crossReview.summary} /></div>
     </article>}
 
+    {!!task.managerHistory?.length && <article className="block manager-history" data-testid="manager-history">
+      <h4>{t(locale, "history.title")}</h4>
+      <ol className="mini-feed">{task.managerHistory.map((entry, index) => <li key={`${entry.at}-${index}`}>
+        <time>{new Date(entry.at).toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit" })}</time>
+        <span><b>{t(locale, `history.${entry.decision}`)}</b> · @{entry.agentId}{entry.by === "agentmesh" ? ` · ${t(locale, "history.byAgentmesh")}` : ` · @${entry.by}`}
+          {entry.feedback && <><br /><small>{entry.feedback.split("\n")[0]!.slice(0, 240)}</small></>}</span>
+      </li>)}</ol>
+    </article>}
+
     <article className="block instruction"><h4>{t(locale, "detail.instruction")}</h4><div className="block-body"><p>{task.instruction}</p></div></article>
 
     {!!recent.length && <article className="block recent">
