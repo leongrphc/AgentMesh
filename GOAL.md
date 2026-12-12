@@ -156,7 +156,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 81. Masaüstü i18n: görev başlığı alanı (durum çipi, Genel/Kod/Akış sekmeleri) ve bildirim şeridi metinleri ("N görev yeniden sıraya alındı" vb.).
 - [x] 82. Smoke İngilizce denetimini kenar çubuğu ve görev başlığına genişlet (80–81 bitince).
 - [ ] 84. Masaüstü i18n: komut paleti komut etiketleri ve ipuçları (renderer.tsx palet listesi).
-- [ ] 85. Çekirdek etkinlik metinleri (src/desktop/event-text.ts / orkestratör olay metinleri) UI diliyle: masaüstünde olay türünden yerelleştirilmiş metin; CLI\'de --lang ile aynı. Riskliyse yalnız tasarım notu.
+- [ ] 85. Çekirdek etkinlik metinleri (src/desktop/event-text.ts / orkestratör olay metinleri) UI diliyle: masaüstünde olay türünden yerelleştirilmiş metin; CLI'de --lang ile aynı. Riskliyse yalnız tasarım notu.
 - [ ] 83. docs: desktop i18n rehberi (docs/architecture.md'ye kısa bölüm: anahtar adlandırma, `t()`, testler, smoke denetimi).
 
 ## Açık sorular
