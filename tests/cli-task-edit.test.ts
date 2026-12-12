@@ -48,3 +48,35 @@ test("task add --file and task edit change only what is given", async () => {
     assert.match((await run("task", "edit", "yok", "--title", "x")).err, /Görev bulunamadı/);
   } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });
+
+test("a task that already ran can still get another model and agent, nothing else", async () => {
+  const { SqliteJournal } = await import("../src/core/sqlite-journal.js");
+  const { repositoryKey } = await import("../src/desktop/folder-project.js");
+  const root = mkdtempSync(join(tmpdir(), "agentmesh-edit-model-"));
+  const project = join(root, "project"), data = join(root, "data");
+  const run = async (...argv: string[]) => {
+    const out: string[] = [], err: string[] = [];
+    const code = await runCli(["--no-color", "--lang", "en", "--dir", project, "--data", data, ...argv], { out: (text = "") => { out.push(text); }, err: (text) => { err.push(text); } });
+    return { code, out: out.join("\n"), err: err.join("\n") };
+  };
+  try {
+    mkdirSync(project);
+    writeFileSync(join(project, "a.txt"), "a\n");
+    const init = JSON.parse((await run("--json", "init")).out) as { projectId: string; root: string };
+    await run("task", "add", "Model", "--id", "model", "-a", "codex");
+    const journal = new SqliteJournal(join(data, "repos", repositoryKey(init.root), "events.sqlite"));
+    try {
+      journal.append({ type: "task.started", projectId: init.projectId, taskId: "model" });
+      journal.append({ type: "task.failed", projectId: init.projectId, taskId: "model", error: "The 'gpt-x' model is not supported" });
+    } finally { journal.close(); }
+    const modelOnly = await run("task", "edit", "model", "--model", "gpt-6.1-sol");
+    assert.equal(modelOnly.code, 0, modelOnly.err);
+    assert.equal((JSON.parse((await run("--json", "task", "show", "model")).out) as { status: string }).status, "failed", "a model change alone does not requeue");
+    const title = await run("task", "edit", "model", "--title", "New title");
+    assert.equal(title.code, 1, "other fields stay locked once a task ran");
+    const handed = await run("task", "edit", "model", "--agent", "claude");
+    assert.equal(handed.code, 0, handed.err);
+    const shown = JSON.parse((await run("--json", "task", "show", "model")).out) as { agentId: string; status: string };
+    assert.deepEqual([shown.agentId, shown.status], ["claude", "pending"], "handing over queues it again");
+  } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+});

@@ -427,6 +427,24 @@ export class Orchestrator {
     this.emit({ type: "task.updated", projectId: task.projectId, task: structuredClone(task) });
   }
 
+  /**
+   * Changes only the model of a task that is not running and not done (e.g. it failed on a model the
+   * account does not have); its worktree, history and feedback stay. Full edits remain for unstarted tasks.
+   */
+  setTaskModel(taskId: string, model: string | undefined): void {
+    const task = this.requireTask(taskId);
+    if (this.controllers.has(taskId) || !Orchestrator.REASSIGNABLE.includes(task.status)) {
+      throw new Error("Model yalnızca çalışmayan ve bitmemiş görevde değiştirilebilir");
+    }
+    const value = model?.trim() || undefined;
+    validateTaskModel(value);
+    const { status: _status, ...rest } = task;
+    this.emit({ type: "task.updated", projectId: task.projectId, task: structuredClone({
+      id: rest.id, projectId: rest.projectId, agentId: rest.agentId, title: rest.title, instruction: rest.instruction,
+      dependsOn: rest.dependsOn, allowedPaths: rest.allowedPaths, ...(rest.contextKeys ? { contextKeys: rest.contextKeys } : {}),
+      ...(value ? { model: value } : {}) }) });
+  }
+
   deleteTask(taskId: string): void {
     if (this.controllers.size) throw new Error("Görev silmeden önce çalışan görevleri durdurun");
     const existing = this.requireTask(taskId);

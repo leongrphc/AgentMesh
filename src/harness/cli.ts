@@ -386,6 +386,15 @@ const COMMANDS: Record<string, Handler> = {
         const changed = (["title", "instruction", "agentId", "dependsOn", "allowedPaths", "model"] as const)
           .filter((key) => JSON.stringify(draft[key]) !== JSON.stringify(task[key]));
         if (!changed.length) throw new UsageError(T.nothingToEdit);
+        // A task that already ran (e.g. failed on an unusable model) can still get another model and agent.
+        const started = task.status !== "pending" || !!task.worktree || !!task.usage;
+        if (started && changed.every((key) => key === "model" || key === "agentId")) {
+          if (changed.includes("model")) service.setTaskModel(task.id, draft.model);
+          if (changed.includes("agentId")) service.reassignTask(task.id, draft.agentId);
+          if (ctx.json) return emit(ctx, { ...taskSummary(find(task.id)), changed });
+          ctx.out(`${c.green("✓")} ${T.taskUpdated(c.bold(task.id))} ${c.dim(changed.join(", "))}`);
+          return;
+        }
         if (!draft.allowedPaths.length) throw new UsageError(T.emptyScope);
         service.updateTask(draft);
         if (ctx.json) return emit(ctx, { ...taskSummary(find(task.id)), changed });

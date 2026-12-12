@@ -518,6 +518,13 @@ export class DesktopService {
     this.engine!.updateTask(task);
   }
 
+  /** Model of a stopped task (failed, blocked, cancelled…), keeping its worktree and history. */
+  setTaskModel(taskId: string, model: string | undefined): void {
+    if (this.running) throw new Error("Model değiştirmeden önce çalışmanın bitmesini bekleyin");
+    this.engine!.setTaskModel(this.requireTask(taskId), model);
+    this.publish();
+  }
+
   deleteTask(taskId: string): void {
     if (this.running) throw new Error("Görev silmeden önce çalışmayı durdurun");
     this.engine!.deleteTask(this.requireTask(taskId));
