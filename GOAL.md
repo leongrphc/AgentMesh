@@ -109,6 +109,14 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 52. CLI `task show`: engellenmiş (blocked) görevde nedeni — hangi bağımlılık başarısız/iptal — ve `task retry <dep>` ipucu (tr/en) + test.
 - [x] 53. docs/architecture.md: CLI ile masaüstünün paylaştığı DesktopService eylemleri (retryFailed, plan dışa/içe aktarma, settings) ve `--json` hata sözleşmesi.
 
+## Faz 2i backlog (2026-12-12 sabah)
+
+- [x] 54. CHANGELOG: faz 2h (`--status` tamamlama, `task show` engel nedeni, mimari belge).
+- [ ] 55. Bütçe oranı tek yerde: kenar çubuğu ölçeri ve CLI `usage`/`status` aynı saf fonksiyonu kullansın (ör. src/core/budget.ts; maliyet/token oranı, %80 near, %100 over); test.
+- [ ] 56. `blockingRoots` çekirdeğe (src/core/) taşınsın; masaüstü görev ayrıntısında engellenmiş görevde "Engelleyen: X" satırı + X'e git düğmesi; smoke'ta görünürlük.
+- [ ] 57. Masaüstü: sıradaki görevin ayrıntısında bekleyen bağımlılıklar satırı (tıklanınca o göreve gider), CLI `task show` ile aynı bilgi.
+- [ ] 58. CLI `status`: engellenmiş görev varsa sonraki adım ipucunda kök neden (`blockingRoots`) + test.
+
 ## Açık sorular
 
 - `agentmesh watch` (madde 15) çekirdekte salt-okunur journal + `replayOnly` orkestratör gerektiriyor (docs/watch-design.md). Gece kuralı "büyük riskli değişiklik yok" nedeniyle uygulanmadı; onaylarsanız tasarıma göre yapılır.
@@ -117,6 +125,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 07:33 — Faz 2i (54–58) eklendi; #54 CHANGELOG faz 2h.
 - 2026-12-12 07:30 — #53 docs/architecture.md: paylaşılan DesktopService eylemleri tablosu (koda karşı doğrulandı) + `--json` hata sözleşmesi. Not: kenar çubuğu bütçe ölçeri usage.ts'i kullanmıyor, ayrı hesap. Faz 2h bitti.
 
 - 2026-12-12 07:22 — #52 `task show` engellenmiş görevde kök neden (engelli zincir boyunca başarısız görev), ipucu `retry --failed` ya da kökün retry'ı; `--json` blockedBy; tr/en testli; 261/261.
@@ -197,7 +206,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T06:16:52+03:00
+Heartbeat: 2026-12-12T06:17:07+03:00
 
 ## Durum
 
