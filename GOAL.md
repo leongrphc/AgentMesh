@@ -127,7 +127,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 ## Faz 2k backlog (2026-12-12 sabah)
 
-- [ ] 64. CHANGELOG: faz 2j (özellik bağlantıları, sonraki adım cümlesi, `tasks` ⊘ kök, mimari tablo).
+- [x] 64. CHANGELOG: faz 2j (özellik bağlantıları, sonraki adım cümlesi, `tasks` ⊘ kök, mimari tablo).
 - [ ] 65. Masaüstü kenar çubuğu görev satırı: engelli görevin alt satırında "1 bağımlılık bekliyor" yerine "⊘ <kök başlığı>" (blockingRoots); smoke.
 - [ ] 66. Masaüstü next-step.ts ve DependencyNote metinleri UI dili İngilizceyken İngilizce (desktop/i18n.ts); test.
 - [ ] 67. CLI `task show`: iptal edilmiş / inceleme gereken görevde de ne yapmalı ipucu (retry/assign komutu) + test.
@@ -140,6 +140,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 07:37 — #64 CHANGELOG faz 2j.
 
 - 2026-12-12 07:37 — Faz 2k (64–68) eklendi.
 - 2026-12-12 07:37 — #63 docs/architecture.md: ortak çekirdek yardımcıları tablosu (provider-errors, budget, task-deps; koda karşı doğrulandı), eski "birleştirilmedi" notu kaldırıldı. Faz 2j bitti.
