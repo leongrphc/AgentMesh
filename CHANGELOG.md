@@ -6,7 +6,8 @@ nothing here has been released yet (version `0.1.0`).
 ## Unreleased — phase 2 (2026-12-12)
 
 ### CLI
-- `agentmesh completion powershell|bash|zsh`: completion for commands, subcommands, flags and live task ids (hidden `agentmesh __ids`).
+- `agentmesh completion powershell|bash|zsh`: completion for commands, subcommands, flags and live task ids (hidden `agentmesh __ids`); `settings set` completes `key=`, `settings get|unset` the keys, `import`/`--file`/`--output` file paths.
+- `agentmesh doctor` also shows which CLI build runs (tsx sources or `dist/cli.mjs`) and which desktop app `agentmesh ui` would open.
 - English output: `--lang tr|en`, `AGENTMESH_LANG`, then `LC_ALL`/`LANG` and the system locale. Every CLI string lives in `src/harness/messages.ts`.
 - `agentmesh usage`: time, runs, tokens and cost per agent and per task, with the share of the project budget used; `--json`.
 - `agentmesh ui`: opens the desktop app on the current project (`AGENTMESH_APP`, an installed `AgentMesh.exe`, or this checkout's Electron build); `--dry-run`.
@@ -29,7 +30,11 @@ nothing here has been released yet (version `0.1.0`).
 
 ### Tooling
 - `npm run build:cli` bundles the CLI to `dist/cli.mjs` (also on `npm pack`); `bin/agentmesh.mjs` uses it when tsx is not installed.
+- `npm run desktop:smoke` also runs the welcome smoke: recent projects (a missing folder is marked and removed) and a local fixture task failing on a usage limit, checking the "What to do" note and its hand-off action; screenshots `dist/desktop-welcome-recent.png`, `dist/desktop-error-advice.png`.
 - GitHub Actions CI on Windows and Ubuntu: typecheck, tests and the mock demo (no real providers, no Electron download).
+
+### Docs
+- `docs/cli.md` troubleshooting table: project lock, missing repository, login, limits, missing CLI, timeouts, PATH, completion, language.
 
 ## Phase 1 (until 2026-12-12)
 
