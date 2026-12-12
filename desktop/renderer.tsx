@@ -12,7 +12,6 @@ import { PermissionPanel } from "./permission-panel.js";
 import { applyPreferences, readPreferences, writePreferences, type LocalePreference, type UiPreferences } from "./preferences.js";
 import { isTyping, matchShortcut, shortcutKeys } from "./shortcuts.js";
 import { Sidebar } from "./sidebar.js";
-import { STATUS_LABEL } from "./status.js";
 import { TaskActions, TaskDetail, TaskProperties } from "./task-detail.js";
 import { Toolbar } from "./toolbar.js";
 import "./styles/tokens.css";
@@ -221,42 +220,45 @@ function App() {
   const eventCount = task ? state.events.filter((event) => event.taskId === task.id).length : 0;
 
   const banners = <>
-    {error && <div role="alert" className="error"><span>{error}</span><button className="icon-button" aria-label="Hatayı kapat" onClick={() => setError("")}><Icon.Close /></button></div>}
+    {error && <div role="alert" className="error"><span>{error}</span><button className="icon-button" aria-label={t(locale, "banner.closeError")} onClick={() => setError("")}><Icon.Close /></button></div>}
     {state.demo && <div className="banner info">
-      <p><b>Demo modu.</b> Ajanlar sahte; model çağrılmaz, dosya değişmez.</p>
-      <button className="small" disabled={state.busy || pending} onClick={() => { if (canLeaveFile()) void act(() => api.openFolder()); }}>Klasör aç…</button>
+      <p><b>{t(locale, "banner.demoTitle")}</b> {t(locale, "banner.demoBody")}</p>
+      <button className="small" disabled={state.busy || pending} onClick={() => { if (canLeaveFile()) void act(() => api.openFolder()); }}>{t(locale, "app.openFolder")}</button>
     </div>}
     {state.uncommittedChanges && <div className="banner warn" role="status">
-      <p><b>Commit edilmemiş değişiklik var.</b> Ajanlar yalnızca son commit'i görür; ilk çalıştırma temiz depo ister.</p>
+      <p><b>{t(locale, "banner.dirtyTitle")}</b> {t(locale, "banner.dirtyBody")}</p>
       <button className="small" data-testid="commit-changes" disabled={state.busy || pending} onClick={() => void act(async () => {
         const result = await api.commitChanges();
         setNotice(result.files
-          ? `${result.files} dosya commit edildi.${result.skipped.length ? ` Gizli bilgi içerebilecek ${result.skipped.length} dosya dışarıda bırakıldı: ${result.skipped.slice(0, 3).join(", ")}${result.skipped.length > 3 ? "…" : ""}` : ""}`
-          : `Commit edilecek dosya kalmadı.${result.skipped.length ? ` Dışarıda bırakılanlar: ${result.skipped.slice(0, 3).join(", ")}. Bunları kendiniz .gitignore'a ekleyin veya commit edin.` : ""}`);
-      })}>Şimdi commit et</button>
+          ? t(locale, "banner.committed").replace("{n}", String(result.files)) + (result.skipped.length ? t(locale, "banner.skipped").replace("{n}", String(result.skipped.length))
+            .replace("{files}", `${result.skipped.slice(0, 3).join(", ")}${result.skipped.length > 3 ? "…" : ""}`) : "")
+          : t(locale, "banner.nothingToCommit") + (result.skipped.length ? t(locale, "banner.skippedManual").replace("{files}", result.skipped.slice(0, 3).join(", ")) : ""));
+      })}>{t(locale, "banner.commitNow")}</button>
     </div>}
     {!!contextPending && <div className="banner warn context-alert" role="status">
-      <p><b>{contextPending} ortak karar çakışıyor.</b> Yeni görevler karar bekliyor.</p>
-      <button className="small" onClick={() => { setView("activity"); setTab("context"); }}>Kararları incele</button>
+      <p><b>{t(locale, "banner.conflictTitle").replace("{n}", String(contextPending))}</b> {t(locale, "banner.conflictBody")}</p>
+      <button className="small" onClick={() => { setView("activity"); setTab("context"); }}>{t(locale, "banner.conflictAction")}</button>
     </div>}
     {!state.busy && tasks.some((item) => item.status === "completed") && tasks.some((item) => item.status === "pending"
       && item.dependsOn.every((id) => tasks.find((other) => other.id === id)?.status === "completed")) && <div className="banner info" role="status">
-      <p><b>Sıradaki görevler hazır.</b> Onayladığınız işlere bağlı görevler başlayabilir.</p>
-      <button className="primary small" disabled={pending || !!contextPending} onClick={start}><Icon.Play />Devam et</button>
+      <p><b>{t(locale, "banner.readyTitle")}</b> {t(locale, "banner.readyBody")}</p>
+      <button className="primary small" disabled={pending || !!contextPending} onClick={start}><Icon.Play />{t(locale, "banner.continue")}</button>
     </div>}
     {!state.demo && state.integrationPending > 0 && <div className="banner ok" role="status">
-      <p><b>{state.integrationPending} onaylı değişiklik uygulanmayı bekliyor.</b> Klasörünüzdeki dosyalar henüz değişmedi.</p>
+      <p><b>{t(locale, "banner.applyTitle").replace("{n}", String(state.integrationPending))}</b> {t(locale, "banner.applyBody")}</p>
       <button className="primary small" disabled={state.busy || pending} onClick={() => void act(async () => {
         const result = await api.applyIntegration();
-        if (result) setNotice(`${result.commits} onaylı commit "${result.branch}" dalına ${result.fastForward ? "eklendi" : "birleştirildi"}. Dosyalar klasörünüzde.${result.cleaned ? ` Biten ${result.cleaned} görevin çalışma alanı temizlendi.` : ""}`);
-      })}>Projeme uygula</button>
+        if (result) setNotice(t(locale, "banner.applied").replace("{n}", String(result.commits)).replace("{branch}", result.branch)
+          .replace("{how}", t(locale, result.fastForward ? "banner.appliedFf" : "banner.appliedMerge"))
+          + (result.cleaned ? t(locale, "banner.cleaned").replace("{n}", String(result.cleaned)) : ""));
+      })}>{t(locale, "banner.apply")}</button>
     </div>}
     {state.openNotice && <div className="banner info" role="status"><p>{state.openNotice}</p></div>}
-    {notice && <div className="banner ok" role="status"><p>{notice}</p><button className="icon-button" aria-label="Bildirimi kapat" onClick={() => setNotice("")}><Icon.Close /></button></div>}
+    {notice && <div className="banner ok" role="status"><p>{notice}</p><button className="icon-button" aria-label={t(locale, "banner.closeNotice")} onClick={() => setNotice("")}><Icon.Close /></button></div>}
     <PermissionPanel state={state} api={api} pending={pending} act={(action) => void act(action)} />
   </>;
 
-  const tabs: Array<[ViewTab, string, number | undefined]> = [["overview", "Genel", undefined], ["code", "Kod", undefined], ["activity", "Akış", eventCount || undefined]];
+  const tabs: Array<[ViewTab, string, number | undefined]> = [["overview", t(locale, "view.overview"), undefined], ["code", t(locale, "view.code"), undefined], ["activity", t(locale, "view.activity"), eventCount || undefined]];
 
   return <div className={`app ${sidebar ? "" : "no-sidebar"}`} style={{ "--terminal-h": `${terminalHeight}px` } as CSSProperties}>
     {sidebar && <Sidebar state={state} api={api} selected={task} pending={pending} guard={canLeaveFile} locale={locale}
@@ -273,10 +275,10 @@ function App() {
       {!task ? <Onboarding state={state} disabled={state.busy || pending} locale={locale}
         onCreate={() => setCreating(true)} onPlan={() => setPlanning(true)}
         onOpenFolder={() => { if (canLeaveFile()) void act(() => api.openFolder()); }} />
-        : <section className="task-view" style={laneStyle(state, task.agentId)} aria-label="Görev">
+        : <section className="task-view" style={laneStyle(state, task.agentId)} aria-label={t(locale, "view.task")}>
           <header className="task-view-head">
             <div className="task-meta">
-              <span className={`status ${task.status}`}>{STATUS_LABEL[task.status]}</span>
+              <span className={`status ${task.status}`}>{t(locale, `task.${task.status}`)}</span>
               <span className="agent-chip"><span className="agent-dot" />{task.agentId}</span>
               {task.worktree && <code className="branch" title={task.worktree.path}><Icon.Branch />{task.worktree.branch}</code>}
               <code className="task-id" data-testid="task-id">{task.id}</code>
@@ -289,7 +291,7 @@ function App() {
                 onDuplicate={(item) => setTaskModal({ mode: "create", initial: draftOf(item, true) })}
                 onDelete={(taskId) => void act(async () => { await api.deleteTask(taskId); if (selected === taskId) setSelected(""); })} />
             </div>
-            <div className="tabs" role="tablist" aria-label="Görev görünümü">
+            <div className="tabs" role="tablist" aria-label={t(locale, "view.tabs")}>
               {tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" data-testid={`view-${id}`} aria-selected={view === id}
                 className={view === id ? "on" : ""} onClick={() => setView(id)}>{label}{count !== undefined && <span className="pill-count">{count}</span>}</button>)}
             </div>
@@ -302,7 +304,7 @@ function App() {
             </div>
 
             <div className={`view-panel code-view ${terminal ? "" : "terminal-closed"}`} role="tabpanel" hidden={view !== "code"}>
-              <main className="editor-pane" aria-label="Kod">
+              <main className="editor-pane" aria-label={t(locale, "view.code")}>
                 <Suspense fallback={<p className="empty">Editör hazırlanıyor…</p>}>
                   <FileEditor key={`${project.id}:${project.workspaceRoot}:${task.id}:${task.worktree?.path ?? "repo"}`} taskId={task.id}
                     scope={JSON.stringify([project.id, project.workspaceRoot, task.id, task.worktree?.path ?? "repo"])}
@@ -377,7 +379,7 @@ function App() {
           { id: "stop", label: "Çalışan ajanları durdur", disabled: !state.busy || pending, run: () => void act(() => api.cancel()) },
           { id: "retry-failed", label: "Başarısızları yeniden sıraya al", hint: `${failedCount} başarısız ya da engellenmiş görev`, disabled: !failedCount || state.busy || pending, run: () => void act(async () => {
             const ids = await api.retryFailed();
-            setNotice(`${ids.length} görev yeniden sıraya alındı.`);
+            setNotice(t(locale, "notice.requeued").replace("{n}", String(ids.length)));
           }) },
           { id: "review", label: "Seçili görevi incele", disabled: !task?.worktree || task.status === "running", run: () => { if (task) openReview(task.id); } },
           { id: "view-overview", label: "Görünüm: Genel", run: () => setView("overview") },
@@ -386,14 +388,14 @@ function App() {
           { id: "integration-pr", label: "Entegrasyon geçmişi ve PR özeti", run: () => setIntegrationOpen(true) },
           { id: "export-plan", label: "Planı dışa aktar…", hint: "Görev listesini JSON olarak kaydet; durum ve raporlar hariç", disabled: !tasks.length || pending, run: () => void act(async () => {
             const result = await api.exportPlan();
-            if (result) setNotice(`${result.tasks} görev dışa aktarıldı: ${result.path}`);
+            if (result) setNotice(t(locale, "notice.exported").replace("{n}", String(result.tasks)).replace("{path}", result.path));
           }) },
           { id: "import-plan", label: "Plan içe aktar…", hint: "Bir plan dosyasındaki görevleri ekle", disabled: state.busy || pending, run: () => void act(async () => {
             const result = await api.importPlan();
             if (!result) return;
             const renamed = Object.entries(result.renamed).map(([from, to]) => `${from} → ${to}`);
-            const reassigned = Object.entries(result.reassigned).map(([from, to]) => `${from} ajanı → ${to}`);
-            setNotice(`${result.tasks.length} görev içe aktarıldı.${[...renamed, ...reassigned].length ? ` ${[...renamed, ...reassigned].join(", ")}.` : ""}`);
+            const reassigned = Object.entries(result.reassigned).map(([from, to]) => t(locale, "notice.agentRenamed").replace("{from}", from).replace("{to}", to));
+            setNotice(`${t(locale, "notice.imported").replace("{n}", String(result.tasks.length))}${[...renamed, ...reassigned].length ? ` ${[...renamed, ...reassigned].join(", ")}.` : ""}`);
           }) },
           { id: "dag-view", label: "Bağımlılık haritası (DAG)", disabled: !tasks.length, run: () => setDagOpen(true) },
           { id: "storage", label: "Depolama ve bakım tanısı", run: () => setStorageOpen(true) },
