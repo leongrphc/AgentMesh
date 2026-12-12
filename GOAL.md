@@ -143,7 +143,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 ## Faz 2m backlog (2026-12-12 sabah)
 
-- [ ] 74. CHANGELOG: faz 2l (iptal/kesilmiş notu, harita kök vurgusu + renk düzeltmesi, README, sözlük testi).
+- [x] 74. CHANGELOG: faz 2l (iptal/kesilmiş notu, harita kök vurgusu + renk düzeltmesi, README, sözlük testi).
 - [ ] 75. Test: masaüstü CSS'inde kullanılan her `var(--x)` tanımlı (tokens/app/dialogs/base ya da satır içi style); harita renk hatasının tekrarını önler.
 - [ ] 76. Masaüstü i18n: görev başlığı aksiyonları (Yeniden sıraya al, Çoğalt, Başka ajanla incelet, Değişiklikleri incele…) ve özellik paneli etiketleri (Durum, Ajan, Model, Dal, Bağımlılık, Bekleyenler, Kapsam, Kullanım).
 - [ ] 77. Masaüstü i18n: bağımlılık haritası metinleri (başlık, yakınlaştırma, kapat, "Görevi seç ve incele", kök etiketi).
@@ -156,6 +156,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 07:55 — #74 CHANGELOG faz 2l (Desktop/Tooling/Docs).
 
 - 2026-12-12 07:55 — Faz 2m (74–78) eklendi.
 - 2026-12-12 07:55 — #73 masaüstü sözlük testi: EN metinlerinde Türkçe harf yok (dil adı "Türkçe" hariç), yer tutucular eşleşiyor; anahtar/boş denetimi zaten preferences-i18n testindeydi; 275/275. Faz 2l bitti.
