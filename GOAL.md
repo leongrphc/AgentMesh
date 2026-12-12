@@ -199,7 +199,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 - [x] 109. Yönetici incelemeleri paralel (en çok maxParallel); şimdi sırayla, çok görevde yavaş; test (sıra/eşzamanlılık).
 - [x] 110. `agentmesh goal --json`: plan, ilerleme ve sonuç satır satır JSON (betikler için); test.
 - [ ] 111. Gerçek deneme 2: yöneticinin gerçekten düzeltme istediği zor bir görev (kenar durumları), sonuçları kaydet; bulunan sorunları düzelt.
-- [ ] 113. Masaüstü: yönetici final raporu için şerit + rapor dialogu (Markdown); yöneticinin inceleme kartı "Yönetici değerlendirmesi" etiketiyle; smoke.
+- [x] 113. Masaüstü: yönetici final raporu için şerit + rapor dialogu (Markdown); yöneticinin inceleme kartı "Yönetici değerlendirmesi" etiketiyle; smoke.
 - [ ] 112. CHANGELOG faz 3c + son durum özeti (README "Neler yeni").
 
 ## Açık sorular
@@ -209,6 +209,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 12:07 — #113 "Yönetici raporu hazır" şeridi + Markdown rapor dialogu (palette de), yöneticinin kartı "Yönetici değerlendirmesi"; servis testi raporu doğruluyor; 306/306, smoke yeşil. Şerit smoke'ta tetiklenmiyor (çalıştırma gerekir).
 
 - 2026-12-12 12:03 — goal --model eklendi (çalışan modeli); gerçek deneme 2 (durations: parseDuration/formatDuration, Codex gpt-6.1-sol çalışan, Claude yönetici+yedek, 2 tur) arka planda.
 
@@ -423,7 +425,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T12:03:20+03:00
+Heartbeat: 2026-12-12T12:07:51+03:00
 
 ## Durum
 
