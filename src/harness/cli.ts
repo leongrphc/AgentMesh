@@ -301,15 +301,19 @@ const COMMANDS: Record<string, Handler> = {
         const task = find(args[0]);
         const provider = state.agents.find((agent) => agent.id === task.agentId)?.provider;
         const advice = task.status === "failed" || task.status === "needs_review" || task.status === "blocked" ? classifyProviderError(task.error, provider) : undefined;
+        const deps = task.dependsOn.map((id) => ({ id, status: state.snapshot.tasks.find((other) => other.id === id)?.status }));
+        const waiting = deps.filter((dep) => dep.status !== "completed").map((dep) => dep.id);
         if (ctx.json) return emit(ctx, { ...taskSummary(task), instruction: task.instruction, tests: task.tests, crossReview: task.crossReview,
+          dependsOnStatus: Object.fromEntries(deps.map((dep) => [dep.id, dep.status ?? "missing"])),
           ...(advice ? { errorKind: advice.kind, errorHint: T.errorHint(advice, provider) } : {}) });
         ctx.out(`${statusBadge(task.status)}  ${c.bold(task.title)}`);
         ctx.out(table([
           [c.dim(T.id), task.id], [c.dim(T.agent), task.agentId + (task.model ? c.dim(` / ${task.model}`) : "") + (task.handoff ? c.dim(`  ${T.handoff(task.handoff.from)}`) : "")],
-          [c.dim(T.deps), task.dependsOn.join(", ") || "—"], [c.dim(T.scope), task.allowedPaths.join(", ")],
+          [c.dim(T.deps), deps.map((dep) => `${dep.id} ${dep.status ? statusBadge(dep.status) : c.red(T.missingDep)}`).join(", ") || "—"], [c.dim(T.scope), task.allowedPaths.join(", ")],
           [c.dim(T.branch), task.worktree?.branch ?? "—"],
           ...(task.usage ? [[c.dim(T.usage), `${T.usageLine(task.usage.runs, duration(task.usage.durationMs))}${task.usage.costUsd ? ` · $${task.usage.costUsd.toFixed(4)}` : ""}`]] : []),
         ]));
+        if (task.status === "pending" && waiting.length) ctx.out(`\n  ${c.yellow("◷")} ${T.waitingOn(waiting.join(", "))}`);
         ctx.out(`\n  ${c.bold(T.instruction)}\n${indent(task.instruction)}`);
         if (task.feedback) ctx.out(`\n  ${c.bold(T.feedback)} ${c.dim(T.round(task.feedback.round, !!task.feedback.addressed))}\n${indent(task.feedback.text)}`);
         if (task.error) ctx.out(`\n  ${c.red(c.bold(T.error.replace(":", "")))}\n${indent(task.error)}`);
