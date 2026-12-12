@@ -134,3 +134,23 @@ test("report prints the manager's last report, read-only, also while the app hol
     } finally { desktop.close(); }
   } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });
+
+test("status shows manager mode and points at the manager report", async () => {
+  const root = mkdtempSync(join(tmpdir(), "agentmesh-status-mgr-"));
+  const project = join(root, "project"), data = join(root, "data");
+  try {
+    mkdirSync(project);
+    writeFileSync(join(project, "a.txt"), "a\n");
+    const base = ["--dir", project, "--data", data];
+    const init = JSON.parse((await cli("en", ...base, "--json", "init")).out) as { projectId: string; root: string };
+    await cli("en", ...base, "settings", "set", "managerAgentId=claude", "managerMaxRounds=2");
+    const journal = new SqliteJournal(join(data, "repos", repositoryKey(init.root), "events.sqlite"));
+    try { journal.append({ type: "manager.report.recorded", projectId: init.projectId, report: { at: new Date().toISOString(), agentId: "claude", text: "Done." } }); }
+    finally { journal.close(); }
+    const text = (await cli("en", ...base, "status")).out;
+    assert.match(text, /Manager\s+Manager mode: @claude · round limit 2/);
+    assert.match(text, /Manager report \(.+\): agentmesh report/);
+    const json = JSON.parse((await cli("en", ...base, "--json", "status")).out) as { manager: { agentId: string; maxRounds: number; report: { at: string } | null } };
+    assert.deepEqual([json.manager.agentId, json.manager.maxRounds, !!json.manager.report], ["claude", 2, true]);
+  } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+});

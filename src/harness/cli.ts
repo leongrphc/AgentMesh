@@ -288,6 +288,9 @@ const COMMANDS: Record<string, Handler> = {
       counts: Object.fromEntries(STATUSES.map((status) => [status, tasks.filter((task) => task.status === status).length])),
       tasks: tasks.map(taskSummary), budget: usageReport(tasks, state.snapshot.project.settings).budget,
       blocked: tasks.filter((task) => task.status === "blocked").map((task) => ({ id: task.id, roots: blockingRoots(task, tasks).map((root) => root.id) })),
+      ...(state.snapshot.project.settings?.managerAgentId ? { manager: { agentId: state.snapshot.project.settings.managerAgentId,
+        maxRounds: state.snapshot.project.settings.managerMaxRounds ?? 3, escalateAgentId: state.snapshot.project.settings.managerEscalateAgentId,
+        report: state.managerReport ? { at: state.managerReport.at } : null } } : {}),
       next: nextHint(state) });
     ctx.out(`${c.accent("◆")} ${c.bold(state.snapshot.project.id)}  ${c.dim(state.snapshot.project.workspaceRoot)}`);
     const integration = state.integrationBranch ? `${state.integrationBranch}${state.integrationPending ? c.yellow(`  ${T.waitingCommits(state.integrationPending)}`) : c.dim(`  ${T.upToDate}`)}` : "—";
@@ -295,6 +298,8 @@ const COMMANDS: Record<string, Handler> = {
       [c.dim(T.integration), integration],
       [c.dim(T.agents), state.agents.map((agent) => `${agent.id}${agent.model ? c.dim(`/${agent.model}`) : ""}`).join(", ")],
       [c.dim(T.parallel), String(state.maxParallel) + (state.snapshot.project.settings?.fullMode ? c.yellow("  · Full Mode") : "")],
+      ...(state.snapshot.project.settings?.managerAgentId ? [[c.dim(T.managerLabel), T.watchManager(state.snapshot.project.settings.managerAgentId,
+        state.snapshot.project.settings.managerMaxRounds ?? 3, state.snapshot.project.settings.managerEscalateAgentId)]] : []),
     ]));
     const budget = budgetLines(usageReport(tasks, state.snapshot.project.settings));
     if (budget.length) ctx.out(table(budget.map(([label, ...rest]) => [`${c.dim(`${T.budget} ·`)} ${label}`, ...rest])));
@@ -303,6 +308,7 @@ const COMMANDS: Record<string, Handler> = {
     printTasks(ctx, tasks);
     const hint = nextHint(state);
     if (hint) ctx.out(`\n  ${c.dim("→")} ${hint}`);
+    if (state.managerReport) ctx.out(`  ${c.dim("→")} ${T.reportHint(time(state.managerReport.at))}`);
   },
 
   tasks(ctx) { ctx.options.positional = ["list"]; return COMMANDS.task!(ctx); },
