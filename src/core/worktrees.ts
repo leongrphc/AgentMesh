@@ -213,11 +213,12 @@ export class WorktreeManager {
     return { stat, diff: diff.length > maxChars ? `${diff.slice(0, maxChars)}\n… (clipped)` : diff };
   }
 
+  /** Approved task commits not yet in the user branch; merge commits (bringing the user branch in) are not counted. */
   pendingIntegration(repoPath: string): number {
     const root = exactRoot(repoPath);
     const branch = integrationBranch(root);
     if (!git(root, "branch", "--list", branch).trim()) return 0;
-    return Number(git(root, "rev-list", "--count", `HEAD..${branch}`).trim()) || 0;
+    return Number(git(root, "rev-list", "--count", "--no-merges", `HEAD..${branch}`).trim()) || 0;
   }
 
   /**
