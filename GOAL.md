@@ -190,8 +190,16 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 - [x] 103. `agentmesh usage` ve masaüstü kullanım: yönetici maliyetini ayrı göster (managerReviews); test.
 - [x] 104. `agentmesh watch`: yönetici modu satırı (yönetici kim, şu an neyi inceliyor), son yönetici notları; test.
 - [x] 105. Araç çubuğunda yönetici modu çipi ("Yönetici: @claude"), tıklayınca proje ayarları; smoke.
-- [ ] 106. docs/manager-mode.md: kullanıcı rehberi (akış, ayarlar, model seçimi önerisi, maliyet, sınırlar); README bağlantısı.
-- [ ] 107. CHANGELOG faz 3b.
+- [x] 106. docs/manager-mode.md: kullanıcı rehberi (akış, ayarlar, model seçimi önerisi, maliyet, sınırlar); README bağlantısı.
+- [x] 107. CHANGELOG faz 3b.
+
+## Faz 3c backlog (2026-12-12 öğlen)
+
+- [ ] 108. Yönetici: birleştirme çakışması olan görev şu an sessizce atlanıyor → çalışana "entegrasyon dalındaki son hale göre yeniden yap" geri bildirimiyle gönder (worktree'yi entegrasyona göre tazele) ya da not + bildirimle size bırak; test.
+- [ ] 109. Yönetici incelemeleri paralel (en çok maxParallel); şimdi sırayla, çok görevde yavaş; test (sıra/eşzamanlılık).
+- [ ] 110. `agentmesh goal --json`: plan, ilerleme ve sonuç satır satır JSON (betikler için); test.
+- [ ] 111. Gerçek deneme 2: yöneticinin gerçekten düzeltme istediği zor bir görev (kenar durumları), sonuçları kaydet; bulunan sorunları düzelt.
+- [ ] 112. CHANGELOG faz 3c + son durum özeti (README "Neler yeni").
 
 ## Açık sorular
 
@@ -200,6 +208,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 11:50 — #106 docs/manager-mode.md rehberi (akış, ayarlar, maliyet, ajan seçimi, sınırlar), README bağlantıları; #107 CHANGELOG faz 3b. Faz 3b bitti; faz 3c (108–112) eklendi.
 
 - 2026-12-12 11:50 — #105 araç çubuğunda "Yönetici @ajan" çipi (ajan merkezini açar); smoke fikstürü yönetici modunda, çip tr/en denetleniyor; görüntü denetlendi; 304/304.
 
@@ -404,7 +414,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T11:50:04+03:00
+Heartbeat: 2026-12-12T11:50:53+03:00
 
 ## Durum
 
