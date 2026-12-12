@@ -162,7 +162,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## Faz 2o backlog (2026-12-12 sabah)
 
 - [x] 86. CHANGELOG: faz 2n (kenar çubuğu, başlık/şeritler, palet, olay satırları i18n; genişletilmiş İngilizce smoke; i18n belgesi).
-- [ ] 87. Masaüstü i18n: kalan dialoglar (alt maddeler: 87a görev formu + model seçici ✓, 87b inceleme dialogu + diff, 87c ajan merkezi + ajan ayarları, 87d proje ayarları, 87e plan dialogu + iş akışı şablonları, 87f depolama/entegrasyon/arama/kısayol paneli, 87g editör/terminal/context/mesajlar)
+- [ ] 87. Masaüstü i18n: kalan dialoglar (alt maddeler: 87a görev formu + model seçici ✓, 87b inceleme dialogu + diff ✓, 87c ajan merkezi + ajan ayarları, 87d proje ayarları, 87e plan dialogu + iş akışı şablonları, 87f depolama/entegrasyon/arama/kısayol paneli, 87g editör/terminal/context/mesajlar)
   kalan dialoglar — görev formu, inceleme dialogu, ajan merkezi, proje ayarları, plan dialogu, depolama paneli; her biri ayrı commit olabilir. Smoke İngilizce denetimini açılan dialoglara genişlet.
 - [ ] 88. Masaüstü i18n: ajan çıktı satırları (describeOutputEntry: "Model turu başladı" vb.) için de `textEn`.
 - [x] 89. `STATUS_LABEL` (desktop/status.ts) kalan kullanımlarını `t(locale, task.*)` ile değiştir; kullanılmıyorsa kaldır.
@@ -175,6 +175,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 08:37 — #87b inceleme dialogu, diff görünümü, test raporları ve birleştirme çakışması i18n; İngilizce smoke inceleme dialogunu da açıyor (test raporlarında kalıntı buldu); 278/278, smoke yeşil. Birleştirme çakışması İngilizce görsel olarak denenmedi.
 
 - 2026-12-12 08:32 — #87a görev formu + model seçici i18n; İngilizce smoke artık listedeki dialogları açıp Türkçe arıyor (ilk koşuda model seçicide kalıntı buldu); 278/278, smoke yeşil.
 
@@ -331,7 +333,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T08:29:45+03:00
+Heartbeat: 2026-12-12T08:35:07+03:00
 
 ## Durum
 
