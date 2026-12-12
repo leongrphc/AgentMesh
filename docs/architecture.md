@@ -70,8 +70,17 @@ masaüstü IPC işleyicisi ve CLI komutu yalnızca onu çağırır. Yeni bir eyl
 | Proje ayarları | `updateSettings()` (orkestratör aralık denetimi) | Proje ayarları | `settings set\|unset` (`settings.ts` ayrıştırır) |
 | İnceleme / onay | `review()`, `approve()` | inceleme ekranı | `review`, `approve` |
 
-Sağlayıcı hata sınıflandırması (`src/core/provider-errors.ts`) da ortaktır. Kullanım/bütçe özeti ise CLI'de
-`src/harness/usage.ts`'tedir; kenar çubuğu ölçeri oranı kendi bileşeninde ayrıca hesaplar (birleştirilmedi).
+Eylem olmayan, yalnızca durumdan türetilen bilgiler saf çekirdek yardımcılarındadır; iki arayüz aynı fonksiyonu çağırır,
+böylece CLI ve masaüstü aynı şeyi söyler:
+
+| Yardımcı | Ne hesaplar | Masaüstü | CLI |
+|---|---|---|---|
+| `src/core/provider-errors.ts` `classifyProviderError()` | hata türü (CLI yok, giriş, kota, zaman aşımı, ağ) + komut | "Ne yapmalı" notu | `task show` (`errorKind`, `errorHint`) |
+| `src/core/budget.ts` `budgetUsage()` | maliyet/token oranı, `ok` / `near` (%80) / `over` (%100) | kenar çubuğu kullanım ölçeri | `usage`, `status` bütçe satırı (`level`) |
+| `src/core/task-deps.ts` `blockingRoots()` | engelli görevin kökü (engelli zincir boyunca başarısız/iptal görev) | "Engelleyen" notu | `task show` (`blockedBy`), `tasks` `⊘`, `status` ipucu |
+| `src/core/task-deps.ts` `waitingOn()` | tamamlanmamış (ya da silinmiş) bağımlılıklar | "Başlamak için bekliyor" notu, sonraki adım cümlesi | `task show` bekleme satırı |
+
+Tablo görünümü (`src/harness/usage.ts`) ve metinler arayüzde kalır; yeni türetilmiş bilgi eklerken önce çekirdeğe koyun.
 
 ## Neden Electron?
 
