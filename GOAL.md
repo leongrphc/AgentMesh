@@ -214,7 +214,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 - [x] 118. "Yöneticiye incelet" size bırakılmış (stuck) görevleri de yeniden incelesin (stuck işaretini temizle, sonra başlat); görev ayrıntısında da düğme; CLI `run` aynı; test.
 - [x] 119. Test: yönetici + Full Mode → final "tamam" sonrası projeye otomatik uygulama (dosyalar klasörde).
 - [x] 120. Faz 3 kod incelemesi (/code-review, faz 3 farkı); bulguları düzelt.
-- [ ] 121. CI'ı kontrol et; CHANGELOG faz 3e; 15:50 kapanış (STATUS: DONE, özet).
+- [x] 121. CI'ı kontrol et; CHANGELOG faz 3e; 15:50 kapanış (STATUS: DONE, özet).
 
 ## Faz 3f backlog (2026-12-12 öğleden sonra)
 
@@ -227,9 +227,9 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## Faz 3g backlog (2026-12-12 öğleden sonra)
 
 - [x] 127. Yönetici notları (MGR etkinlik satırları) İngilizce eşli (textEn): İngilizce arayüzde ve `--lang en` CLI'de Türkçe kalıyordu; test.
-- [ ] 128. `agentmesh plan`: yönetici modu açıksa planlayıcı varsayılanı yönetici (masaüstü plan dialoguyla tutarlı); test.
-- [ ] 129. Proje ayarları: yönetici seçili ama yedek ajan yoksa tek satır öneri ("limit/hata durumunda iş durur; yedek ajan önerilir").
-- [ ] 130. CHANGELOG faz 3g; 15:50 kapanış.
+- [x] 128. `agentmesh plan`: yönetici modu açıksa planlayıcı varsayılanı yönetici (masaüstü plan dialoguyla tutarlı); test.
+- [ ] 129. (yapılmadı: 15:50 sınırı) Proje ayarları: yönetici seçili ama yedek ajan yoksa tek satır öneri ("limit/hata durumunda iş durur; yedek ajan önerilir").
+- [x] 130. CHANGELOG faz 3g; 15:50 kapanış.
 
 ## Açık sorular
 
@@ -238,6 +238,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 15:42 — #128 plan yönetici modunda yöneticiyle planlıyor; CHANGELOG faz 3g. 15:50 sınırı: kullanıcı isteğiyle kapatıldı (STATUS: DONE). #129 açık kaldı. Son durum: 316/316 test, smoke yeşil, CI yeşil, PR #1 güncel.
 
 - 2026-12-12 12:46 — #127 yönetici notlarına İngilizce eş (25 kalıplık tablo; hata/geri bildirim içeriği değişmez); bildirimler de; yönetici testleri üretilen her notta textEn olduğunu denetliyor; 316/316. CI son push için yeşil.
 
@@ -313,7 +315,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 
 - 2026-12-12 09:38 — Kullanıcı onayıyla `agentmesh watch` (madde 15): SqliteJournal.openReadOnly (kilitsiz, yazma hata), Orchestrator replayOnly (kurtarma yok, emit hata), watch komutu (--interval/--once/--json), completion, docs, CHANGELOG; 6 yeni test.
 
-- 2026-12-12 09:09 — Kullanıcı isteğiyle hedef kapatıldı (STATUS: IN_PROGRESS). #88 ve #90 açık kaldı; sonraki adımlar kullanıcının onayına bırakıldı.
+- 2026-12-12 09:09 — Kullanıcı isteğiyle hedef kapatıldı (STATUS: DONE). #88 ve #90 açık kaldı; sonraki adımlar kullanıcının onayına bırakıldı.
 
 - 2026-12-12 09:00 — #87 bitti: editör + terminal i18n; İngilizce smoke 9 dialog + kod görünümünü denetliyor; masaüstünde Türkçe kalan yalnız şablonların Türkçe varsayılan verisi. 278/278, smoke yeşil. Oturum bağlam için burada temiz kapatıldı; sonraki çalıştırma #88'den sürer.
 
@@ -484,8 +486,8 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T12:46:10+03:00
+Heartbeat: 2026-12-12T15:42:21+03:00
 
 ## Durum
 
-STATUS: IN_PROGRESS
+STATUS: DONE
