@@ -13,16 +13,18 @@ nothing here has been released yet (version `0.1.0`).
 - `agentmesh task edit <id>` changes only the given fields; `task add --file brief.md` reads the instruction from a file.
 - `agentmesh export [-o plan.json]` / `agentmesh import <plan.json|->`: share a task plan as versioned JSON; colliding ids are renamed, unknown agents fall back, all or nothing, `--dry-run`, stdin.
 - A project open in the desktop app gives "close the app first" instead of a lock-file path.
+- `agentmesh settings [get|set key=value…|unset key…]`: test command, auto-continue, budget limits (cost, tokens), task timeout and auto-review agent, validated like the desktop settings; `--json`.
+- `agentmesh status` shows a budget line (percentage and bar, same math as `usage`) when a limit is set; `--json` carries `budget`.
 - `agentmesh task show` explains failed tasks: missing CLI, login, quota/rate limit, timeout or network, with the provider's login command.
 
 ### Desktop
 - "What to do" note under a failed task's error, from the same provider error classifier as the CLI.
 - Notification when a run finishes ("3 completed · 1 awaiting review"), besides permission, review and failure alerts; the logic moved to a tested `AlertTracker`.
-- Welcome screen lists recent projects; opening one no longer requires a project to be open already.
+- Welcome screen lists recent projects; opening one no longer requires a project to be open already. A folder that no longer exists is shown greyed out as "not found" with a "Remove from list" button (the folder itself is never touched).
 - Keyboard shortcut help on `?`; command palette shows shortcuts as key badges. Shortcuts are defined once in `desktop/shortcuts.ts`.
 - `--open <folder>` argument opens that project instead of the last one; the app is single-instance, so a second launch focuses the window and opens the folder there.
 - "Export plan…" / "Import plan…" in the command palette.
-- The failed-task hint carries one action: hand off on quota, open the agent center otherwise.
+- The failed-task hint carries one action: hand off on quota, open the agent center otherwise. Hint and action follow the UI language.
 - Accessibility: muted text and light-theme status colors reach WCAG AA (4.5:1), guarded by a test; unlabeled inputs fixed; the desktop smoke fails on controls without an accessible name.
 
 ### Tooling
