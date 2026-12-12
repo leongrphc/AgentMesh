@@ -47,7 +47,7 @@ The app and the CLI see the same tasks. Do not run agents from both at the same 
 | `task add <title> [-m text \| --file brief.md] [-a agent] [--after a,b] [--paths glob,glob] [--id id] [--model m]` | Adds a task. The id defaults to a slug of the title; the instruction defaults to the title (or comes from a Markdown/text file with `--file`); paths default to the whole project. |
 | `task show <id>` | Instruction, report, error, feedback, cross review and usage. A failed task gets a "what to do" hint (`errorKind`, `errorHint` in `--json`). |
 | `task edit <id> [--title t] [-m text \| --file f] [-a agent] [--after a,b] [--paths p] [--model m]` | Changes only the given fields of a queued task. `--after ""` clears dependencies; `--model ""` returns to the agent's default. `--json` lists what changed. |
-| `task retry <id>` | Queues a failed or cancelled task again. |
+| `task retry <id>` | Queues a failed or cancelled task again. `task retry --failed` queues every failed or blocked task. |
 | `task assign <id> <agent>` | Hands the task to another agent; it continues in the same worktree. |
 | `task rm <id>` | Deletes a task. |
 | `plan <goal> [-a agent] [--yes]` | Asks an agent (read-only) to split the goal into tasks. Prints the drafts; `--yes` adds them. |

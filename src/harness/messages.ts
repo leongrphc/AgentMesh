@@ -60,6 +60,9 @@ const tr = {
   whatToDo: "Ne yapmalı",
   errorHint: (advice: ProviderErrorHint, _provider?: string): string => advice.hint,
   requeued: (id: string) => `${id} yeniden sıraya alındı.`,
+  requeuedMany: (count: number) => `${count} görev yeniden sıraya alındı:`,
+  noFailedTasks: "Başarısız ya da engellenmiş görev yok.",
+  retryFailedNoId: "--failed görev kimliği almaz: agentmesh task retry --failed",
   agentRequired: "Ajan gerekli: agentmesh task assign <id> <ajan>",
   deleted: (id: string) => `${id} silindi.`,
   unknownTaskSub: (sub: string) => `Bilinmeyen görev komutu: ${sub} (add, list, show, edit, retry, assign, rm)`,
@@ -167,7 +170,7 @@ ${c.bold("Görevler")}
   task edit <id>                Sıradaki görevi düzenle  [--title] [-m | --file] [-a] [--after] [--paths] [--model]
   task list | tasks             Görevleri duruma göre grupla
   task show <id>                Görev ayrıntısı, rapor ve hata
-  task retry <id>               Başarısız/iptal görevi yeniden sıraya al
+  task retry <id>|--failed      Başarısız/iptal görevi (ya da tüm başarısız/engellenmişleri) yeniden sıraya al
   task assign <id> <ajan>       Görevi başka ajana devret (aynı worktree'de sürer)
   task rm <id>                  Görevi sil
   plan <hedef>                  Ajanın hedefi görevlere bölmesini iste  [-a ajan] [--yes: görevleri ekle]
@@ -265,6 +268,9 @@ const en: Messages = {
     }
   },
   requeued: (id) => `${id} queued again.`,
+  requeuedMany: (count) => `${count} task${count === 1 ? "" : "s"} queued again:`,
+  noFailedTasks: "No failed or blocked tasks.",
+  retryFailedNoId: "--failed takes no task id: agentmesh task retry --failed",
   agentRequired: "Agent required: agentmesh task assign <id> <agent>",
   deleted: (id) => `${id} deleted.`,
   unknownTaskSub: (sub) => `Unknown task command: ${sub} (add, list, show, edit, retry, assign, rm)`,
@@ -372,7 +378,7 @@ ${c.bold("Tasks")}
   task edit <id>                Edit a queued task  [--title] [-m | --file] [-a] [--after] [--paths] [--model]
   task list | tasks             Tasks grouped by status
   task show <id>                Task details, report and error
-  task retry <id>               Queue a failed/cancelled task again
+  task retry <id>|--failed      Queue a failed/cancelled task (or every failed/blocked one) again
   task assign <id> <agent>      Hand the task to another agent (continues in the same worktree)
   task rm <id>                  Delete the task
   plan <goal>                   Ask an agent to split the goal into tasks  [-a agent] [--yes: add the tasks]

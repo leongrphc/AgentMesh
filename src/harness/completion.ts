@@ -33,7 +33,7 @@ export const SPEC: CompletionSpec = {
     init: {},
     status: {},
     doctor: {},
-    task: { subcommands: ["add", "list", "show", "edit", "retry", "assign", "rm"], flags: ["--message", "--file", "--title", "--agent", "--after", "--paths", "--id", "--model"] },
+    task: { subcommands: ["add", "list", "show", "edit", "retry", "assign", "rm"], flags: ["--message", "--file", "--title", "--agent", "--after", "--paths", "--id", "--model", "--failed"] },
     tasks: {},
     plan: { flags: ["--agent", "--yes"] },
     run: { flags: ["--parallel", "--yes", "--allow-files", "--full"] },
