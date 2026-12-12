@@ -51,7 +51,7 @@ The app and the CLI see the same tasks. Do not run agents from both at the same 
 | `task assign <id> <agent>` | Hands the task to another agent; it continues in the same worktree. |
 | `task cancel <id>` | Cancels a queued or running task (`task retry` queues it again). |
 | `task rm <id>` | Deletes a task. |
-| `plan <goal> [-a agent] [--yes]` | Asks an agent (read-only) to split the goal into tasks. Prints the drafts; `--yes` adds them. |
+| `plan <goal> [-a agent] [--yes]` | Asks an agent (read-only; in manager mode the manager by default) to split the goal into tasks. Prints the drafts; `--yes` adds them. |
 | `export [-o plan.json] [--force]` | Writes the task list as JSON (`format: "agentmesh-tasks"`, `version: 1`): ids, titles, instructions, agents, dependencies, scopes and models. Status, reports and usage stay behind. Without `-o` it prints to stdout; an existing file is only overwritten with `--force`. |
 | `import <plan.json \| -> [-a agent] [--dry-run]` | Adds the tasks of a plan file (`-` reads standard input, so `agentmesh export -C a \| agentmesh import - -C b` copies a plan). Ids that already exist get a free suffix and dependencies follow; agents the project lacks fall back to its first agent (`-a` gives every task to one agent). All or nothing; `--dry-run` only shows the result. |
 | `run [--yes \| --allow-files] [--full] [--parallel N]` | Runs every ready task and prints live activity. Permission requests are asked interactively in a terminal; `--yes` allows all, `--allow-files` allows file edits and denies commands. Without a terminal and without either flag requests are denied. `Ctrl+C` cancels the run; a second `Ctrl+C` exits at once. |

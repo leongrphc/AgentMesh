@@ -467,7 +467,9 @@ const COMMANDS: Record<string, Handler> = {
     const goal = ctx.options.positional.join(" ").trim();
     if (!goal) throw new UsageError(T.goalRequired);
     const state = open(ctx);
-    const agentId = str(ctx.options, "--agent") ?? state.agents[0]!.id;
+    // In manager mode the manager plans by default (as in the app's plan dialog): it also judges the results.
+    const manager = state.snapshot.project.settings?.managerAgentId;
+    const agentId = str(ctx.options, "--agent") ?? (manager && state.agents.some((agent) => agent.id === manager) ? manager : state.agents[0]!.id);
     if (!ctx.json) ctx.err(c.dim(T.planning(agentId)));
     const drafts = await ctx.service!.planTasks(goal, agentId);
     const create = has(ctx.options, "--yes");
