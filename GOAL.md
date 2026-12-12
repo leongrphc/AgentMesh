@@ -137,7 +137,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 - [x] 69. CHANGELOG: faz 2k (kenar çubuğu kök, sonraki adım i18n, iptal/kesilmiş ipucu, `status --json blocked`).
 - [x] 70. Masaüstü: iptal edilmiş / yarıda kesilmiş görevin "Ne yapmalı" notu (sınıflanmış hata yoksa) — yeniden sırala + devret odağı; i18n; smoke.
-- [ ] 71. Masaüstü: Bağımlılık haritası (dag-view) düğümünde engelli görev için kök vurgusu ya da kenar rengi; saf fonksiyon testi.
+- [x] 71. Masaüstü: Bağımlılık haritası (dag-view) düğümünde engelli görev için kök vurgusu ya da kenar rengi; saf fonksiyon testi.
 - [ ] 72. README (tr/en): engel kökü / bekleyen bağımlılık özellikleri (masaüstü + CLI) kısa paragraf.
 - [ ] 73. Test: desktop/i18n.ts TR/EN sözlük denetimi (anahtarlar eşit, EN'de Türkçe harf yok, boş yok) — messages-dict testinin masaüstü eşi.
 
@@ -148,6 +148,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 07:53 — #71 harita: kök düğüm kalın kırmızı + "kök", engelleyen kenarlar kesikli (desktop/dag-model.ts testli). Bulunan hata: düğüm renkleri artık olmayan CSS değişkenlerine bakıyordu (--b2/--a/--bd…), --st-* ile düzeltildi. Smoke dist/desktop-dag-blocked.png (denetlendi); 273/273, smoke yeşil.
 
 - 2026-12-12 07:50 — #70 iptal/kesilmiş görevde "Ne yapmalı" notu + devret odağı (i18n); bu durumlarda sonraki adım cümlesi kısa (artık "Hatayı okuyun" demiyor); smoke iptal fikstürüyle; 271/271, smoke yeşil. Not: başlıktaki "Yeniden sıraya al" düğmesi hâlâ yalnız Türkçe.
 
@@ -265,7 +267,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T07:47:59+03:00
+Heartbeat: 2026-12-12T07:51:08+03:00
 
 ## Durum
 
