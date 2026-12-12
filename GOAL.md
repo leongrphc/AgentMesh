@@ -172,7 +172,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur sınırı 3 → yedek ajan → kullanıcı; projeye uygulama kullanıcıda (Full Mode açıksa otomatik). PR #1'e push serbest (kullanıcı onayladı).
 
-- [ ] 91. Bütçe: yönetici incelemelerinin süresi/token/maliyeti kayda girsin (şu an bütçe korumasına sayılmıyor); görev kullanımına "yönetici" olarak eklensin + test.
+- [x] 91. Bütçe: yönetici incelemelerinin süresi/token/maliyeti kayda girsin (şu an bütçe korumasına sayılmıyor); görev kullanımına "yönetici" olarak eklensin + test.
 - [ ] 92. `agentmesh goal "<hedef>" --manager <ajan> [--workers a,b] [--escalate x]`: yönetici planlar, görevleri ekler, yönetici moduyla çalıştırır, sonunda özet; tamamen otonom tek komut + test (sahte ajan).
 - [ ] 93. Masaüstü: "Hedefi planlat" dialogunda yönetici modu açıkken "Planı kabul et ve yöneticiye bırak" tek adım; plan dialogu yönetici ajanı planlayıcı olarak önersin.
 - [ ] 94. Yönetici final kontrolü: tüm görevler kabul edilince yönetici bütün diff'e bakar; eksik varsa en fazla N ek görev açar (ayar), yoksa "bitti" raporu (Markdown) yazar; test.
@@ -189,6 +189,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 11:08 — #91 yönetici incelemesinin süre/token/maliyeti görev toplamına ve bütçe korumasına giriyor (role: manager; çalıştırma sayısı artmıyor); 2 test.
 
 - 2026-12-12 11:05 — Faz 3 açıldı (91–99). Önceki: yönetici modu, gerçek ajan denemesi (Codex çalışan, Claude yönetici; 2 görev, 0 müdahale, 16/16 test), denemeden çıkan 4 düzeltme. Kullanıcı saat 15:50 sonuna kadar kesintisiz geliştirme istedi.
 
@@ -365,7 +367,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T11:05:40+03:00
+Heartbeat: 2026-12-12T11:08:46+03:00
 
 ## Durum
 
