@@ -32,6 +32,8 @@ nothing here has been released yet (version `0.1.0`).
 - `agentmesh task show` explains failed tasks: missing CLI, login, quota/rate limit, timeout or network, with the provider's login command.
 
 ### Desktop
+- A cancelled or interrupted task gets a "What to do" note with the hand-off action; its next-step line no longer asks to read an error it does not have.
+- The dependency map highlights the root cause of blocked work (heavier red frame, "root" label) and draws the edges that hold tasks back dashed. Its node colors were broken (they pointed at CSS variables that no longer existed) and are fixed.
 - A blocked task's row in the sidebar names its root (`⊘ <title>`) instead of counting dependencies.
 - The next-step line and the dependency notes follow the UI language.
 - Dependencies and dependents in the task properties panel are buttons that jump to that task.
@@ -58,11 +60,15 @@ nothing here has been released yet (version `0.1.0`).
 - `npm run build:cli` bundles the CLI to `dist/cli.mjs` (also on `npm pack`); `bin/agentmesh.mjs` uses it when tsx is not installed.
 - `npm run desktop:smoke` also runs the welcome smoke: recent projects (a missing folder is marked and removed) and a local fixture task failing on a usage limit, checking the "What to do" note and its hand-off action; screenshots `dist/desktop-welcome-recent.png`, `dist/desktop-error-advice.png` and its light-theme twin `dist/desktop-error-advice-light.png`; it also requeues the failed task from the error filter and the palette.
 - A test guards the CLI dictionaries: English texts carry no Turkish letters, no text is empty, both languages have the same keys.
+- A test guards the desktop dictionary the same way (English without Turkish letters except the language name, matching `{placeholders}`).
+- The welcome smoke also walks blocked, waiting and cancelled fixture tasks (notes, "Go to task", property links, sidebar root) and saves the dependency map with a blocked chain as `dist/desktop-dag-blocked.png`.
 - GitHub Actions CI on Windows and Ubuntu: typecheck, tests and the mock demo (no real providers, no Electron download).
 
 ### Docs
 - README documents the `--json` error contract and exit codes.
 - `docs/architecture.md` lists the actions the CLI and the desktop app share through `DesktopService`, and the `--json` error contract.
+- `docs/architecture.md` also lists the pure core helpers both sides call (`provider-errors`, `budget`, `task-deps`).
+- README features: why a task waits and what blocks it.
 - `docs/cli.md` troubleshooting table: project lock, missing repository, login, limits, missing CLI, timeouts, PATH, completion, language.
 
 ## Phase 1 (until 2026-12-12)
