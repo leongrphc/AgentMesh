@@ -189,7 +189,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 - [x] 102. Yönetici çağrısı zaman aşımı/hatası: bir kez yeniden dene, sonra "karar sizde"; test.
 - [x] 103. `agentmesh usage` ve masaüstü kullanım: yönetici maliyetini ayrı göster (managerReviews); test.
 - [x] 104. `agentmesh watch`: yönetici modu satırı (yönetici kim, şu an neyi inceliyor), son yönetici notları; test.
-- [ ] 105. Araç çubuğunda yönetici modu çipi ("Yönetici: @claude"), tıklayınca proje ayarları; smoke.
+- [x] 105. Araç çubuğunda yönetici modu çipi ("Yönetici: @claude"), tıklayınca proje ayarları; smoke.
 - [ ] 106. docs/manager-mode.md: kullanıcı rehberi (akış, ayarlar, model seçimi önerisi, maliyet, sınırlar); README bağlantısı.
 - [ ] 107. CHANGELOG faz 3b.
 
@@ -200,6 +200,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 11:50 — #105 araç çubuğunda "Yönetici @ajan" çipi (ajan merkezini açar); smoke fikstürü yönetici modunda, çip tr/en denetleniyor; görüntü denetlendi; 304/304.
 
 - 2026-12-12 11:46 — #104 watch yönetici modu satırı; yönetici kararları etkinlik/log/watch'ta açık metin (kim, ne, geri bildirim); test; 304/304.
 
@@ -402,7 +404,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T11:46:34+03:00
+Heartbeat: 2026-12-12T11:50:04+03:00
 
 ## Durum
 
