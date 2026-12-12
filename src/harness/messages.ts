@@ -73,7 +73,8 @@ const tr = {
   retryFailedNoId: "--failed görev kimliği almaz: agentmesh task retry --failed",
   agentRequired: "Ajan gerekli: agentmesh task assign <id> <ajan>",
   deleted: (id: string) => `${id} silindi.`,
-  unknownTaskSub: (sub: string) => `Bilinmeyen görev komutu: ${sub} (add, list, show, edit, retry, assign, rm)`,
+  unknownTaskSub: (sub: string) => `Bilinmeyen görev komutu: ${sub} (add, list, show, edit, retry, assign, cancel, rm)`,
+  cancelled: (id: string) => `${id} iptal edildi (yeniden başlatmak için: agentmesh task retry)`,
   messageOrFile: "-m ve --file birlikte kullanılamaz",
   fileNotFound: (path: string) => `Dosya bulunamadı: ${path}`,
   fileEmpty: (path: string) => `Dosya boş: ${path}`,
@@ -189,6 +190,7 @@ ${c.bold("Görevler")}
   task show <id>                Görev ayrıntısı, rapor ve hata
   task retry <id>|--failed      Başarısız/iptal görevi (ya da tüm başarısız/engellenmişleri) yeniden sıraya al
   task assign <id> <ajan>       Görevi başka ajana devret (aynı worktree'de sürer)
+  task cancel <id>              Sıradaki ya da çalışan görevi iptal et
   task rm <id>                  Görevi sil
   plan <hedef>                  Ajanın hedefi görevlere bölmesini iste  [-a ajan] [--yes: görevleri ekle]
   export [-o plan.json]         Görev listesini JSON olarak dışa aktar (durum ve raporlar hariç)
@@ -289,6 +291,7 @@ const en: Messages = {
       case "missing_cli": return `${name} CLI was not found. Install it or add it to PATH, then: agentmesh agents check`;
       case "auth": return `${name} is not logged in or the session expired. Log in from a terminal${advice.command ? `: ${advice.command.replace("(sonra /login)", "(then /login)")}` : ""}, then retry the task.`;
       case "quota": return `${name} hit its usage or rate limit. Retry once the limit resets, or hand the task to another agent: agentmesh task assign <id> <agent>`;
+      case "model": return `${name} cannot use this model (not on the account, or a wrong name). Hand the task to another agent: agentmesh task assign <id> <agent>, or pick a model for new tasks with --model.`;
       case "timeout": return "The task ran past its time limit. Split it into smaller tasks or raise the timeout in the project settings, then retry.";
       case "network": return `${name} could not reach its provider. Check the internet, proxy or local bridge settings and retry.`;
     }
@@ -299,7 +302,8 @@ const en: Messages = {
   retryFailedNoId: "--failed takes no task id: agentmesh task retry --failed",
   agentRequired: "Agent required: agentmesh task assign <id> <agent>",
   deleted: (id) => `${id} deleted.`,
-  unknownTaskSub: (sub) => `Unknown task command: ${sub} (add, list, show, edit, retry, assign, rm)`,
+  unknownTaskSub: (sub) => `Unknown task command: ${sub} (add, list, show, edit, retry, assign, cancel, rm)`,
+  cancelled: (id) => `${id} cancelled (to restart it: agentmesh task retry)`,
   messageOrFile: "-m and --file cannot be used together",
   fileNotFound: (path) => `File not found: ${path}`,
   fileEmpty: (path) => `File is empty: ${path}`,
@@ -415,6 +419,7 @@ ${c.bold("Tasks")}
   task show <id>                Task details, report and error
   task retry <id>|--failed      Queue a failed/cancelled task (or every failed/blocked one) again
   task assign <id> <agent>      Hand the task to another agent (continues in the same worktree)
+  task cancel <id>              Cancel a queued or running task
   task rm <id>                  Delete the task
   plan <goal>                   Ask an agent to split the goal into tasks  [-a agent] [--yes: add the tasks]
   export [-o plan.json]         Export the task list as JSON (no status or reports)

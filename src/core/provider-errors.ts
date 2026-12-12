@@ -5,7 +5,7 @@
  * Unknown errors return undefined: no hint is better than a wrong one.
  */
 
-export type ProviderErrorKind = "missing_cli" | "auth" | "quota" | "timeout" | "network";
+export type ProviderErrorKind = "missing_cli" | "auth" | "quota" | "model" | "timeout" | "network";
 
 export interface ProviderErrorHint {
   kind: ProviderErrorKind;
@@ -20,6 +20,7 @@ const PATTERNS: Array<[ProviderErrorKind, RegExp]> = [
   ["missing_cli", /\bspawn\s+\S+\s+ENOENT\b|command not found|is not recognized as (?:an internal or external command|the name of a cmdlet)|CLI açılamadı|CLI bulunamadı|kurulumunu ve PATH/i],
   ["auth", /not logged in|please (?:log ?in|login|sign in|run \/login)|login required|log in again|unauthori[sz]ed|invalid (?:api[ _-]?key|x-api-key|token)|authentication (?:failed|required|error)|no authentication information|not authenticated|ProviderAuthError|(?:oauth |access )?token (?:has )?expired|(?:status|code|http|error)\D{0,8}40[13]\b|requiresOpenaiAuth|giriş yapılmamış|giriş gerekli|oturum açılmamış/i],
   ["quota", /rate[ _-]?limit(?:ed|_error)?(?![a-z])|too many requests|(?:status|code|http|error)\D{0,8}(?:429|529)\b|\[429\]|quota (?:exceeded|exhausted|reached)|exceeded (?:your |the )?(?:current )?(?:quota|premium request|usage)|insufficient_quota|RESOURCE_EXHAUSTED|usage limit|hit your (?:usage )?limit|credit balance|(?:limit|cap) (?:reached|exceeded)|overloaded|kota(?:sı)? (?:doldu|aşıldı|sınırı)|limit(?:e|i)? (?:doldu|aşıldı)/i],
+  ["model", /model\b[^.\n]{0,40}\b(?:is not supported|not supported|not found|does not exist|is not available|unavailable)|unknown model|invalid model|model_not_found|unsupported model|model metadata .* not found/i],
   ["timeout", /timed out|\btimeout\b|zaman aşım|süresi doldu/i],
   ["network", /ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|EHOSTUNREACH|socket hang up|fetch failed|error sending request|stream disconnected|network (?:error|is unreachable)|getaddrinfo|os error 10061|connection (?:refused|reset|closed)|bağlantı (?:reddedildi|koptu|kurulamadı)/i],
 ];
@@ -53,6 +54,7 @@ export function classifyProviderError(error: string | undefined, provider?: stri
       return { kind, hint: `${name} oturumu yok ya da süresi dolmuş. Terminalde giriş yapın${command ? `: ${command}` : ""}, sonra görevi yeniden deneyin.`, ...(command ? { command } : {}) };
     }
     case "quota": return { kind, hint: `${name} kullanım limitine ya da hız sınırına takıldı. Limit sıfırlanınca yeniden deneyin ya da görevi başka bir ajana devredin.` };
+    case "model": return { kind, hint: `${name} bu modeli kullanamıyor (hesapta yok ya da adı yanlış). Görevi başka bir ajana devredin ya da Ajanlar'dan modeli değiştirip yeni görev açın.` };
     case "timeout": return { kind, hint: "Görev süre sınırını aştı. Görevi küçük parçalara bölün ya da proje ayarlarından zaman aşımını artırın, sonra yeniden deneyin." };
     case "network": return { kind, hint: `${name} sağlayıcıya ulaşamadı. İnternet, proxy ya da yerel köprü ayarını kontrol edip yeniden deneyin.` };
   }

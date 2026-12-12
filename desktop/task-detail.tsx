@@ -140,7 +140,7 @@ export function TaskDetail({ task, state, api, onOpenAgents, onSelectTask, local
     {advice && <div className="note warn error-advice" role="note">
       <b>{t(locale, "advice.title")}</b><p>{adviceText}</p>
       {(() => {
-        if (advice.kind === "quota" && canHandOff) return <button type="button" className="small" onClick={focusHandOff}>{t(locale, "advice.handoff")}</button>;
+        if ((advice.kind === "quota" || advice.kind === "model") && canHandOff) return <button type="button" className="small" onClick={focusHandOff}>{t(locale, "advice.handoff")}</button>;
         if (!onOpenAgents) return null;
         return <button type="button" className="small" onClick={onOpenAgents}>{t(locale, advice.kind === "timeout" ? "advice.setTimeout" : "advice.openAgents")}</button>;
       })()}
