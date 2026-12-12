@@ -121,7 +121,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 - [x] 59. CHANGELOG: faz 2i (ortak bütçe fonksiyonu, Engelleyen/bekleyen notları, status kök neden ipucu).
 - [x] 60. Masaüstü görev özellikleri panelinde bağımlılık ve "Bekleyenler" satırları tıklanabilir (göreve gider; klavyeyle de); smoke.
-- [ ] 61. Masaüstü `nextStep`: bağımlılık bekleyen sıradaki görev için "Hazır" yerine "Bağımlılıkları bekliyor" cümlesi (waitingOn) + saf fonksiyon testi.
+- [x] 61. Masaüstü `nextStep`: bağımlılık bekleyen sıradaki görev için "Hazır" yerine "Bağımlılıkları bekliyor" cümlesi (waitingOn) + saf fonksiyon testi.
 - [ ] 62. CLI `tasks` metin çıktısı: engellenmiş satırda kök neden (`⊘ model`) kısa notu; test.
 - [ ] 63. docs/architecture.md: src/core/task-deps.ts ve src/core/budget.ts ortak çekirdek yardımcıları.
 
@@ -133,7 +133,9 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
-- 2026-12-12 07:38 — #60 özellik panelinde Bağımlılık/Bekleyenler satırları düğme (göreve gider, aria-label durumlu); smoke iki yönü deniyor; görüntü denetlendi (koyu); 267/267, smoke yeşil.
+- 2026-12-12 07:35 — #61 nextStep desktop/next-step.ts'e taşındı: bağımlılık bekleyen sıradaki görev "Bağımlılıklarını bekliyor", engellenmiş görev artık "Hatayı okuyun" demiyor; testli; 269/269, smoke yeşil.
+
+- 2026-12-12 07:32 — #60 özellik panelinde Bağımlılık/Bekleyenler satırları düğme (göreve gider, aria-label durumlu); smoke iki yönü deniyor; görüntü denetlendi (koyu); 267/267, smoke yeşil.
 
 - 2026-12-12 07:31 — #59 CHANGELOG faz 2i.
 
@@ -227,7 +229,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T07:30:03+03:00
+Heartbeat: 2026-12-12T07:32:52+03:00
 
 ## Durum
 
