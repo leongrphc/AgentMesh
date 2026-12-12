@@ -362,10 +362,10 @@ function App() {
       {agentCenter && <AgentCenter locale={locale} state={state} api={api} onOpenStorage={() => setStorageOpen(true)} onClose={() => setAgentCenter(false)} />}
       {integrationOpen && <IntegrationPanel state={state} api={api} locale={locale}
         onChanged={async () => setState(await api.state())} onClose={() => setIntegrationOpen(false)} />}
-      {storageOpen && <StoragePanel state={state} api={api}
+      {storageOpen && <StoragePanel locale={locale} state={state} api={api}
         onChanged={async () => setState(await api.state())} onClose={() => setStorageOpen(false)} />}
       {dagOpen && <DagView state={state} selectedId={task?.id} onSelect={select} onClose={() => setDagOpen(false)} locale={locale} />}
-      {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
+      {helpOpen && <ShortcutHelp locale={locale} onClose={() => setHelpOpen(false)} />}
       {prefsOpen && <PreferencesDialog prefs={prefs} onChange={updatePrefs} onClose={() => setPrefsOpen(false)} />}
       {paletteMode && <CommandPalette state={state} api={api} taskId={task?.id} initialMode={paletteMode} locale={locale}
         onClose={() => setPaletteMode(undefined)}
@@ -406,7 +406,7 @@ function App() {
           { id: "toggle-panel", label: t(locale, "cmd.toggle-panel"), shortcut: shortcutKeys("terminal"), run: () => { setView("code"); setTerminal((v) => !v); } },
           { id: "shortcuts", label: t(locale, "cmd.shortcuts"), shortcut: shortcutKeys("help"), run: () => setHelpOpen(true) },
         ]} />}
-      {searchOpen && task && <SearchPanel api={api} taskId={task.id} onClose={() => setSearchOpen(false)}
+      {searchOpen && task && <SearchPanel locale={locale} api={api} taskId={task.id} onClose={() => setSearchOpen(false)}
         onOpenMatch={(path, line, column) => { setView("code"); setOpenTarget({ taskId: task.id, path, line, column, seq: (openTarget?.seq ?? 0) + 1 }); }} />}
     </Suspense>
   </div>;

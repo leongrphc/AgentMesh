@@ -3,6 +3,7 @@ import type { IntegrationCommit } from "../src/core/worktrees.js";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
 import type { LocalePreference } from "./preferences.js";
 import { buildPrSummary } from "./pr-summary.js";
+import { t } from "./i18n.js";
 import "./styles/dialogs.css";
 
 export function IntegrationPanel({ state, api, locale, onChanged, onClose }: {
@@ -36,7 +37,7 @@ export function IntegrationPanel({ state, api, locale, onChanged, onClose }: {
   const markdown = useMemo(() => buildPrSummary(state, history, locale), [state, history, locale]);
 
   async function revert(commit: IntegrationCommit) {
-    if (!window.confirm(`"${commit.shortHash}" entegrasyon commit'i güvenli revert ile geri alınsın mı?\n\nKullanıcı dalınız değişmez; yalnızca entegrasyon dalına ters commit eklenir.`)) return;
+    if (!window.confirm(t(locale, "integ.revertConfirm").replace("{hash}", commit.shortHash))) return;
     setBusyHash(commit.hash);
     setError("");
     try {
@@ -63,27 +64,27 @@ export function IntegrationPanel({ state, api, locale, onChanged, onClose }: {
   return <dialog className="review-dialog ops-dialog" ref={dialog} aria-labelledby="ops-integration-title" onCancel={onClose}>
     <header className="review-header">
       <div>
-        <div className="eyebrow">Entegrasyon ve rapor</div>
-        <h2 id="ops-integration-title">Entegrasyon geçmişi ve PR özeti</h2>
+        <div className="eyebrow">{t(locale, "integ.eyebrow")}</div>
+        <h2 id="ops-integration-title">{t(locale, "integ.title")}</h2>
       </div>
       <div className="dialog-close-wrap">
         <kbd className="esc-hint" aria-hidden>ESC</kbd>
-        <button className="icon-button" aria-label="Entegrasyon penceresini kapat" onClick={onClose}>×</button>
+        <button className="icon-button" aria-label={t(locale, "integ.close")} onClick={onClose}>×</button>
       </div>
     </header>
     <div className="review-content">
       <div className="ops-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "history"} onClick={() => setTab("history")}>
-          Entegrasyon geçmişi ({history.length})
+          {t(locale, "integ.history").replace("{n}", String(history.length))}
         </button>
         <button type="button" role="tab" aria-selected={tab === "pr"} onClick={() => setTab("pr")}>
-          PR / Changelog özeti
+          {t(locale, "integ.pr")}
         </button>
       </div>
       {error && <p className="file-error" role="alert">{error}</p>}
 
       {tab === "history" && (
-        loading ? <p className="empty">Geçmiş okunuyor…</p> :
+        loading ? <p className="empty">{t(locale, "integ.loading")}</p> :
         history.length ? <ul className="ops-list">
           {history.map((item) => <li key={item.hash} className="ops-row">
             <div className="ops-row-main">
@@ -91,32 +92,32 @@ export function IntegrationPanel({ state, api, locale, onChanged, onClose }: {
                 <code>{item.shortHash}</code>
                 {item.taskId && <span className="agent-token">{item.taskId}</span>}
                 <span className={`status ${item.pending ? "pending_review" : "completed"}`}>
-                  {item.pending ? "Uygulanmayı bekliyor" : "Dalda mevcut"}
+                  {t(locale, item.pending ? "integ.pending" : "integ.onBranch")}
                 </span>
-                <small>{new Date(item.date).toLocaleString("tr-TR")}</small>
+                <small>{new Date(item.date).toLocaleString(locale === "en" ? "en-US" : "tr-TR")}</small>
               </div>
               <strong>{item.subject}</strong>
             </div>
             <button type="button" className="small"
               disabled={state.busy || !!busyHash || state.demo || item.subject.startsWith("Revert ")}
               onClick={() => void revert(item)}>
-              {busyHash === item.hash ? "Geri alınıyor…" : "Geri al"}
+              {t(locale, busyHash === item.hash ? "integ.reverting" : "integ.revert")}
             </button>
           </li>)}
-        </ul> : <div className="empty"><b>Entegrasyon commit&apos;i yok.</b><p>{state.demo ? "Demo modunda Git entegrasyon geçmişi oluşmaz." : "Görevleri onayladığınızda commit geçmişi burada listelenir."}</p></div>
+        </ul> : <div className="empty"><b>{t(locale, "integ.none")}</b><p>{t(locale, state.demo ? "integ.noneDemo" : "integ.noneHint")}</p></div>
       )}
 
       {tab === "pr" && <div className="pr-wrap">
-        <textarea className="pr-preview" rows={16} readOnly aria-label="PR Markdown özeti" value={markdown} />
+        <textarea className="pr-preview" rows={16} readOnly aria-label={t(locale, "integ.prAria")} value={markdown} />
       </div>}
     </div>
     <footer className="review-actions">
-      <button type="button" disabled={loading || !!busyHash} onClick={() => void refresh()}>Yenile</button>
+      <button type="button" disabled={loading || !!busyHash} onClick={() => void refresh()}>{t(locale, "integ.refresh")}</button>
       <span className="review-actions-spacer" />
       {tab === "pr" && <button type="button" className="primary" onClick={() => void copyMarkdown()}>
-        {copied ? "Kopyalandı ✓" : "Panoya kopyala"}
+        {t(locale, copied ? "integ.copied" : "integ.copy")}
       </button>}
-      <button type="button" onClick={onClose}>Kapat</button>
+      <button type="button" onClick={onClose}>{t(locale, "storage.closeButton")}</button>
     </footer>
   </dialog>;
 }

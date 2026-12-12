@@ -207,6 +207,10 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
       { name: 'agent center', open: () => document.querySelector('[data-testid=agent-center]').click(), selector: 'dialog[aria-labelledby=agent-center-title][open]' },
       { name: 'plan', open: () => document.querySelector('[data-testid=plan-tasks]').click(), selector: 'dialog[aria-labelledby=plan-title][open]' },
       { name: 'presets', open: () => document.querySelector('[data-testid=workflow-presets]').click(), selector: 'dialog[aria-labelledby=preset-title][open]' },
+      { name: 'storage', open: () => document.querySelector('.sidebar-foot .icon-button').click(), selector: 'dialog[aria-labelledby=storage-title][open]' },
+      { name: 'integration', open: () => [...document.querySelectorAll('.nav-item')].find(e => e.textContent.includes('Integration')).click(), selector: 'dialog[aria-labelledby=ops-integration-title][open]' },
+      { name: 'search', open: () => document.querySelector('[data-testid=worktree-search]').click(), selector: 'dialog[aria-labelledby=search-title][open]' },
+      { name: 'shortcuts', open: () => { document.activeElement?.blur?.(); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true })); }, selector: 'dialog[aria-labelledby=shortcut-title][open]' },
     ];
     for (const item of dialogs) {
       await item.open();
