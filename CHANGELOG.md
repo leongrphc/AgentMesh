@@ -5,6 +5,16 @@ locally (unsigned Windows installer) and not published anywhere.
 
 ## Unreleased
 
+- A dirty repository stops a run or `agentmesh goal` before anything starts, with one error saying what to do
+  (commit or stash); before, every task failed one by one and `goal` had already paid for a plan.
+- The count of approved commits waiting on the integration branch no longer includes merge commits.
+- README: manager-mode conflict hand-off and the dirty-repository stop (written by Codex, accepted by the Claude
+  manager in a manager-mode run on this repository).
+
+## 0.2.0 — 2026-12-12
+
+Later the same day (PR #2):
+
 - Manager mode: a result that conflicts with already accepted work goes back to its worker with the conflicting
   files (the accepted work merged in); once resolved it is reviewed and accepted like any other. Two tries, then
   it is left to you as before.
@@ -12,8 +22,6 @@ locally (unsigned Windows installer) and not published anywhere.
   escalation agent; the note says to fix the environment.
 - Project settings warn when a manager is chosen without an escalation agent. This change was written by Codex
   and accepted by the Claude manager, running AgentMesh on its own repository.
-
-## 0.2.0 — 2026-12-12
 
 Merged into `main` from `rework/usable-ide` (PR #1): the reworked desktop IDE, the `agentmesh` CLI harness and
 manager mode.

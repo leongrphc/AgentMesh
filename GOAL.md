@@ -237,7 +237,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 - [x] 132. Ajan çalışmadan düşen görev yedek ajana devredilmiyor (PR #2).
 - [x] 133. Bekleyen entegrasyon sayısı birleştirme commit'lerini saymıyor ("2 commit" yanlış alarmı).
 - [x] 134. Kirli depo: run/goal hiçbir şey başlamadan tek açık hatayla duruyor; goal plana model harcamıyor.
-- [ ] 135. README yönetici modu bölümüne 131/134 (yönetici modunda gerçek ajanlarla yazdırılıyor).
+- [x] 135. README yönetici modu bölümüne 131/134 (yönetici modunda gerçek ajanlarla yazdırılıyor).
 
 ## Açık sorular
 
