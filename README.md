@@ -34,6 +34,7 @@ Her görev kendi **Git dalında ve worktree’sinde** yürür. Bağımsız göre
 - **İnceleme ve birleştirme:** Diff, SHA-256 içerik özeti, test sonuçları ve birleştirme akışı üzerinden değişiklikleri denetleyin.
 - **Ortak proje bağlamı:** Görev sonuçları, kararlar ve ajanlar arası mesajlar sonraki görevlere aktarılır.
 - **Görev devri:** Durdurulmuş veya başarısız görevi başka ajana verin; yeni ajan aynı worktree’de kalan değişikliklerden devam etsin.
+- **Neden bekliyor, ne engelliyor:** Engellenmiş görev, zinciri izleyerek asıl başarısız görevi gösterir ("Engelleyen", kenar çubuğunda `⊘`, haritada kök vurgusu); sıradaki görev hangi bağımlılıkları beklediğini söyler. Her birinden tek tıkla o göreve gidilir. CLI aynı bilgiyi `task show`, `tasks` ve `status` ipucunda verir.
 - **IDE araçları:** Dosya gezgini, Monaco editörü, terminal, ajan akışı, etkinlik paneli ve görev denetçisi.
 - **Yerel kayıt:** Görevler, olaylar ve proje bağlamı SQLite günlüğünde saklanır.
 - **İsteğe bağlı Full Mode:** Desteklenen izinleri ve değişiklik onaylarını otomatikleştirin.
@@ -168,6 +169,7 @@ Each task runs in its own **Git branch and worktree**. Independent tasks run in 
 - **Review and merging:** Inspect diffs, SHA-256 content digests, test results, and merge outcomes.
 - **Shared project context:** Pass task results, decisions, and messages to subsequent tasks.
 - **Task handoff:** Reassign a stopped or failed task; the next agent continues from the changes in the same worktree.
+- **Why it waits, what blocks it:** A blocked task follows the chain to the task that actually failed ("Blocked by", `⊘` in the sidebar, the root highlighted on the dependency map); a queued task lists the dependencies it waits on. Each one is a click away. The CLI shows the same in `task show`, `tasks` and the `status` hint.
 - **IDE tools:** File explorer, Monaco editor, terminal, agent stream, activity panel, and task inspector.
 - **Local persistence:** Tasks, events, and project context are stored in a SQLite journal.
 - **Optional Full Mode:** Automate supported permission requests and change approvals.
