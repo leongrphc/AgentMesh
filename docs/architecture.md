@@ -82,6 +82,25 @@ böylece CLI ve masaüstü aynı şeyi söyler:
 
 Tablo görünümü (`src/harness/usage.ts`) ve metinler arayüzde kalır; yeni türetilmiş bilgi eklerken önce çekirdeğe koyun.
 
+### Arayüz dili (tr / en)
+
+İki arayüzün dil katmanı ayrıdır ama aynı kurallara uyar:
+
+- **Masaüstü:** her görünür metin, `title` ve `aria-label` `desktop/i18n.ts` sözlüğündedir (`TR` ve onun anahtarlarıyla
+  tiplenmiş `EN`). Bileşen `locale` prop'u alır ve `t(locale, "alan.anahtar")` çağırır; anahtarlar alana göre önekli
+  (`side.*`, `props.*`, `cmd.*`, `banner.*`, `task.<durum>` …). Değişken parça `{n}`, `{title}` gibi yer tutucuyla yazılır
+  ve `.replace()` ile doldurulur; tarih/saat `locale === "en" ? "en-US" : "tr-TR"`.
+- **Olay satırları:** journal metin değil olay saklar. Ana süreç (`src/desktop/event-text.ts`) alan olayları için Türkçe
+  `text` yanında İngilizce `textEn` üretir; renderer `activityText(event, locale)` ile seçer. Ajan çıktı satırları
+  sağlayıcıdan geldiği için tek dildedir.
+- **CLI:** `src/harness/messages.ts` (`--lang`, `AGENTMESH_LANG`, sistem dili); ayrıntı [cli.md](cli.md).
+- **Koruma:** `tests/desktop-i18n-dict.test.ts` ve `tests/preferences-i18n.test.ts` (anahtarlar eşit, boş yok, EN'de Türkçe
+  harf yok, yer tutucular eşleşir), `tests/event-text-i18n.test.ts` (her olay etiketinin İngilizce eşi), `tests/messages-dict.test.ts`
+  (CLI). `npm run desktop:smoke` dili tercihlerden İngilizceye çevirip kenar çubuğu, araç çubuğu, görev başlığı, şeritler,
+  ayrıntı ve özelliklerde Türkçe harf arar (`dist/desktop-task-en.png`).
+
+Yeni metin eklerken: anahtarı iki sözlüğe birlikte ekleyin; testler eksik ya da Türkçe kalmış İngilizceyi yakalar.
+
 ## Neden Electron?
 
 Windows'ta Codex/OpenCode CLI süreçlerini çalıştırmak, PTY sunmak, Node SDK'larını kullanmak ve Monaco editörü sunmak doğal bir eşleşme. Electron main process arka plan servisinden ayrılır; renderer'a doğrudan shell veya API anahtarı erişimi verilmez. Tauri gelecekte alternatif olarak değerlendirilebilir.
