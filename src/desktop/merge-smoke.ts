@@ -8,7 +8,6 @@ import { SqliteJournal } from "../core/sqlite-journal.js";
 import { Orchestrator } from "../core/orchestrator.js";
 import { WorktreeManager } from "../core/worktrees.js";
 import type { DesktopService } from "./service.js";
-import { saveShot } from "./smoke-shot.js";
 import { editorSmoke } from "./editor-smoke.js";
 
 /** Only invoked by the explicit desktop smoke flag, in that process's isolated fixture directory. */
