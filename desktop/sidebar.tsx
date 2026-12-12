@@ -98,6 +98,7 @@ export function Sidebar({ state, api, selected, pending, guard, act, onSelect, o
   const asking = (task: TaskRecord) => state.permissions.some((request) => request.taskId === task.id);
   const review = tasks.filter((task) => task.status === "pending_review").length;
   const attention = tasks.filter((task) => ["failed", "blocked", "needs_review"].includes(task.status)).length;
+  const retryable = tasks.filter((task) => task.status === "failed" || task.status === "blocked").length;
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -150,6 +151,10 @@ export function Sidebar({ state, api, selected, pending, guard, act, onSelect, o
         <div className="segmented" role="tablist" aria-label="Görev filtresi">
           {FILTERS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={filter === id} className={filter === id ? "on" : ""} onClick={() => setFilter(id)}>{label}</button>)}
         </div>
+      </div>}
+      {filter === "attention" && retryable > 0 && <div className="filter-action">
+        <button type="button" className="ghost small" data-testid="retry-failed" disabled={disabled}
+          onClick={() => act(() => api.retryFailed())}><Icon.Play />Başarısızları yeniden sıraya al ({retryable})</button>
       </div>}
       <div className="task-list">
         {!tasks.length && <div className="task-list-empty">

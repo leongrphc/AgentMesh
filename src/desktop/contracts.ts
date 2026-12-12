@@ -121,6 +121,7 @@ export interface DesktopAPI {
   start(): Promise<void>;
   cancel(taskId?: string): Promise<void>;
   retry(taskId: string): Promise<void>;
+  retryFailed(): Promise<string[]>;
   reassign(taskId: string, agentId: string): Promise<void>;
   requestChanges(taskId: string, feedback: string): Promise<void>;
   reviewFile(taskId: string, path: string): Promise<{ path: string; original: string | null; modified: string | null; skipped?: "binary" | "large" }>;

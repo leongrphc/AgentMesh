@@ -584,6 +584,7 @@ app.whenReady().then(async () => {
     if (typeof taskId !== "string") throw new Error("Geçersiz görev kimliği");
     service.retry(taskId);
   });
+  handle("mesh:retry-failed", () => service.retryFailed());
   handle("mesh:settings", (settings) => service.updateSettings(settings as import("../core/contracts.js").ProjectSettings));
   handle("mesh:plan", (goal, agentId) => {
     if (typeof goal !== "string" || typeof agentId !== "string") throw new Error("Geçersiz plan isteği");

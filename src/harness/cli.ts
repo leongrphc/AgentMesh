@@ -331,8 +331,7 @@ const COMMANDS: Record<string, Handler> = {
       case "retry": {
         if (has(ctx.options, "--failed")) {
           if (args[0]) throw new UsageError(T.retryFailedNoId);
-          const ids = service.state().snapshot.tasks.filter((item) => item.status === "failed" || item.status === "blocked").map((item) => item.id);
-          for (const id of ids) service.retry(id);
+          const ids = service.retryFailed();
           if (ctx.json) return emit(ctx, ids.map((id) => taskSummary(find(id))));
           ctx.out(ids.length ? `${c.green("✓")} ${T.requeuedMany(ids.length)} ${c.dim(ids.join(", "))}\n  ${c.dim("agentmesh run")}` : c.dim(T.noFailedTasks));
           return;

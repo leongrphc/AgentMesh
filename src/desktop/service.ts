@@ -315,6 +315,15 @@ export class DesktopService {
     this.engine!.retryTask(this.requireTask(taskId));
   }
 
+  /** Queues every failed or blocked task again (after a limit or login problem hit several); returns their ids. */
+  retryFailed(): string[] {
+    this.requireClosedTerminals();
+    if (this.running) throw new Error("Yeniden denemeden önce çalışmanın bitmesini bekleyin");
+    const ids = this.state().snapshot.tasks.filter((task) => task.status === "failed" || task.status === "blocked").map((task) => task.id);
+    for (const id of ids) this.engine!.retryTask(id);
+    return ids;
+  }
+
   private planAbort?: AbortController;
 
   /**

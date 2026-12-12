@@ -59,5 +59,23 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
   if (!result.includes("Ne yapmalı") || !result.includes("kullanım limitine")) throw new Error(`Kota ipucu beklenen metni göstermedi: ${result}`);
   await new Promise((done) => setTimeout(done, 250));
   await saveShot(window, resolve("dist", "desktop-error-advice.png"));
-  console.log("Ne yapmalı smoke başarılı: kota hatası sınıflandı, devret aksiyonu odağı taşıdı");
+  await window.webContents.executeJavaScript(`(async () => {
+    const wait = async (find, label) => {
+      for (let i = 0; i < 200; i++) { const value = await find(); if (value) return value; await new Promise(r => setTimeout(r, 50)); }
+      throw new Error('Yeniden sıraya alma smoke zaman aşımı: ' + label);
+    };
+    const tab = [...document.querySelectorAll('.segmented button')].find(e => e.textContent === 'Hata');
+    if (!tab) throw new Error('Hata filtresi bulunamadı');
+    tab.click();
+    await wait(() => document.querySelector('[data-testid=retry-failed]'), 'Hata filtresinde yeniden sıraya alma düğmesi');
+    document.activeElement?.blur?.();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+    const item = await wait(() => [...document.querySelectorAll('dialog.palette-dialog[open] .palette-item')]
+      .find(e => e.querySelector('strong')?.textContent === 'Başarısızları yeniden sıraya al'), 'palet komutu');
+    item.click();
+    await wait(async () => (await window.agentmesh.state()).snapshot.tasks.every(task => task.status === 'pending'), 'görev sırada');
+    await wait(() => !document.querySelector('[data-testid=retry-failed]'), 'düğme gizlendi');
+    [...document.querySelectorAll('.segmented button')].find(e => e.textContent === 'Tümü')?.click();
+  })()`);
+  console.log("Ne yapmalı smoke başarılı: kota hatası sınıflandı, devret aksiyonu odağı taşıdı, paletten yeniden sıraya alındı");
 }

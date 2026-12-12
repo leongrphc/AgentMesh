@@ -94,6 +94,7 @@ body.resizing, body.resizing * { cursor: row-resize !important; user-select: non
 .segmented button.on { color: var(--text); background: var(--bg-raised); box-shadow: 0 0 0 1px var(--line-strong), 0 1px 2px rgba(0, 0, 0, .25); }
 
 .task-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.filter-action { padding: 0 2px 6px; }
 .task-list-empty { display: grid; justify-items: start; gap: 6px; padding: 8px; color: var(--text-3); font-size: var(--fs-sm); }
 .task-group + .task-group { margin-top: 6px; }
 .group-head {

@@ -205,6 +205,7 @@ function App() {
   const contextPending = state.snapshot.contextConflicts.filter((conflict) => conflict.status === "pending").length;
   const task = tasks.find((item) => item.id === selected) ?? tasks[0];
   const ready = tasks.some((item) => item.status === "pending");
+  const failedCount = tasks.filter((item) => item.status === "failed" || item.status === "blocked").length;
   const select = (id: string) => { if (id === task?.id || canLeaveFile()) setSelected(id); };
   const start = () => {
     if (editorDirty) setError("Başlatmadan önce dosya değişikliklerini kaydedin veya dosyayı yeniden açın.");
@@ -374,6 +375,10 @@ function App() {
           { id: "plan", label: "Hedefi ajanlara planlat", disabled: state.busy || pending, run: () => setPlanning(true) },
           { id: "start", label: "Ajanları başlat", disabled: state.busy || !ready || pending || !!contextPending, run: start },
           { id: "stop", label: "Çalışan ajanları durdur", disabled: !state.busy || pending, run: () => void act(() => api.cancel()) },
+          { id: "retry-failed", label: "Başarısızları yeniden sıraya al", hint: `${failedCount} başarısız ya da engellenmiş görev`, disabled: !failedCount || state.busy || pending, run: () => void act(async () => {
+            const ids = await api.retryFailed();
+            setNotice(`${ids.length} görev yeniden sıraya alındı.`);
+          }) },
           { id: "review", label: "Seçili görevi incele", disabled: !task?.worktree || task.status === "running", run: () => { if (task) openReview(task.id); } },
           { id: "view-overview", label: "Görünüm: Genel", run: () => setView("overview") },
           { id: "view-code", label: "Görünüm: Kod ve terminal", run: () => setView("code") },
