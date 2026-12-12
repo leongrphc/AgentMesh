@@ -179,7 +179,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 - [x] 95. `task edit --model/--agent` başarısız/iptal görevde de çalışsın (çalışmayan görev); deneme sırasında eksikti + test.
 - [x] 96. Bildirimler UI diline uysun (inceleme bulgusu 5); yönetici olayları için bildirim ("yönetici karar veremedi", "iş bitti").
 - [x] 97. #88 ajan çıktı satırları textEn; #90 README dil paragrafı.
-- [ ] 98. Görev ayrıntısında yönetici geçmişi: her tur için karar + geri bildirim listesi (şu an yalnız son karar); CLI `task show`'da da.
+- [x] 98. Görev ayrıntısında yönetici geçmişi: her tur için karar + geri bildirim listesi (şu an yalnız son karar); CLI `task show`'da da.
 - [ ] 99. CHANGELOG + docs faz 3.
 
 ## Açık sorular
@@ -189,6 +189,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 11:33 — #98 yönetici geçmişi: her karar journal'da (task.manager.reviewed), görev ayrıntısında "Yönetici geçmişi" ve `task show`'da; test; 299/299, smoke yeşil.
 
 - 2026-12-12 11:28 — #96 bildirimler UI dilinde + yönetici bildirimleri (karar sizde, final rapor); #97 ajan çıktı etiketleri İngilizce (ajanın kendi metni değişmez), README dil maddesi; testli; smoke yeşil.
 
@@ -377,7 +379,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T11:28:11+03:00
+Heartbeat: 2026-12-12T11:33:17+03:00
 
 ## Durum
 
