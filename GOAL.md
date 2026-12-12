@@ -205,7 +205,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## Faz 3d backlog (2026-12-12 öğleden sonra)
 
 - [x] 114. Yönetici raporu kalıcı: journal olayı (manager.report.recorded), anlık görüntüde son rapor; masaüstü yeniden açılınca şerit, `agentmesh report` komutu (CLI'den başlatılan işin raporunu sonra masaüstünde/CLI'de görmek için); test.
-- [ ] 115. Gerçek deneme 3: daha zayıf çalışan modeli + zor görev; yöneticinin gerçekten düzeltme istediği yolu gerçek ortamda gözle; bulguları düzelt.
+- [x] 115. Gerçek deneme 3: daha zayıf çalışan modeli + zor görev; yöneticinin gerçekten düzeltme istediği yolu gerçek ortamda gözle; bulguları düzelt.
 - [x] 116. `agentmesh status` yönetici modu satırı + son rapor ipucu; test.
 - [x] 117. CHANGELOG faz 3d + README "Neler yeni" kısa özet.
 
@@ -223,6 +223,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 12:28 — #115 gerçek deneme 3 (cachekit, Codex gpt-5.6-luna): ilk koşu ayrıştırıcı hatası yüzünden kullanıcıya kaldı (düzeltildi); `agentmesh run` ile sürdürüldü: yönetici gerçek bir yeniden-giriş hatası buldu (onEvict içinden set kapasiteyi aşıyordu), satır numaralı geri bildirimle geri gönderdi, Codex düzeltti, testler geçti, yönetici kabul etti (1 tur), final rapor yazdı. 20/20 test ve davranış elle doğrulandı.
 
 - 2026-12-12 12:27 — #118 "Yöneticiye incelet" (palette + görev düğmesi) size bırakılmış görevleri de yeniden inceletir (managerReview); test; 311/311, smoke yeşil. Gerçek deneme 3 kritik hata buldu: yönetici kodlu ayrıntılı geri bildirim verince karar JSON'u iç içe parantez yüzünden okunamıyordu → görev boşuna kullanıcıya kalıyordu; dize-bilinçli JSON tarayıcıyla düzeltildi, gerçek yanıtla doğrulandı (karar: changes). Deneme 3 düzeltme turu gerçek ortamda sürüyor.
 
@@ -451,7 +453,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T12:27:39+03:00
+Heartbeat: 2026-12-12T12:28:01+03:00
 
 ## Durum
 
