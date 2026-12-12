@@ -176,6 +176,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 09:09 — Kullanıcı isteğiyle hedef kapatıldı (STATUS: DONE). #88 ve #90 açık kaldı; sonraki adımlar kullanıcının onayına bırakıldı.
+
 - 2026-12-12 09:00 — #87 bitti: editör + terminal i18n; İngilizce smoke 9 dialog + kod görünümünü denetliyor; masaüstünde Türkçe kalan yalnız şablonların Türkçe varsayılan verisi. 278/278, smoke yeşil. Oturum bağlam için burada temiz kapatıldı; sonraki çalıştırma #88'den sürer.
 
 - 2026-12-12 08:57 — #87g (2/3) ortak context paneli (çakışma kararları, sürüm geçmişi) ve mesajlar i18n; 278/278, smoke yeşil.
@@ -345,8 +347,8 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T09:00:58+03:00
+Heartbeat: 2026-12-12T09:09:25+03:00
 
 ## Durum
 
-STATUS: IN_PROGRESS
+STATUS: DONE
