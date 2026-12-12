@@ -161,6 +161,7 @@ test("review diffs return both sides of a changed file and refuse paths outside 
     assert.deepEqual(manager.fileVersions(repo, lease, "gone.txt").modified, null);
     assert.equal(manager.fileVersions(repo, lease, "image.bin").skipped, "binary");
     assert.throws(() => manager.fileVersions(repo, lease, "../outside.txt"), /Geçersiz dosya yolu/);
-    assert.throws(() => manager.fileVersions(repo, lease, "C:/Windows/win.ini"), /Geçersiz dosya yolu/);
+    // A drive path is only absolute on Windows; elsewhere it is an ordinary (missing) relative name.
+    if (process.platform === "win32") assert.throws(() => manager.fileVersions(repo, lease, "C:/Windows/win.ini"), /Geçersiz dosya yolu/);
   } finally { cleanup(); }
 });

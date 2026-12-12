@@ -47,7 +47,9 @@ function git(cwd: string, ...args: string[]): string {
 
 function exactRoot(path: string): string {
   const root = git(path, "rev-parse", "--show-toplevel").trim();
-  if (resolve(root).toLowerCase() !== resolve(path).toLowerCase()) {
+  // realpath.native expands Windows 8.3 short names (C:\Users\RUNNER~1) that git reports in long form.
+  const canonical = (value: string) => { try { return realpathSync.native(resolve(value)); } catch { return resolve(value); } };
+  if (canonical(root).toLowerCase() !== canonical(path).toLowerCase()) {
     throw new Error(`Depo kökü kullanılmalı: ${root}`);
   }
   return realpathSync(path);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join, parse } from "node:path";
+import { join, parse, sep } from "node:path";
 import { test } from "node:test";
 import { DesktopService } from "../src/desktop/service.js";
 import { commitWorkingChanges, folderConfig, hasUncommittedChanges, looksSecret, prepareRepository, readRecent, rememberRecent, resolveRepository, unsafeRepositoryRoot } from "../src/desktop/folder-project.js";
@@ -28,11 +28,13 @@ test("folder opening explains missing repositories and missing commits", () => {
 });
 
 test("folder config is stable per repository and starts with Claude and Codex agents and no tasks", () => {
-  const a = folderConfig("C:\\work\\Shop App");
-  assert.equal(a.projectId, folderConfig("C:\\work\\Shop App").projectId);
+  // Native separators, so basename() finds "Shop App" on Windows and Linux alike.
+  const work = join(sep, "work", "Shop App"), other = join(sep, "other", "Shop App");
+  const a = folderConfig(work);
+  assert.equal(a.projectId, folderConfig(work).projectId);
   assert.match(a.projectId, /^shop-app-[0-9a-f]{6}$/);
-  assert.notEqual(a.projectId, folderConfig("C:\\other\\Shop App").projectId);
-  const withProfiles = folderConfig("C:\\work\\Shop App", [{ name: "codex1", path: "C:\\p\\codex1" }, { name: "codex2", path: "C:\\p\\codex2" }]);
+  assert.notEqual(a.projectId, folderConfig(other).projectId);
+  const withProfiles = folderConfig(work, [{ name: "codex1", path: "C:\\p\\codex1" }, { name: "codex2", path: "C:\\p\\codex2" }]);
   assert.equal(withProfiles.agents.find((agent) => agent.provider === "codex")?.codexHome, "C:\\p\\codex1");
   assert.equal(withProfiles.agents.find((agent) => agent.provider === "claude")?.codexHome, undefined);
   assert.deepEqual(a.agents.map((agent) => [agent.id, agent.provider, agent.transport]), [["claude", "claude", undefined], ["codex", "codex", "app-server"]]);
