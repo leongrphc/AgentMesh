@@ -184,7 +184,35 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
   })()`) as string;
   await new Promise((done) => setTimeout(done, 250));
   await saveShot(window, resolve("dist", "desktop-task-en.png"));
+  // Dialogs in English: open each, look for Turkish UI text (user content excluded), close it.
+  const dialogLeftovers = await window.webContents.executeJavaScript(`(async () => {
+    const wait = async (find, label) => {
+      for (let i = 0; i < 200; i++) { const value = find(); if (value) return value; await new Promise(r => setTimeout(r, 50)); }
+      throw new Error('İngilizce dialog smoke zaman aşımı: ' + label);
+    };
+    const turkish = (node) => {
+      const copy = node.cloneNode(true);
+      copy.querySelectorAll('textarea, .dependency-options small').forEach(child => child.remove());
+      const text = copy.textContent + ' ' + [...copy.querySelectorAll('[aria-label],[title],[placeholder]')]
+        .map(e => ['aria-label', 'title', 'placeholder'].map(name => e.getAttribute(name) ?? '').join(' ')).join(' ');
+      return text.match(/\\S*[ğüşıöçĞÜŞİÖÇ]\\S*/g) ?? [];
+    };
+    const found = [];
+    const dialogs = [
+      { name: 'task form', open: () => document.querySelector('[data-testid=create-task]').click(), selector: 'dialog[aria-labelledby=new-task-title][open]' },
+    ];
+    for (const item of dialogs) {
+      item.open();
+      const dialog = await wait(() => document.querySelector(item.selector), item.name);
+      await new Promise(r => setTimeout(r, 100));
+      found.push(...turkish(dialog).map(word => item.name + ': ' + word));
+      dialog.querySelector('.icon-button').click();
+      await wait(() => !document.querySelector(item.selector), item.name + ' kapandı');
+    }
+    return found.join(', ');
+  })()`) as string;
   await setLocale("tr");
   if (leftovers) throw new Error(`İngilizce arayüzde Türkçe metin kaldı: ${leftovers}`);
+  if (dialogLeftovers) throw new Error(`İngilizce dialoglarda Türkçe metin kaldı: ${dialogLeftovers}`);
   console.log("Ne yapmalı smoke başarılı: kota hatası sınıflandı, devret aksiyonu odağı taşıdı, Engelleyen/bekleyen notları ve özellik bağlantıları göreve gidiyor, durdurulan görev notu devrete odaklıyor, haritada kök işaretli, paletten yeniden sıraya alındı, İngilizce kenar çubuğu, başlık ve görev ayrıntısında Türkçe kalmadı");
 }

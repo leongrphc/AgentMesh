@@ -347,7 +347,7 @@ function App() {
           try { if (await api.approve(review.taskId, review.inspection.digest)) setReview(undefined); }
           catch (approveError) { setReview(await api.review(review.taskId)); throw approveError; }
         })} />}
-      {(creating || taskModal) && <TaskForm state={state} api={api} mode={taskModal?.mode ?? "create"} initial={taskModal?.initial}
+      {(creating || taskModal) && <TaskForm locale={locale} state={state} api={api} mode={taskModal?.mode ?? "create"} initial={taskModal?.initial}
         onClose={() => { setCreating(false); setTaskModal(undefined); }}
         onCreate={async (draft) => {
           if (taskModal?.mode === "edit") await api.updateTask(draft);
