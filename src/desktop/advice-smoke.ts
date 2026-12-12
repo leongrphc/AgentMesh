@@ -1,0 +1,63 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import type { BrowserWindow } from "electron";
+import type { AgentTask } from "../core/contracts.js";
+import { configJournalPath } from "../core/journal-location.js";
+import { SqliteJournal } from "../core/sqlite-journal.js";
+import { Orchestrator } from "../core/orchestrator.js";
+import { WorktreeManager } from "../core/worktrees.js";
+import type { DesktopService } from "./service.js";
+import { saveShot } from "./smoke-shot.js";
+
+/**
+ * Smoke-only fixture: a task whose agent fails with a provider "usage limit" error, opened in the UI to
+ * verify the "Ne yapmalı" note and its hand-off action. No model or provider CLI is called. Runs in the
+ * welcome smoke, whose window is shown: a hidden window can hand capturePage a stale frame.
+ */
+export async function adviceSmoke(window: BrowserWindow, service: DesktopService) {
+  const root = resolve(".agentmesh", "desktop-smoke", String(process.pid), "advice-fixture");
+  const repo = join(root, "repo");
+  mkdirSync(join(repo, "src"), { recursive: true });
+  const git = (...args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  git("init", "-b", "main"); git("config", "user.name", "Smoke"); git("config", "user.email", "smoke@example.invalid");
+  writeFileSync(join(repo, "src/app.txt"), "initial\n"); git("add", "."); git("commit", "-m", "fixture");
+  const task: AgentTask = { id: "quota", agentId: "worker", projectId: "smoke-advice", title: "Smoke kota",
+    instruction: "Local fixture only", allowedPaths: ["src/**"], dependsOn: [] };
+  const agents = [{ id: "worker", provider: "claude" }, { id: "helper", provider: "codex" }];
+  const journal = new SqliteJournal(configJournalPath(repo));
+  try {
+    const engine = new Orchestrator(journal, new WorktreeManager());
+    engine.createProject({ id: "smoke-advice", workspaceRoot: repo });
+    for (const agent of agents) engine.registerAgent({ id: agent.id, provider: agent.provider, connection: "cli", async execute() {
+      throw new Error("Claude AI usage limit reached. Your limit will reset at 5am.");
+    } });
+    engine.addTask(task);
+    await engine.run("smoke-advice", 1);
+    if (engine.snapshot("smoke-advice").tasks[0]?.status !== "failed") throw new Error("Kota fikstürü başarısız görev üretmedi");
+  } finally { journal.close(); }
+  const config = join(root, "config.json");
+  writeFileSync(config, JSON.stringify({ projectId: "smoke-advice", repoPath: repo, agents, tasks: [task] }));
+  service.openConfig(config);
+  const result = await window.webContents.executeJavaScript(`(async () => {
+    const wait = async (find, label) => {
+      for (let i = 0; i < 200; i++) { const value = find(); if (value) return value; await new Promise(r => setTimeout(r, 50)); }
+      throw new Error('Ne yapmalı smoke zaman aşımı: ' + label);
+    };
+    (await wait(() => [...document.querySelectorAll('.task-row')].find(e => e.textContent.includes('Smoke kota')), 'görev satırı')).click();
+    (await wait(() => document.querySelector('[data-testid="view-overview"]'), 'genel bakış sekmesi')).click();
+    const note = await wait(() => { const node = document.querySelector('.task-detail .error-advice'); return node?.offsetParent && node; }, 'görünür ipucu notu');
+    const text = note.textContent;
+    const button = [...note.querySelectorAll('button')].find(e => e.textContent === 'Başka ajana devret');
+    if (!button) throw new Error('Devret aksiyonu yok: ' + text);
+    button.click();
+    await wait(() => document.activeElement?.matches?.('.handoff select'), 'devret seçicisine odak');
+    note.scrollIntoView({ block: 'center' });
+    await new Promise(resolve => { const timer = setTimeout(resolve, 500); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(); })); });
+    return text;
+  })()`) as string;
+  if (!result.includes("Ne yapmalı") || !result.includes("kullanım limitine")) throw new Error(`Kota ipucu beklenen metni göstermedi: ${result}`);
+  await new Promise((done) => setTimeout(done, 250));
+  await saveShot(window, resolve("dist", "desktop-error-advice.png"));
+  console.log("Ne yapmalı smoke başarılı: kota hatası sınıflandı, devret aksiyonu odağı taşıdı");
+}

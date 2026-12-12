@@ -6,12 +6,14 @@ import { DesktopService } from "./service.js";
 import { AlertTracker } from "./alerts.js";
 import { openArgument } from "./launch-args.js";
 import { parsePlan } from "./plan-file.js";
+import { rememberRecent } from "./folder-project.js";
 import { safeLog } from "../core/safe-log.js";
 import type { TaskDraft } from "./contracts.js";
 import type { AgentConfig } from "../core/config.js";
 import type { ProviderMessageInput } from "../adapters/provider-message.js";
 import type { MessageDraft } from "../core/contracts.js";
 import { mergeSmoke } from "./merge-smoke.js";
+import { adviceSmoke } from "./advice-smoke.js";
 import { saveShot } from "./smoke-shot.js";
 import { DEFAULT_FREE_OPENCODE_MODEL } from "../core/model-defaults.js";
 
@@ -123,12 +125,34 @@ async function createWindow() {
         })`);
         if (service.currentState()) throw new Error("Ana ekranda proje açık olmamalı");
         const recent = await window.webContents.executeJavaScript("window.agentmesh.recentProjects()");
-        if (!Array.isArray(recent)) throw new Error("Son projeler ana ekrandan okunamadı");
+        if (!Array.isArray(recent) || recent.length !== 2 || recent.filter((item) => item.missing).length !== 1) throw new Error("Son projeler ana ekrandan okunamadı");
+        await window.webContents.executeJavaScript(`(async () => {
+          const wait = async (find, label) => {
+            for (let i = 0; i < 200; i++) { const value = find(); if (value) return value; await new Promise(r => setTimeout(r, 50)); }
+            throw new Error('Son projeler smoke zaman aşımı: ' + label);
+          };
+          const items = await wait(() => { const list = document.querySelectorAll('.welcome-recent li'); return list.length === 2 && list; }, 'iki son proje');
+          const missing = [...items].find(e => e.classList.contains('missing'));
+          if (!missing?.textContent.includes('bulunamadı') || !missing.querySelector('button').disabled) throw new Error('Olmayan klasör işaretlenmedi');
+          await Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})));
+          await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        })()`);
+        await saveShot(window, resolve("dist", "desktop-welcome-recent.png"));
+        await window.webContents.executeJavaScript(`(async () => {
+          document.querySelector('.welcome-recent li.missing [aria-label^="Listeden kaldır"]').click();
+          for (let i = 0; i < 200; i++) {
+            if (document.querySelectorAll('.welcome-recent li').length === 1 && !document.querySelector('.welcome-recent li.missing')) return;
+            await new Promise(r => setTimeout(r, 50));
+          }
+          throw new Error('Olmayan klasör listeden kaldırılmadı');
+        })()`);
+        if (service.recentProjects().length !== 1) throw new Error("Listeden kaldırma kaydedilmedi");
         const opened = await window.webContents.executeJavaScript(`(async () => {
           const state = await window.agentmesh.openDemo();
           return state.demo;
         })()`);
         if (!opened) throw new Error("Ana ekrandan proje açılamadı");
+        await adviceSmoke(window, service);
         console.log("Ana ekran smoke testi geçti");
         await service.close(); app.exit(0); return;
       }
@@ -456,6 +480,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   service = new DesktopService(smoke ? smokeDataRoot : join(app.getPath("userData"), "projects"));
   if (smoke && !welcomeSmoke) service.openDemo();
+  if (welcomeSmoke) seedWelcomeRecent(smokeDataRoot);
   else if (!openRequested()) service.openLastProject();
   const rendererRoot = resolve(__dirname, "../renderer");
   protocol.handle("agentmesh", (request) => {
@@ -729,3 +754,11 @@ app.on("before-quit", (event) => {
   quitting = true;
   void service.close().finally(() => app.quit());
 });
+
+/** Welcome smoke: one recent folder that exists and one that is gone, in the smoke data folder only. */
+function seedWelcomeRecent(dataRoot: string) {
+  const present = join(dataRoot, "recent-fixture", "mevcut-proje");
+  mkdirSync(present, { recursive: true });
+  rememberRecent(dataRoot, join(dataRoot, "recent-fixture", "silinmis-proje"));
+  rememberRecent(dataRoot, present);
+}
