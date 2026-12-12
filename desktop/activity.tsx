@@ -26,13 +26,13 @@ export function Activity({ state, api, taskId, tab, onTab, locale = "tr" }: {
     ["messages", t(locale, "activity.messages"), state.historyCounts.messages],
   ];
 
-  return <section className="activity pane" aria-label="Proje etkinliği">
+  return <section className="activity pane" aria-label={t(locale, "activity.label")}>
     <div className="activity-header">
-      <div role="tablist" aria-label="Proje kayıtları">
+      <div role="tablist" aria-label={t(locale, "activity.tabs")}>
         {tabs.map(([id, label, count]) => <button key={id} role="tab" id={`tab-${id}`} aria-selected={tab === id}
           aria-controls={`panel-${id}`} onClick={() => onTab(id)}>{label}<span>{count}</span></button>)}
       </div>
-      <label className="history-filter" title="Yalnızca seçili görevin kayıtlarını göster">
+      <label className="history-filter" title={t(locale, "activity.filterTitle")}>
         <input type="checkbox" checked={selectedOnly} onChange={(event) => setSelectedOnly(event.target.checked)} />{t(locale, "activity.selectedOnly")}
       </label>
     </div>
@@ -47,7 +47,7 @@ export function Activity({ state, api, taskId, tab, onTab, locale = "tr" }: {
           <div className="event-msg">
             <p><SafeMarkdown text={activityText(event, locale)} /></p>
             {event.detail && <details className="ev-detail">
-              <summary>{locale === "en" ? "Details" : "Ayrıntı"}</summary>
+              <summary>{t(locale, "activity.details")}</summary>
               <pre>{event.detail}</pre>
             </details>}
           </div>

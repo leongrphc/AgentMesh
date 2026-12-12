@@ -52,23 +52,23 @@ function writeLayout(value: Record<string, unknown>) {
 function Onboarding({ state, onCreate, onPlan, onOpenFolder, disabled, locale }: {
   state: DesktopState; onCreate: () => void; onPlan: () => void; onOpenFolder: () => void; disabled: boolean; locale: LocalePreference;
 }) {
-  const folder = state.demo ? "projenizin" : state.snapshot.project.workspaceRoot.split(/[\\/]/).pop();
+  const folder = state.demo ? t(locale, "onb.yourProject") : state.snapshot.project.workspaceRoot.split(/[\\/]/).pop();
   return <section className="onboarding">
     <div className="onboarding-card">
       <Icon.Logo />
       <h1>{t(locale, "app.title")}</h1>
-      <p className="lede">Her görev {folder} klasöründeki <code>.agentmesh/</code> altında kendi Git dalında çalışır. Siz onaylamadan dosyalarınız değişmez.</p>
+      <p className="lede">{t(locale, "onb.lede").replace("{folder}", folder ?? "").split("{dir}").flatMap((part, index) => index ? [<code key={index}>.agentmesh/</code>, part] : [part])}</p>
       <ol className="steps">
-        <li><span>1</span><div><b>Görevi yazın</b><p>Ne yapılacağını ve kabul kriterlerini tanımlayın; bağımlı görevler sırayla bağlanır.</p></div></li>
-        <li><span>2</span><div><b>Ajanları başlatın</b><p>Bağımsız görevler farklı ajanlarda paralel çalışır.</p></div></li>
-        <li><span>3</span><div><b>İnceleyin ve uygulayın</b><p>Diff'i onaylayın, sonra <b>Projeme uygula</b> ile dalınıza alın.</p></div></li>
+        <li><span>1</span><div><b>{t(locale, "onb.step1")}</b><p>{t(locale, "onb.step1Body")}</p></div></li>
+        <li><span>2</span><div><b>{t(locale, "onb.step2")}</b><p>{t(locale, "onb.step2Body")}</p></div></li>
+        <li><span>3</span><div><b>{t(locale, "onb.step3")}</b><p>{t(locale, "onb.step3Body").split("{apply}").flatMap((part, index) => index ? [<b key={index}>{t(locale, "banner.apply")}</b>, part] : [part])}</p></div></li>
       </ol>
       <div className="onboarding-actions">
         <button className="primary" disabled={disabled} onClick={onCreate}><Icon.Plus />{t(locale, "app.firstTask")}</button>
-        <button disabled={disabled} onClick={onPlan}><Icon.Sparkle />Hedefi planlat</button>
+        <button disabled={disabled} onClick={onPlan}><Icon.Sparkle />{t(locale, "side.plan")}</button>
         {state.demo && <button className="ghost" disabled={disabled} onClick={onOpenFolder}>{t(locale, "app.openOwnProject")}</button>}
       </div>
-      <p className="hint"><kbd>Ctrl K</kbd> komutlar · <kbd>Ctrl N</kbd> yeni görev · <kbd>?</kbd> tüm kısayollar</p>
+      <p className="hint">{t(locale, "onb.hint").split(/(\{k\}|\{n\}|\{q\})/).map((part, index) => part === "{k}" ? <kbd key={index}>Ctrl K</kbd> : part === "{n}" ? <kbd key={index}>Ctrl N</kbd> : part === "{q}" ? <kbd key={index}>?</kbd> : part)}</p>
     </div>
   </section>;
 }
@@ -190,7 +190,7 @@ function App() {
   }
 
   function canLeaveFile() {
-    return !editorDirty || window.confirm("Kaydedilmemiş değişiklikler var. Yerel kurtarma kaydı mevcutsa dönüşte açılır. Yine de devam edilsin mi?");
+    return !editorDirty || window.confirm(t(locale, "app.leaveConfirm"));
   }
 
   if (!state) return !loaded
@@ -207,7 +207,7 @@ function App() {
   const failedCount = tasks.filter((item) => item.status === "failed" || item.status === "blocked").length;
   const select = (id: string) => { if (id === task?.id || canLeaveFile()) setSelected(id); };
   const start = () => {
-    if (editorDirty) setError("Başlatmadan önce dosya değişikliklerini kaydedin veya dosyayı yeniden açın.");
+    if (editorDirty) setError(t(locale, "app.saveBeforeStart"));
     else void act(() => api.start());
   };
   const openReview = (id: string) => void act(async () => setReview(await api.review(id)));
@@ -255,7 +255,7 @@ function App() {
     </div>}
     {state.openNotice && <div className="banner info" role="status"><p>{state.openNotice}</p></div>}
     {notice && <div className="banner ok" role="status"><p>{notice}</p><button className="icon-button" aria-label={t(locale, "banner.closeNotice")} onClick={() => setNotice("")}><Icon.Close /></button></div>}
-    <PermissionPanel state={state} api={api} pending={pending} act={(action) => void act(action)} />
+    <PermissionPanel locale={locale} state={state} api={api} pending={pending} act={(action) => void act(action)} />
   </>;
 
   const tabs: Array<[ViewTab, string, number | undefined]> = [["overview", t(locale, "view.overview"), undefined], ["code", t(locale, "view.code"), undefined], ["activity", t(locale, "view.activity"), eventCount || undefined]];
@@ -305,21 +305,21 @@ function App() {
 
             <div className={`view-panel code-view ${terminal ? "" : "terminal-closed"}`} role="tabpanel" hidden={view !== "code"}>
               <main className="editor-pane" aria-label={t(locale, "view.code")}>
-                <Suspense fallback={<p className="empty">Editör hazırlanıyor…</p>}>
+                <Suspense fallback={<p className="empty">{t(locale, "app.editorLoading")}</p>}>
                   <FileEditor key={`${project.id}:${project.workspaceRoot}:${task.id}:${task.worktree?.path ?? "repo"}`} taskId={task.id}
                     scope={JSON.stringify([project.id, project.workspaceRoot, task.id, task.worktree?.path ?? "repo"])}
                     api={api} busy={state.busy} onDirty={setEditorDirty}
                     openTarget={openTarget?.taskId === task.id ? openTarget : undefined} />
                 </Suspense>
               </main>
-              <div className="panel-resizer" role="separator" aria-orientation="horizontal" aria-label="Terminali yeniden boyutlandır"
+              <div className="panel-resizer" role="separator" aria-orientation="horizontal" aria-label={t(locale, "app.resizeTerminal")}
                 aria-valuenow={terminalHeight} tabIndex={0} onPointerDown={startResize}
                 onKeyDown={(event) => {
                   if (event.key === "ArrowUp") { event.preventDefault(); resizeTerminal(terminalHeight + 24); }
                   if (event.key === "ArrowDown") { event.preventDefault(); resizeTerminal(terminalHeight - 24); }
                 }} />
               <section className="terminal-dock" aria-label="Terminal">
-                <Suspense fallback={<p className="empty">Terminal hazırlanıyor…</p>}>
+                <Suspense fallback={<p className="empty">{t(locale, "app.terminalLoading")}</p>}>
                   <TerminalPanel key={`${project.id}:${project.workspaceRoot}`} api={api} taskId={task.id} busy={state.busy} available={terminalAvailable}
                     onToggle={() => setTerminal((value) => !value)} open={terminal} />
                 </Suspense>
