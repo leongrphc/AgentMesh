@@ -6,6 +6,7 @@ nothing here has been released yet (version `0.1.0`).
 ## Unreleased — phase 2 (2026-12-12)
 
 ### Breaking
+- `agentmesh run --json` ends with a one-line `result` object (it was pretty-printed over several lines), so the whole output is line-delimited JSON; `agentmesh goal --json` starts with a `plan` line. Task summaries carry `managerHistory`.
 - With `--json`, an error that stops a command is now written to **stderr** as `{"error": "…", "code": 1|2}` (code = exit code). It used to go to stdout without a code, and argument errors were plain text. Scripts that read `error` from stdout must read stderr.
 
 ### CLI

@@ -197,7 +197,8 @@ const emit = (ctx: Context, value: unknown) => ctx.out(JSON.stringify(value, nul
 function taskSummary(task: TaskRecord) {
   return { id: task.id, title: task.title, status: task.status, agentId: task.agentId, dependsOn: task.dependsOn,
     allowedPaths: task.allowedPaths, summary: task.summary, error: task.error, branch: task.worktree?.branch,
-    integratedCommit: task.integratedCommit, usage: task.usage, feedback: task.feedback, handoff: task.handoff };
+    integratedCommit: task.integratedCommit, usage: task.usage, feedback: task.feedback, handoff: task.handoff,
+    ...(task.managerHistory?.length ? { managerHistory: task.managerHistory } : {}) };
 }
 
 function nextHint(state: DesktopState): string | undefined {
@@ -489,6 +490,7 @@ const COMMANDS: Record<string, Handler> = {
     if (!ctx.json) ctx.err(c.dim(T.planning(manager)));
     const drafts = await ctx.service!.planGoal(goal, { managerAgentId: manager, workers, escalateAgentId: escalate, maxRounds, dryRun });
     if (ctx.json && dryRun) return emit(ctx, { created: false, manager, tasks: drafts });
+    if (ctx.json) ctx.out(JSON.stringify({ type: "plan", manager, workers, escalate, tasks: drafts }));
     if (!ctx.json) {
       ctx.out(`${c.bold(T.plan)} ${c.dim(T.nTasks(drafts.length))}  ${c.dim(T.goalManager(manager))}`);
       for (const draft of drafts) ctx.out(`  ${c.accent("•")} ${c.bold(draft.id)}  ${truncate(draft.title, 60)} ${c.dim(`· ${draft.agentId}${draft.dependsOn.length ? ` · ← ${draft.dependsOn.join(", ")}` : ""}`)}`);
@@ -596,7 +598,8 @@ const COMMANDS: Record<string, Handler> = {
     }
     const after = service.state();
     const touched = after.snapshot.tasks.filter((task) => before.get(task.id) !== task.status || runnable.some((item) => item.id === task.id));
-    if (ctx.json) emit(ctx, { type: "result", durationMs: Date.now() - started, cancelled: interrupts > 0, tasks: touched.map(taskSummary), integrationPending: after.integrationPending, next: nextHint(after) });
+    // One JSON object per line (activity, permission, plan, result), so scripts can read the stream as it comes.
+    if (ctx.json) ctx.out(JSON.stringify({ type: "result", durationMs: Date.now() - started, cancelled: interrupts > 0, tasks: touched.map(taskSummary), integrationPending: after.integrationPending, next: nextHint(after) }));
     else {
       ctx.out(`\n${c.bold(T.result)} ${c.dim(duration(Date.now() - started))}`);
       ctx.out(table(touched.map((task) => [statusBadge(task.status), c.bold(task.id), truncate(task.error ?? task.title, 70)])));
