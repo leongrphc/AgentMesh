@@ -121,6 +121,9 @@ export function TaskDetail({ task, state, api, onOpenAgents, onSelectTask, local
     .replace("{name}", providerName(provider) ?? t(locale, "advice.agent"))
     .replace("{command}", advice.command ? `: ${locale === "en" ? advice.command.replace("(sonra /login)", "(then /login)") : advice.command}` : "");
   const roots = task.status === "blocked" ? blockingRoots(task, state.snapshot.tasks) : [];
+  const stopped = !advice && (task.status === "cancelled" || task.status === "needs_review") ? task.status : undefined;
+  const canHandOff = REASSIGNABLE.includes(task.status) && state.agents.length > 1;
+  const focusHandOff = () => document.querySelector<HTMLSelectElement>(".handoff select")?.focus();
   const waiting = task.status === "pending" ? waitingOn(task, state.snapshot.tasks)
     .map((id) => state.snapshot.tasks.find((other) => other.id === id)).filter((item): item is TaskRecord => !!item) : [];
   return <section className="task-detail" aria-label="Seçili görev">
@@ -128,13 +131,16 @@ export function TaskDetail({ task, state, api, onOpenAgents, onSelectTask, local
     {task.feedback && !task.feedback.addressed && <div className="note warn"><b>Geri bildiriminiz ({task.feedback.round}. tur)</b><p className="feedback-note">{task.feedback.text}</p></div>}
     {task.handoff && <p className="handoff-note">{task.handoff.from} ajanından devralındı · {new Date(task.handoff.at).toLocaleString("tr-TR")}</p>}
     {task.error && <pre className="task-error">{task.error}</pre>}
+    {stopped && <div className="note warn error-advice" role="note" data-testid="stopped-advice">
+      <b>{t(locale, "advice.title")}</b><p>{t(locale, `advice.${stopped}`)}</p>
+      {canHandOff && <button type="button" className="small" onClick={focusHandOff}>{t(locale, "advice.handoff")}</button>}
+    </div>}
     {!!roots.length && <DependencyNote kind="blocked" tasks={roots} locale={locale} onSelectTask={onSelectTask} />}
     {!!waiting.length && <DependencyNote kind="waiting" tasks={waiting} locale={locale} onSelectTask={onSelectTask} />}
     {advice && <div className="note warn error-advice" role="note">
       <b>{t(locale, "advice.title")}</b><p>{adviceText}</p>
       {(() => {
-        const canHandOff = advice.kind === "quota" && REASSIGNABLE.includes(task.status) && state.agents.length > 1;
-        if (canHandOff) return <button type="button" className="small" onClick={() => document.querySelector<HTMLSelectElement>(".handoff select")?.focus()}>{t(locale, "advice.handoff")}</button>;
+        if (advice.kind === "quota" && canHandOff) return <button type="button" className="small" onClick={focusHandOff}>{t(locale, "advice.handoff")}</button>;
         if (!onOpenAgents) return null;
         return <button type="button" className="small" onClick={onOpenAgents}>{t(locale, advice.kind === "timeout" ? "advice.setTimeout" : "advice.openAgents")}</button>;
       })()}

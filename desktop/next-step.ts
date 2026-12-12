@@ -12,7 +12,8 @@ export function nextStep(task: TaskRecord, busy: boolean, tasks: readonly TaskRe
     case "running": return t(locale, "next.running");
     case "pending_review": return t(locale, "next.review");
     case "blocked": return t(locale, "next.blocked");
-    case "failed": case "needs_review": return t(locale, "next.failed");
+    case "failed": return t(locale, "next.failed");
+    case "needs_review": return t(locale, "next.needs_review");
     case "cancelled": return t(locale, "next.cancelled");
     default: return undefined;
   }

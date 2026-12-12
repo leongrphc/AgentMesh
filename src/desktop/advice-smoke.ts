@@ -26,6 +26,8 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
     instruction: "Local fixture only", allowedPaths: ["src/**"], dependsOn: [] };
   const dependent: AgentTask = { id: "after-quota", agentId: "helper", projectId: "smoke-advice", title: "Smoke bekleyen",
     instruction: "Local fixture only", allowedPaths: ["src/**"], dependsOn: ["quota"] };
+  const stopped: AgentTask = { id: "stopped", agentId: "worker", projectId: "smoke-advice", title: "Smoke durdurulan",
+    instruction: "Local fixture only", allowedPaths: ["src/**"], dependsOn: [] };
   const agents = [{ id: "worker", provider: "claude" }, { id: "helper", provider: "codex" }];
   const journal = new SqliteJournal(configJournalPath(repo));
   try {
@@ -36,13 +38,15 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
     } });
     engine.addTask(task);
     engine.addTask(dependent);
+    engine.addTask(stopped);
+    engine.cancelTask(stopped.id);
     await engine.run("smoke-advice", 1);
     if (engine.snapshot("smoke-advice").tasks[0]?.status !== "failed") throw new Error("Kota fikstürü başarısız görev üretmedi");
     // The run loop only blocks dependents in Full Mode; mark it the way the orchestrator would.
     journal.append({ type: "task.blocked", projectId: "smoke-advice", taskId: dependent.id });
   } finally { journal.close(); }
   const config = join(root, "config.json");
-  writeFileSync(config, JSON.stringify({ projectId: "smoke-advice", repoPath: repo, agents, tasks: [task, dependent] }));
+  writeFileSync(config, JSON.stringify({ projectId: "smoke-advice", repoPath: repo, agents, tasks: [task, dependent, stopped] }));
   service.openConfig(config);
   const result = await window.webContents.executeJavaScript(`(async () => {
     const wait = async (find, label) => {
@@ -98,7 +102,7 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
     const item = await wait(() => [...document.querySelectorAll('dialog.palette-dialog[open] .palette-item')]
       .find(e => e.querySelector('strong')?.textContent === 'Başarısızları yeniden sıraya al'), 'palet komutu');
     item.click();
-    await wait(async () => (await window.agentmesh.state()).snapshot.tasks.every(task => task.status === 'pending'), 'görev sırada');
+    await wait(async () => (await window.agentmesh.state()).snapshot.tasks.filter(task => task.id !== 'stopped').every(task => task.status === 'pending'), 'görev sırada');
     await wait(() => !document.querySelector('[data-testid=retry-failed]'), 'düğme gizlendi');
     [...document.querySelectorAll('.segmented button')].find(e => e.textContent === 'Tümü')?.click();
     const waitingRow = await wait(() => [...document.querySelectorAll('.task-row')].find(e => e.textContent.includes('Smoke bekleyen')), 'bekleyen görev satırı');
@@ -112,6 +116,11 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
     await wait(() => selectedRow().includes('Smoke kota'), 'bağımlılık bağlantısı göreve gitti');
     (await wait(() => document.querySelector('.task-props button.dep-link[data-task-id=after-quota]'), 'özelliklerde Bekleyenler bağlantısı')).click();
     await wait(() => selectedRow().includes('Smoke bekleyen'), 'Bekleyenler bağlantısı göreve gitti');
+    (await wait(() => [...document.querySelectorAll('.task-row')].find(e => e.textContent.includes('Smoke durdurulan')), 'durdurulan görev satırı')).click();
+    const stoppedNote = await wait(() => { const node = document.querySelector('.task-detail [data-testid=stopped-advice]'); return node?.offsetParent && node; }, 'durdurulan görev notu');
+    if (!stoppedNote.textContent.includes('Görev durduruldu')) throw new Error('Durdurulan görev notu beklenen metni göstermedi: ' + stoppedNote.textContent);
+    [...stoppedNote.querySelectorAll('button')].find(e => e.textContent === 'Başka ajana devret')?.click();
+    await wait(() => document.activeElement?.matches?.('.handoff select'), 'durdurulan görevde devret odağı');
   })()`);
-  console.log("Ne yapmalı smoke başarılı: kota hatası sınıflandı, devret aksiyonu odağı taşıdı, Engelleyen/bekleyen notları ve özellik bağlantıları göreve gidiyor, paletten yeniden sıraya alındı");
+  console.log("Ne yapmalı smoke başarılı: kota hatası sınıflandı, devret aksiyonu odağı taşıdı, Engelleyen/bekleyen notları ve özellik bağlantıları göreve gidiyor, durdurulan görev notu devrete odaklıyor, paletten yeniden sıraya alındı");
 }
