@@ -648,7 +648,10 @@ const COMMANDS: Record<string, Handler> = {
           else {
             if (clear) ctx.out("\x1b[2J\x1b[H");
             const running = frame.tasks.filter((task) => task.status === "running").length;
-            ctx.out(`${c.bold("agentmesh watch")}  ${c.dim(root)}  ${running ? c.yellow(T.watchRunning(running)) : c.dim(T.watchIdle)}  ${c.dim(T.watchUpdated(time(new Date().toISOString())))}\n`);
+            ctx.out(`${c.bold("agentmesh watch")}  ${c.dim(root)}  ${running ? c.yellow(T.watchRunning(running)) : c.dim(T.watchIdle)}  ${c.dim(T.watchUpdated(time(new Date().toISOString())))}`);
+            const lead = frame.settings?.managerAgentId;
+            if (lead) ctx.out(c.dim(`  ${T.watchManager(lead, frame.settings?.managerMaxRounds ?? 3, frame.settings?.managerEscalateAgentId)}`));
+            ctx.out("");
             printTasks(ctx, frame.tasks);
             const budget = budgetLines(usageReport(frame.tasks, frame.settings));
             if (budget.length) ctx.out(`\n${table(budget.map(([label, ...rest]) => [`${c.dim(`${T.budget} ·`)} ${label}`, ...rest]))}`);

@@ -94,6 +94,14 @@ export function describeEvent(event: DomainEvent, locale: EventLocale = "tr"): s
     const tokens = event.usage?.inputTokens || event.usage?.outputTokens ? ` · ${formatTokens((event.usage.inputTokens ?? 0) + (event.usage.outputTokens ?? 0))} ${en ? "tokens" : "token"}` : "";
     return `${en ? "Agent run finished" : "Ajan çalışması bitti"}: ${formatDuration(event.durationMs, locale)}${cost}${tokens}`;
   }
+  if (event.type === "task.manager.reviewed") {
+    const { decision, agentId, by, feedback } = event.review;
+    const label = en
+      ? { approve: "Manager accepted", changes: "Manager asked for changes", escalate: "Manager handed the task on", stuck: "Manager left the task to you" }[decision]
+      : { approve: "Yönetici kabul etti", changes: "Yönetici düzeltme istedi", escalate: "Yönetici görevi devretti", stuck: "Yönetici görevi size bıraktı" }[decision];
+    const who = by === "agentmesh" ? (en ? " (tests/scope)" : " (test/kapsam)") : "";
+    return `${label}${who} · @${agentId}${feedback ? `: ${clip(feedback.split("\n")[0]!, 200)}` : ""}`;
+  }
   if (event.type === "task.reassigned") return en
     ? `Task handed from ${event.previousAgentId} to ${event.agentId}`
     : `Görev ${event.previousAgentId} ajanından ${event.agentId} ajanına devredildi`;

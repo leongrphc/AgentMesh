@@ -90,3 +90,26 @@ test("task id completion is read-only and export refuses to overwrite without --
     assert.match(readFileSync(join(project, "plan.json"), "utf8"), /agentmesh-tasks/);
   } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });
+
+test("watch shows manager mode and the manager's decisions", async () => {
+  const root = mkdtempSync(join(tmpdir(), "agentmesh-watch-mgr-"));
+  const project = join(root, "project"), data = join(root, "data");
+  try {
+    mkdirSync(project);
+    writeFileSync(join(project, "a.txt"), "a\n");
+    const base = ["--dir", project, "--data", data];
+    const init = JSON.parse((await cli("tr", ...base, "--json", "init")).out) as { projectId: string; root: string };
+    await cli("tr", ...base, "settings", "set", "managerAgentId=claude", "managerEscalateAgentId=claude");
+    await cli("tr", ...base, "task", "add", "Model", "--id", "model", "-a", "codex");
+    const journal = new SqliteJournal(join(data, "repos", repositoryKey(init.root), "events.sqlite"));
+    try {
+      journal.append({ type: "task.manager.reviewed", projectId: init.projectId, taskId: "model",
+        review: { at: new Date().toISOString(), decision: "changes", agentId: "codex", by: "claude", feedback: "Handle empty input\nand more" } });
+    } finally { journal.close(); }
+    const tr = (await cli("tr", ...base, "watch", "--once")).out;
+    assert.match(tr, /Yönetici modu: @claude · tur sınırı 3 · yedek @claude/);
+    assert.match(tr, /Yönetici düzeltme istedi · @codex: Handle empty input/);
+    const en = (await cli("en", ...base, "watch", "--once")).out;
+    assert.match(en, /Manager asked for changes · @codex: Handle empty input/);
+  } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+});
