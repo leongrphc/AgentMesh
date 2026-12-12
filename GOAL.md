@@ -100,7 +100,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 46. Test: messages.ts tr/en sözlük denetimi — İngilizce metinlerde Türkçe karakter (ğüşıöçİ) kalmamış, boş metin yok; bulunanları düzelt.
 - [x] 47. Masaüstü: görev listesinde klavye gezinmesi — odak listedeyken ↑/↓ seçimi değiştirir (yazı alanında değil); kısayol tablosu + `?` penceresi; saf fonksiyon testi.
 - [x] 48. CLI: `agentmesh task show <id>` için `--json` çıktısına `dependsOnStatus` (bağımlılıkların durumu) ve metin çıktısında bekleyen bağımlılık satırı + test.
-- [ ] 49. README: `--json` hata sözleşmesi ve çıkış kodları (tr/en), docs/cli.md ile tutarlı.
+- [x] 49. README: `--json` hata sözleşmesi ve çıkış kodları (tr/en), docs/cli.md ile tutarlı.
 
 ## Açık sorular
 
@@ -109,6 +109,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 07:05 — #49 README (tr/en): `--json` hata sözleşmesi, çıkış kodları (docs/cli.md ile aynı), `tasks --status`. Faz 2g bitti.
 
 - 2026-12-12 07:02 — #48 `task show`: bağımlılıklar durum rozetiyle, sıradaki görevde 'Başlamak için bekliyor: …' (tr/en), `--json` dependsOnStatus (silinmişse missing); docs + test; 260/260.
 
@@ -179,7 +181,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T06:10:31+03:00
+Heartbeat: 2026-12-12T06:11:55+03:00
 
 ## Durum
 
