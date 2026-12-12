@@ -425,6 +425,9 @@ Legacy config mode still works: agentmesh --config agentmesh.config.json [--exec
 
 const DICT: Record<Lang, Messages> = { tr, en };
 
+/** The whole dictionary of one language (tests check it; code goes through `T`). */
+export function dictionary(lang: Lang): Messages { return DICT[lang]; }
+
 export function normalizeLang(value?: string): Lang | undefined {
   if (!value) return undefined;
   const lower = value.toLowerCase();
