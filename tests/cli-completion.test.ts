@@ -58,6 +58,9 @@ test("bash completion offers setting keys and file paths", { skip: !hasBash }, (
     assert.equal(complete("agentmesh settings set maxTokens = 1"), "", "numbers are not guessed");
     assert.equal(complete("agentmesh import pl"), "plan.json");
     assert.equal(complete("agentmesh export --output pl"), "plan.json");
+    assert.equal(complete("agentmesh tasks --status fa"), "failed");
+    assert.equal(complete("agentmesh tasks --status failed,bl"), "failed,blocked", "after a comma");
+    assert.equal(complete("agentmesh task list --status pending"), "pending pending_review");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -74,6 +77,9 @@ test("powershell completion offers setting keys and file paths", { skip: !hasPws
     assert.equal(complete("agentmesh settings get test"), "testCommand");
     assert.equal(complete("agentmesh settings set autoContinue=t"), "autoContinue=true");
     assert.equal(complete("agentmesh import pl"), "plan.json");
+    assert.equal(complete("agentmesh tasks --status fa"), "failed");
+    assert.equal(complete("agentmesh tasks --status pending"), "pending pending_review");
+    assert.equal(complete("agentmesh tasks --status failed,bl"), "blocked", "pwsh splits the comma list and replaces only the last item");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

@@ -6,6 +6,7 @@
  */
 
 import { BOOLEAN, SETTING_KEYS } from "./settings.js";
+import { STATUSES } from "./format.js";
 
 export const SHELLS = ["powershell", "bash", "zsh"] as const;
 export type Shell = (typeof SHELLS)[number];
@@ -19,6 +20,8 @@ export interface CompletionSpec {
   settingKeys: readonly string[];
   /** Keys whose value is true/false, completed after `key=`. */
   settingBooleans: readonly string[];
+  /** Values of `--status` (comma-separated: completed after the last comma too). */
+  statuses: readonly string[];
   /** Commands whose positional argument is a file path. */
   fileCommands: string[];
   /** Flags whose value is a file path. */
@@ -30,6 +33,7 @@ export const SPEC: CompletionSpec = {
   taskIdSubcommands: ["show", "edit", "retry", "assign", "rm"],
   settingKeys: SETTING_KEYS,
   settingBooleans: BOOLEAN,
+  statuses: STATUSES,
   fileCommands: ["import"],
   fileFlags: ["--file", "--output", "-o"],
   commands: {
@@ -92,6 +96,7 @@ _agentmesh() {
   case "$prev" in
     -C|--dir|--data) COMPREPLY=( $(compgen -d -- "$cur") ); return ;;
     --after|--task) COMPREPLY=( $(compgen -W "$(_agentmesh_ids)" -- "$cur") ); return ;;
+    --status) local pre=""; [[ "$cur" == *,* ]] && pre="\${cur%,*},"; COMPREPLY=( $(compgen -P "$pre" -W "${words(spec.statuses)}" -- "\${cur##*,}") ); return ;;
     ${spec.fileFlags.join("|")}) COMPREPLY=( $(compgen -f -- "$cur") ); return ;;
   esac
   if [[ $cword -eq 1 ]]; then COMPREPLY=( $(compgen -W "${words(commands)} ${words(spec.globalFlags)}" -- "$cur") ); return; fi
@@ -127,6 +132,7 @@ _agentmesh() {
   case $prev in
     -C|--dir|--data) _files -/; return ;;
     --after|--task) compadd -- \${(f)"$(agentmesh __ids 2>/dev/null)"}; return ;;
+    --status) compset -P '*,'; compadd -- ${words(spec.statuses)}; return ;;
     ${spec.fileFlags.join("|")}) _files; return ;;
   esac
   if (( CURRENT == 2 )); then compadd -- ${words(commands)} ${words(spec.globalFlags)}; return; fi
@@ -169,6 +175,9 @@ ${table}
     $candidates = @(Get-ChildItem -Directory -Name -ErrorAction SilentlyContinue)
   } elseif ($prev -in '--after', '--task') {
     $candidates = & $ids
+  } elseif ($prev -eq '--status') {
+    $pre = if ($wordToComplete -like '*,*') { $wordToComplete.Substring(0, $wordToComplete.LastIndexOf(',') + 1) } else { '' }
+    $candidates = @(${quote(spec.statuses)}) | ForEach-Object { "$pre$_" }
   } elseif ($tokens.Count -eq 0) {
     $candidates = @($spec.Keys | Sort-Object) + $global
   } else {
