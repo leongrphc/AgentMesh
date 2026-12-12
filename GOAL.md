@@ -93,6 +93,15 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 42. Masaüstü açık tema görsel denetimi: welcome smoke'ta tema `light` iken "Ne yapmalı" notu ve özellikler paneli ekran görüntüsü (dist/desktop-error-advice-light.png); kontrast sorunlarını düzelt.
 - [x] 43. CLI `--json` hata çıktısı: `--json` verildiğinde hatalar stderr'e `{"error": "...", "code": 1|2}` olarak; mevcut davranışı incele, scriptler için tutarlı yap; docs + test.
 
+## Faz 2g backlog (2026-12-12 sabah)
+
+- [x] 44. CHANGELOG: faz 2f (masaüstü/palet yeniden sıraya alma, status çoklu hata ipucu, açık tema smoke, `--json` hata sözleşmesi — kırıcı değişiklik notu).
+- [ ] 45. CLI: `agentmesh tasks --status failed,pending` (virgüllü durum filtresi, bilinmeyen durum kullanım hatası, `--json` aynı filtre) + completion + docs.
+- [ ] 46. Test: messages.ts tr/en sözlük denetimi — İngilizce metinlerde Türkçe karakter (ğüşıöçİ) kalmamış, boş metin yok; bulunanları düzelt.
+- [ ] 47. Masaüstü: görev listesinde klavye gezinmesi — odak listedeyken ↑/↓ seçimi değiştirir (yazı alanında değil); kısayol tablosu + `?` penceresi; saf fonksiyon testi.
+- [ ] 48. CLI: `agentmesh task show <id>` için `--json` çıktısına `dependsOnStatus` (bağımlılıkların durumu) ve metin çıktısında bekleyen bağımlılık satırı + test.
+- [ ] 49. README: `--json` hata sözleşmesi ve çıkış kodları (tr/en), docs/cli.md ile tutarlı.
+
 ## Açık sorular
 
 - `agentmesh watch` (madde 15) çekirdekte salt-okunur journal + `replayOnly` orkestratör gerektiriyor (docs/watch-design.md). Gece kuralı "büyük riskli değişiklik yok" nedeniyle uygulanmadı; onaylarsanız tasarıma göre yapılır.
@@ -101,6 +110,9 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 06:25 — #44 CHANGELOG faz 2f (`--json` hata sözleşmesi 'Breaking' altında).
+
+- 2026-12-12 06:22 — Faz 2g (44–49) eklendi.
 - 2026-12-12 06:20 — #43 `--json` hataları artık stderr'de tek `{error, code}` satırı (önce stdout'taydı, kodsuzdu; argüman ayrıştırma hataları JSON değildi); docs + test; 255/255. Davranış değişikliği: stdout'tan error okuyan script varsa etkilenir. Faz 2f bitti.
 
 - 2026-12-12 06:10 — #42 smoke açık tema görüntüsü dist/desktop-error-advice-light.png (yalnız kök data-theme çevrilir, tercih değişmez); görsel denetlendi: not, özellikler, devret alanı okunur, düzeltme gerekmedi (yalnız devre dışı birincil düğme soluk, WCAG muaf). Smoke yeşil.
@@ -159,7 +171,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T05:57:43+03:00
+Heartbeat: 2026-12-12T05:59:14+03:00
 
 ## Durum
 
