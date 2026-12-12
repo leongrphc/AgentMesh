@@ -11,21 +11,10 @@ import { laneStyle, taskLaneStyle } from "./lanes.js";
 import { SafeMarkdown } from "./markdown.js";
 import { STATUS_LABEL } from "./status.js";
 import { TestReports } from "./test-reports.js";
+import { nextStep } from "./next-step.js";
 
 type Act = (action: () => Promise<unknown>) => void;
 const REASSIGNABLE = ["pending", "failed", "blocked", "needs_review", "cancelled"];
-
-/** What the user should do next for a task, in one sentence. */
-function nextStep(task: TaskRecord, busy: boolean): string | undefined {
-  switch (task.status) {
-    case "pending": return busy ? "Sırada. Önceki görevler bitince başlayacak." : "Hazır. Başlatmak için sağ üstteki “Ajanları başlat” düğmesini kullanın.";
-    case "running": return "Ajan çalışıyor. Ne yaptığını Akış sekmesinden canlı izleyebilirsiniz.";
-    case "pending_review": return "Ajan işini bitirdi. Değişiklikleri inceleyip onaylayın; bu göreve bağlı görevler onaydan sonra başlar.";
-    case "failed": case "blocked": case "needs_review": return "Görev tamamlanamadı. Hatayı okuyun; yeniden sıraya alabilir ya da başka bir ajana devredebilirsiniz.";
-    case "cancelled": return "Görev durduruldu. Yeniden sıraya alabilir ya da başka bir ajana devredebilirsiniz.";
-    default: return undefined;
-  }
-}
 
 /** Primary and secondary actions for the selected task. */
 export function TaskActions({ task, state, api, pending, act, onReview, onEdit, onDuplicate, onDelete }: {
@@ -124,7 +113,7 @@ function DependencyNote({ kind, tasks, locale, onSelectTask }: { kind: "blocked"
 /** Main column of the overview tab: what happened and what to do next. */
 export function TaskDetail({ task, state, api, onOpenAgents, onSelectTask, locale = "tr" }: { task: TaskRecord; state: DesktopState; api: DesktopAPI; onOpenAgents?: () => void; onSelectTask?: (id: string) => void; locale?: LocalePreference }) {
   const { project } = state.snapshot;
-  const hint = nextStep(task, state.busy);
+  const hint = nextStep(task, state.busy, state.snapshot.tasks);
   const recent = state.events.filter((event) => event.taskId === task.id).slice(-4).reverse();
   const provider = state.agents.find((agent) => agent.id === task.agentId)?.provider;
   const advice = ["failed", "blocked", "needs_review"].includes(task.status) ? classifyProviderError(task.error, provider) : undefined;
