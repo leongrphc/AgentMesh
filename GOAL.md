@@ -219,7 +219,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## Faz 3f backlog (2026-12-12 öğleden sonra)
 
 - [x] 122. Yönetici geçişinde proje özeti (git ls-files + README + kurallar) her görev için yeniden okunuyor → geçiş başına bir kez; test.
-- [ ] 123. docs/cli.md sorun giderme: yönetici modu (desteklenmeyen model → --model / task edit --model; "size bırakıldı" → task show + Yöneticiye incelet; Durdur; maliyet).
+- [x] 123. docs/cli.md sorun giderme: yönetici modu (desteklenmeyen model → --model / task edit --model; "size bırakıldı" → task show + Yöneticiye incelet; Durdur; maliyet).
 - [ ] 124. Kullanılmayan kod/ihracat taraması (tsc --noUnusedLocals --noUnusedParameters) ve temizlik.
 - [ ] 125. Masaüstü paketleme kontrolü: `desktop:package` ağ indirmeden çalışıyorsa paketleme + `desktop:package:smoke`; değilse not.
 - [ ] 126. CHANGELOG faz 3e/3f.
@@ -231,6 +231,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 12:38 — #123 docs/cli.md sorun giderme: desteklenmeyen model, "size bırakıldı", Durdur, maliyet (koda karşı doğrulandı).
 
 - 2026-12-12 12:38 — #122 proje özeti geçiş başına bir kez okunuyor (projectSummary); davranış aynı, mevcut yönetici testleri geçiyor; ayrı sayım testi yazılmadı.
 
