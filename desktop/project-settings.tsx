@@ -152,6 +152,7 @@ export function ProjectSettings({ state, api, locale = "tr" }: { state: DesktopS
             </select>
           </label>
         </div>}
+        {managerAgentId && !managerEscalateAgentId && <span className="form-help">{t(locale, "manager.escalateMissing")}</span>}
         {managerAgentId && <span className="form-help">{t(locale, "manager.escalateHelp")}</span>}
       </fieldset>
 
