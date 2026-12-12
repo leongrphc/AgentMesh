@@ -76,6 +76,15 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 31. `agentmesh doctor`: CLI kaynağı (tsx / dist/cli.mjs) ve masaüstü uygulaması bulunuyor mu (launcher ile) satırları; testli.
 - [x] 32. docs/cli.md "Sorun giderme": proje kilitli, giriş yok, kota, CLI PATH'te yok, completion kurulumu, `--lang`.
 
+## Faz 2e backlog (2026-12-12 gece)
+
+- [ ] 33. CHANGELOG: faz 2d (completion anahtar/dosya, doctor satırları, smoke görsel kanıt, sorun giderme).
+- [ ] 34. Masaüstü görev özellikleri: uzun dal/model/kapsam değerleri taşıyor (smoke görüntüsünde dal kesik) → tek satır ellipsis + `title` ile tam değer; açık/koyu temada.
+- [ ] 35. Sağlamlık: provider-errors sınıflandırıcısına gerçekçi örnek mesaj fikstürleri (Codex, Claude, Copilot, OpenCode, ağ/ECONNREFUSED/ETIMEDOUT, ENOENT spawn) ve yanlış pozitif örnekleri (normal çıktıdaki "limit" kelimesi) testi; bulunan yanlış sınıflamaları düzelt.
+- [ ] 36. CLI: `agentmesh task retry --failed` — başarısız/engellenmiş tüm görevleri tek seferde sıraya al (`--json` listesi); completion ve docs.
+- [ ] 37. README: `agentmesh doctor` yeni satırları ve docs/cli.md "Troubleshooting" bağlantısı (tr/en).
+- [ ] 38. Completion: `settings set` sonrası boolean anahtarlarda `true/false` değerleri (`autoContinue=true`).
+
 ## Açık sorular
 
 - `agentmesh watch` (madde 15) çekirdekte salt-okunur journal + `replayOnly` orkestratör gerektiriyor (docs/watch-design.md). Gece kuralı "büyük riskli değişiklik yok" nedeniyle uygulanmadı; onaylarsanız tasarıma göre yapılır.
@@ -84,6 +93,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 04:19 — Faz 2e (33–38) eklendi.
 - 2026-12-12 04:19 — #32 docs/cli.md 'Troubleshooting' (kilit, depo yok, giriş, kota, CLI yok, zaman aşımı, PATH, completion, dil; iddialar koda karşı doğrulandı); 'Messages are in Turkish' düzeltildi. Faz 2d bitti.
 - 2026-12-12 04:18 — #31 doctor: 'CLI kaynağı' (tsx/dist/cli.mjs, bin ile aynı sıra) ve 'Masaüstü uygulaması' (launcher; derleme gerekiyorsa uyarı) satırları; yalnız depo dışı klasörde denendi (ajan kontrolü yok); 250/250.
 - 2026-12-12 04:16 — #30 smoke: welcome (artık desktop:smoke içinde) son projeler (var + yok, kaldır) ve kota hatalı fikstür görev → 'Ne yapmalı' + devret odağı; dist/desktop-welcome-recent.png, dist/desktop-error-advice.png görsel denetlendi. Gizli pencerede capturePage bayat kare veriyor, bu yüzden görünür welcome koşusunda. 248/248.
