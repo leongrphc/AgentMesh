@@ -115,6 +115,8 @@ Ajanlar Merkezi → **Proje ayarları → Yönetici modu** bölümünden bir **y
 
 Tek komutla da başlatılabilir: `agentmesh goal "Kullanıcı ayarları sayfası ekle" --manager claude --workers codex --escalate claude` hedefi yöneticiye planlatır, görevleri ekler ve yönetici modunda çalıştırır.
 
+Ayrıntılı rehber: [docs/manager-mode.md](docs/manager-mode.md).
+
 Yönetici modunda araç izinleri Full Mode'daki gibi otomatik verilir. Yönetici salt okunur çalışır, dosya değiştirmez. Yöneticiyi ve yedek ajanı işe göre siz seçersiniz; daha güçlü bir modeli yönetici yapmanız önerilir.
 
 ### Nasıl çalışır?
@@ -265,6 +267,8 @@ In the agent center, under **Project settings → Manager mode**, choose a **man
 6. When everything is accepted, the result is on the integration branch; applying it to your project (**Apply to my project**) stays with you, or happens automatically when Full Mode is on as well.
 
 It also runs from one command: `agentmesh goal "Add a user settings page" --manager claude --workers codex --escalate claude` has the manager plan the goal, adds the tasks and runs them in manager mode.
+
+Full guide: [docs/manager-mode.md](docs/manager-mode.md).
 
 In manager mode tool permissions are allowed as in Full Mode. The manager works read-only and changes no files. You choose the manager and the escalation agent for the job; a stronger model as manager is recommended.
 
