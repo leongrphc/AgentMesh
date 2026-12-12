@@ -1,7 +1,7 @@
 # agentmesh CLI
 
 `agentmesh` runs the AgentMesh orchestrator from a terminal. It drives the same `DesktopService` the desktop app uses, headless, so the
-journal, worktrees, review digests and Full Mode rules are identical. Messages are in Turkish.
+journal, worktrees, review digests and Full Mode rules are identical. Messages are in Turkish or English (`--lang`).
 
 ## Install
 
@@ -82,6 +82,7 @@ agentmesh completion zsh > "${fpath[1]}/_agentmesh"
 ```
 
 Task ids are completed from the current folder's project (`agentmesh __ids`, silent on error).
+`settings set` completes `key=` forms, `settings get|unset` the keys, and `import`, `--file` and `--output` file paths.
 
 ## Typical session
 
@@ -97,6 +98,24 @@ agentmesh run --allow-files
 agentmesh approve --all
 agentmesh apply
 ```
+
+## Troubleshooting
+
+Start with `agentmesh doctor`: it checks Node, Git, Codex profiles, the data folder, which CLI build runs
+(TypeScript sources through tsx, or `dist/cli.mjs`), which desktop app `agentmesh ui` would open, and, inside a
+project, every agent's CLI and login. `agentmesh task show <id>` explains a failed task and names the fix.
+
+| Symptom | What to do |
+| --- | --- |
+| "This project is open in the desktop app (PID …)" | The app holds the project's journal lock. Close the app, or keep working there. A lock left behind by a crashed process is taken over automatically. |
+| "… is not a Git repository with a commit" | Run `agentmesh init` in the folder (creates the repository and a first commit if needed), or pass `-C <project>`. |
+| Task failed: not logged in / session expired | Log in from a terminal (`claude auth login`, `codex login`, `opencode auth login`, or `copilot` then `/login`), then `agentmesh task retry <id>`. |
+| Task failed: usage or rate limit | Wait for the limit to reset and `agentmesh task retry <id>`, or hand the task to another agent: `agentmesh task assign <id> <agent>`. |
+| Task failed: CLI not found | Install the provider's CLI or add it to `PATH`; `agentmesh agents check` tests every agent. |
+| Task timed out | Split the task, or raise the limit: `agentmesh settings set taskTimeoutSec=1800`. |
+| `agentmesh` is not recognized | Run `npm link` in the checkout, or use `npm run agentmesh -- <command>`. A global install without dev dependencies needs `dist/cli.mjs` (`npm run build:cli`). |
+| Completion does nothing | Reload the profile (`. $PROFILE`, or open a new shell) after appending the script; in zsh the `_agentmesh` file must be on `$fpath` before `compinit`. |
+| Output in the wrong language | `--lang tr` or `--lang en`, or set `AGENTMESH_LANG` once in the profile. |
 
 ## Legacy config mode
 
