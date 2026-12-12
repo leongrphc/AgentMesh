@@ -49,9 +49,29 @@ bin/agentmesh.mjs ── tsx ──> src/cli.ts
 
 - `runCli` saf bir giriş noktasıdır: argümanlar ve `out`/`err` dışarıdan verilir, çıkış kodu döner; testler süreç açmadan çağırır.
 - Her komut `--json` ile makine okunur çıktı verir; `run` ve `demo` satır başına bir JSON olayı yayar.
+  Komutu durduran hata stdout'a değil, stderr'e tek satır `{"error": "…", "code": 1|2}` olarak yazılır
+  (`code` = çıkış kodu: 2 kullanım, 1 başarısızlık); böylece stdout her zaman ayrıştırılabilir kalır.
 - Journal özel kilit alır: masaüstü aynı projeyi açıkken CLI yazamaz (ve tersi).
 - Sağlayıcı hataları `src/core/provider-errors.ts` ile sınıflanır; masaüstü görev ayrıntısı ve `task show` aynı ipucunu gösterir.
 - Ayrıntılı komut listesi: [cli.md](cli.md).
+
+### Paylaşılan eylemler
+
+Bir eylemin kuralları (doğrulama, çalışma sırasında engelleme, journal olayları) tek yerde, `DesktopService`'te durur;
+masaüstü IPC işleyicisi ve CLI komutu yalnızca onu çağırır. Yeni bir eylem eklerken mantığı önce servise koyun.
+
+| Eylem | `DesktopService` | Masaüstü | CLI |
+|---|---|---|---|
+| Başarısız/engellenmişleri yeniden sırala | `retryFailed()` | palet, "Hata" filtresi düğmesi (`mesh:retry-failed`) | `task retry --failed` |
+| Tek görevi yeniden sırala / devret | `retry()`, `reassignTask()` | görev ayrıntısı | `task retry`, `task assign` |
+| Görev ekle / düzenle / sil | `createTask()`, `updateTask()`, `deleteTask()` | görev formu | `task add\|edit\|rm` |
+| Planı dışa / içe aktar | `exportPlan()`, `importPlan()` (`plan-file.ts`) | palet, kaydet/aç dialogları | `export`, `import` |
+| Hedefi planlat | `planTasks()` | "Hedefi planlat" | `plan` |
+| Proje ayarları | `updateSettings()` (orkestratör aralık denetimi) | Proje ayarları | `settings set\|unset` (`settings.ts` ayrıştırır) |
+| İnceleme / onay | `review()`, `approve()` | inceleme ekranı | `review`, `approve` |
+
+Sağlayıcı hata sınıflandırması (`src/core/provider-errors.ts`) da ortaktır. Kullanım/bütçe özeti ise CLI'de
+`src/harness/usage.ts`'tedir; kenar çubuğu ölçeri oranı kendi bileşeninde ayrıca hesaplar (birleştirilmedi).
 
 ## Neden Electron?
 
