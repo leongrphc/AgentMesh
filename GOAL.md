@@ -83,7 +83,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 35. Sağlamlık: provider-errors sınıflandırıcısına gerçekçi örnek mesaj fikstürleri (Codex, Claude, Copilot, OpenCode, ağ/ECONNREFUSED/ETIMEDOUT, ENOENT spawn) ve yanlış pozitif örnekleri (normal çıktıdaki "limit" kelimesi) testi; bulunan yanlış sınıflamaları düzelt.
 - [x] 36. CLI: `agentmesh task retry --failed` — başarısız/engellenmiş tüm görevleri tek seferde sıraya al (`--json` listesi); completion ve docs.
 - [x] 37. README: `agentmesh doctor` yeni satırları ve docs/cli.md "Troubleshooting" bağlantısı (tr/en).
-- [ ] 38. Completion: `settings set` sonrası boolean anahtarlarda `true/false` değerleri (`autoContinue=true`).
+- [x] 38. Completion: `settings set` sonrası boolean anahtarlarda `true/false` değerleri (`autoContinue=true`).
 
 ## Açık sorular
 
@@ -93,6 +93,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 04:29 — #38 completion: boolean ayarlarda true/false (bash '=' bölünmeli/bölünmesiz, pwsh davranış testli; zsh yalnız metin); 253/253. Faz 2e bitti.
 - 2026-12-12 04:27 — #37 README (tr/en): doctor satırları, `task retry --failed`, docs/cli.md#troubleshooting bağlantısı.
 - 2026-12-12 04:27 — #36 `task retry --failed` (failed+blocked; kimlikle birlikte kullanım hata; `--json` liste), completion + docs; test journal'a doğrudan task.failed yazıyor (ajan yok); 253/253.
 - 2026-12-12 04:25 — #35 sınıflandırıcı: 16 gerçekçi sağlayıcı mesajı + 6 yanlış pozitif fikstürü; çıplak ENOENT artık 'CLI yok' değil, quota/rate limit yalnız limit ifadesiyle; Copilot/OpenCode/Gemini/PowerShell desenleri; 252/252. Mesajlar hafızadan derlendi, gerçek CLI'larla doğrulanmadı.
@@ -140,7 +141,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T04:27:47+03:00
+Heartbeat: 2026-12-12T04:28:29+03:00
 
 ## Durum
 
