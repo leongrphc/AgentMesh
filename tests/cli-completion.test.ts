@@ -21,6 +21,7 @@ test("completion scripts cover every command, subcommand and flag for each shell
       assert.ok(script.includes(name), `${shell}: ${name}`);
       for (const word of [...(entry.subcommands ?? []), ...(entry.flags ?? [])]) assert.ok(script.includes(word), `${shell}: ${name} ${word}`);
     }
+    for (const key of SPEC.settingKeys) assert.ok(script.includes(key), `${shell}: setting ${key}`);
     assert.ok(script.includes("agentmesh __ids"), `${shell} completes task ids live`);
   }
   assert.match(completionScript("powershell")!, /Register-ArgumentCompleter -Native -CommandName agentmesh/);
@@ -39,6 +40,35 @@ test("bash completion script parses and completes", { skip: !hasBash }, () => {
     execFileSync("bash", ["-n", file]);
     const reply = execFileSync("bash", ["-c", `source "${file.replace(/\\/g, "/")}"; COMP_WORDS=(agentmesh task s); COMP_CWORD=2; _agentmesh; echo "\${COMPREPLY[@]}"`], { encoding: "utf8" });
     assert.equal(reply.trim(), "show");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("bash completion offers setting keys and file paths", { skip: !hasBash }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "agentmesh-comp-"));
+  try {
+    const file = join(dir, "c.bash");
+    writeFileSync(file, completionScript("bash")!);
+    writeFileSync(join(dir, "plan.json"), "{}");
+    const complete = (line: string) => execFileSync("bash", ["-c", `cd "${dir.replace(/\\/g, "/")}"; source c.bash; COMP_WORDS=(${line}); COMP_CWORD=$(( \${#COMP_WORDS[@]} - 1 )); _agentmesh; echo "\${COMPREPLY[@]}"`], { encoding: "utf8" }).trim();
+    assert.equal(complete("agentmesh settings set max"), "maxCostUsd= maxTokens=");
+    assert.equal(complete("agentmesh settings unset auto"), "autoContinue autoReviewAgentId");
+    assert.equal(complete("agentmesh import pl"), "plan.json");
+    assert.equal(complete("agentmesh export --output pl"), "plan.json");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+const hasPwsh = (() => { try { execFileSync("pwsh", ["-NoProfile", "-Command", "1"], { stdio: "ignore" }); return true; } catch { return false; } })();
+
+test("powershell completion offers setting keys and file paths", { skip: !hasPwsh }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "agentmesh-comp-"));
+  try {
+    writeFileSync(join(dir, "c.ps1"), completionScript("powershell")!);
+    writeFileSync(join(dir, "plan.json"), "{}");
+    const complete = (line: string) => execFileSync("pwsh", ["-NoProfile", "-Command",
+      `Set-Location '${dir}'; . ./c.ps1; (TabExpansion2 -inputScript '${line}' -cursorColumn ${line.length}).CompletionMatches.CompletionText -join ' '`], { encoding: "utf8" }).trim();
+    assert.equal(complete("agentmesh settings set max"), "maxCostUsd= maxTokens=");
+    assert.equal(complete("agentmesh settings get test"), "testCommand");
+    assert.equal(complete("agentmesh import pl"), "plan.json");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

@@ -5,6 +5,8 @@
  * `agentmesh __ids` command, which prints one id per line and stays silent on any error.
  */
 
+import { SETTING_KEYS } from "./settings.js";
+
 export const SHELLS = ["powershell", "bash", "zsh"] as const;
 export type Shell = (typeof SHELLS)[number];
 
@@ -13,11 +15,20 @@ export interface CompletionSpec {
   globalFlags: string[];
   /** Subcommands of `task` that take a task id as their first argument. */
   taskIdSubcommands: string[];
+  /** Keys offered after `settings set` (as `key=`) and `settings get|unset`. */
+  settingKeys: readonly string[];
+  /** Commands whose positional argument is a file path. */
+  fileCommands: string[];
+  /** Flags whose value is a file path. */
+  fileFlags: string[];
 }
 
 export const SPEC: CompletionSpec = {
   globalFlags: ["--dir", "-C", "--data", "--lang", "--json", "--no-color", "--help", "--version"],
   taskIdSubcommands: ["show", "edit", "retry", "assign", "rm"],
+  settingKeys: SETTING_KEYS,
+  fileCommands: ["import"],
+  fileFlags: ["--file", "--output", "-o"],
   commands: {
     init: {},
     status: {},
@@ -54,8 +65,13 @@ function bash(spec: CompletionSpec): string {
     const idLine = name === "task"
       ? `        if [[ $cword -eq 3 && " ${words(spec.taskIdSubcommands)} " == *" \${words[2]} "* ]]; then COMPREPLY=( $(compgen -W "$(_agentmesh_ids)" -- "$cur") ); return; fi\n`
       : entry.takesTaskId ? `        if [[ $cword -eq 2 && "$cur" != -* ]]; then COMPREPLY=( $(compgen -W "$(_agentmesh_ids)" -- "$cur") ); return; fi\n` : "";
+    const settingsLine = name === "settings"
+      ? `        if [[ $cword -ge 3 && "\${words[2]}" == set ]]; then COMPREPLY=( $(compgen -W "${words(spec.settingKeys.map((key) => `${key}=`))}" -- "$cur") ); compopt -o nospace 2>/dev/null; return; fi\n`
+        + `        if [[ $cword -ge 3 && ( "\${words[2]}" == get || "\${words[2]}" == unset ) ]]; then COMPREPLY=( $(compgen -W "${words(spec.settingKeys)}" -- "$cur") ); return; fi\n`
+      : "";
+    const fileLine = spec.fileCommands.includes(name) ? `        if [[ "$cur" != -* ]]; then COMPREPLY=( $(compgen -f -- "$cur") ); return; fi\n` : "";
     const subLine = subs.length ? `        if [[ $cword -eq 2 && "$cur" != -* ]]; then COMPREPLY=( $(compgen -W "${words(subs)}" -- "$cur") ); return; fi\n` : "";
-    return `      ${name})\n${subLine}${idLine}        COMPREPLY=( $(compgen -W "${words(flags)}" -- "$cur") ); return ;;`;
+    return `      ${name})\n${subLine}${settingsLine}${idLine}${fileLine}        COMPREPLY=( $(compgen -W "${words(flags)}" -- "$cur") ); return ;;`;
   }).join("\n");
   return `# agentmesh bash completion. Install: agentmesh completion bash >> ~/.bashrc
 _agentmesh_ids() { agentmesh __ids 2>/dev/null; }
@@ -65,6 +81,7 @@ _agentmesh() {
   case "$prev" in
     -C|--dir|--data) COMPREPLY=( $(compgen -d -- "$cur") ); return ;;
     --after|--task) COMPREPLY=( $(compgen -W "$(_agentmesh_ids)" -- "$cur") ); return ;;
+    ${spec.fileFlags.join("|")}) COMPREPLY=( $(compgen -f -- "$cur") ); return ;;
   esac
   if [[ $cword -eq 1 ]]; then COMPREPLY=( $(compgen -W "${words(commands)} ${words(spec.globalFlags)}" -- "$cur") ); return; fi
   case "\${words[1]}" in
@@ -82,6 +99,11 @@ function zsh(spec: CompletionSpec): string {
     const flags = [...(entry.flags ?? []), ...spec.globalFlags];
     const parts: string[] = [];
     if (subs.length) parts.push(`(( CURRENT == 3 )) && [[ $cur != -* ]] && { compadd -- ${words(subs)}; return; }`);
+    if (name === "settings") {
+      parts.push(`(( CURRENT >= 4 )) && [[ $words[3] == set ]] && { compadd -S '' -- ${words(spec.settingKeys.map((key) => `${key}=`))}; return; }`);
+      parts.push(`(( CURRENT >= 4 )) && [[ $words[3] == (get|unset) ]] && { compadd -- ${words(spec.settingKeys)}; return; }`);
+    }
+    if (spec.fileCommands.includes(name)) parts.push(`[[ $cur != -* ]] && { _files; return; }`);
     if (name === "task") parts.push(`(( CURRENT == 4 )) && [[ " ${words(spec.taskIdSubcommands)} " == *" $words[3] "* ]] && { compadd -- \${(f)"$(agentmesh __ids 2>/dev/null)"}; return; }`);
     else if (entry.takesTaskId) parts.push(`(( CURRENT == 3 )) && [[ $cur != -* ]] && { compadd -- \${(f)"$(agentmesh __ids 2>/dev/null)"}; return; }`);
     parts.push(`compadd -- ${words(flags)}`);
@@ -94,6 +116,7 @@ _agentmesh() {
   case $prev in
     -C|--dir|--data) _files -/; return ;;
     --after|--task) compadd -- \${(f)"$(agentmesh __ids 2>/dev/null)"}; return ;;
+    ${spec.fileFlags.join("|")}) _files; return ;;
   esac
   if (( CURRENT == 2 )); then compadd -- ${words(commands)} ${words(spec.globalFlags)}; return; fi
   case $words[2] in
@@ -116,12 +139,21 @@ ${table}
   }
   $global = @(${quote(spec.globalFlags)})
   $taskIdSubs = @(${quote(spec.taskIdSubcommands)})
+  $settingKeys = @(${quote(spec.settingKeys)})
+  $fileCommands = @(${quote(spec.fileCommands)})
   $tokens = @($commandAst.CommandElements | Select-Object -Skip 1 | ForEach-Object { $_.ToString() })
   if ($wordToComplete -ne '' -and $tokens.Count -gt 0) { $tokens = @($tokens | Select-Object -SkipLast 1) }
   $prev = if ($tokens.Count) { $tokens[-1] } else { '' }
   $ids = { @(agentmesh __ids 2>$null) }
+  $files = {
+    $parent = Split-Path $wordToComplete -Parent
+    @(Get-ChildItem -Path "$wordToComplete*" -ErrorAction SilentlyContinue | ForEach-Object { if ($parent) { Join-Path $parent $_.Name } else { $_.Name } })
+  }
   $candidates = @()
-  if ($prev -in '-C', '--dir', '--data') {
+  if ($prev -in ${quote(spec.fileFlags)}) {
+    & $files | ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ProviderItem', $_) }
+    return
+  } elseif ($prev -in '-C', '--dir', '--data') {
     $candidates = @(Get-ChildItem -Directory -Name -ErrorAction SilentlyContinue)
   } elseif ($prev -in '--after', '--task') {
     $candidates = & $ids
@@ -132,6 +164,12 @@ ${table}
     if ($entry) {
       if ($wordToComplete -notlike '-*' -and $tokens.Count -eq 1 -and $entry.Subs.Count) { $candidates = $entry.Subs }
       elseif ($wordToComplete -notlike '-*' -and $tokens.Count -eq 1 -and $entry.Ids) { $candidates = & $ids }
+      elseif ($tokens[0] -eq 'settings' -and $tokens.Count -ge 2 -and $tokens[1] -eq 'set') { $candidates = @($settingKeys | ForEach-Object { "$_=" }) }
+      elseif ($tokens[0] -eq 'settings' -and $tokens.Count -ge 2 -and $tokens[1] -in 'get', 'unset') { $candidates = $settingKeys }
+      elseif ($wordToComplete -notlike '-*' -and $tokens[0] -in $fileCommands) {
+        & $files | ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ProviderItem', $_) }
+        return
+      }
       elseif ($wordToComplete -notlike '-*' -and $tokens[0] -eq 'task' -and $tokens.Count -eq 2 -and $tokens[1] -in $taskIdSubs) { $candidates = & $ids }
       else { $candidates = $entry.Flags + $global }
     }
