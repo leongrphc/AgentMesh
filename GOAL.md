@@ -221,7 +221,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 - [x] 122. Yönetici geçişinde proje özeti (git ls-files + README + kurallar) her görev için yeniden okunuyor → geçiş başına bir kez; test.
 - [x] 123. docs/cli.md sorun giderme: yönetici modu (desteklenmeyen model → --model / task edit --model; "size bırakıldı" → task show + Yöneticiye incelet; Durdur; maliyet).
 - [x] 124. Kullanılmayan kod/ihracat taraması (tsc --noUnusedLocals --noUnusedParameters) ve temizlik.
-- [ ] 125. Masaüstü paketleme kontrolü: `desktop:package` ağ indirmeden çalışıyorsa paketleme + `desktop:package:smoke`; değilse not.
+- [x] 125. Masaüstü paketleme kontrolü: `desktop:package` ağ indirmeden çalışıyorsa paketleme + `desktop:package:smoke`; değilse not.
 - [ ] 126. CHANGELOG faz 3e/3f.
 
 ## Açık sorular
@@ -231,6 +231,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 12:40 — #125 `desktop:package` ağ indirmeden çalıştı (dist/releases/AgentMesh-0.1.0-win-x64-YHloRL), `desktop:package:smoke` paketlenmiş exe ile geçti (masaüstü, editör, context, birleştirme smoke). Kurulum dosyası (installer) denenmedi.
 
 - 2026-12-12 12:38 — #124 tsc --noUnusedLocals --noUnusedParameters: tek bulgu (merge-smoke kullanılmayan içe aktarma) kaldırıldı; artık temiz.
 
@@ -471,7 +473,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T12:35:47+03:00
+Heartbeat: 2026-12-12T12:40:33+03:00
 
 ## Durum
 
