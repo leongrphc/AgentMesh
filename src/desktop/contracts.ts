@@ -150,6 +150,7 @@ export interface DesktopAPI {
   decidePermission(requestId: string, executionId: string, digest: string, decision: PermissionDecision, reason?: string): Promise<void>;
   checkAgents(): Promise<void>;
   setTheme(theme: "system" | "dark" | "light"): Promise<void>;
-  setNotifications(enabled: boolean): Promise<void>;
+  /** Notification switch and the language their texts use. */
+  setNotifications(enabled: boolean, locale?: "tr" | "en"): Promise<void>;
   subscribe(listener: (state: DesktopState) => void): () => void;
 }

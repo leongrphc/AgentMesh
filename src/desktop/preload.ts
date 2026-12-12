@@ -62,7 +62,7 @@ const api: DesktopAPI = {
   decidePermission: (requestId, executionId, digest, decision, reason) => ipcRenderer.invoke("mesh:permission", requestId, executionId, digest, decision, reason),
   checkAgents: () => ipcRenderer.invoke("mesh:check-agents"),
   setTheme: (theme) => ipcRenderer.invoke("mesh:set-theme", theme),
-  setNotifications: (enabled) => ipcRenderer.invoke("mesh:set-notifications", enabled),
+  setNotifications: (enabled, locale) => ipcRenderer.invoke("mesh:set-notifications", enabled, locale),
   subscribe: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, state: DesktopState) => listener(state);
     ipcRenderer.on("mesh:changed", handler);

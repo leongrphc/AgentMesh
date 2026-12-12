@@ -727,11 +727,12 @@ app.whenReady().then(async () => {
       if (process.platform !== "darwin") window.setTitleBarOverlay(titleBarOverlay());
     }
   });
-  handle("mesh:set-notifications", (enabled) => {
+  const alerts = new AlertTracker();
+  handle("mesh:set-notifications", (enabled, locale) => {
     if (typeof enabled !== "boolean") throw new Error("Geçersiz bildirim tercihi");
     notificationsEnabled = enabled;
+    if (locale === "tr" || locale === "en") alerts.locale = locale;
   });
-  const alerts = new AlertTracker();
   const pushDesktopAlert = (title: string, body: string) => {
     if (smoke || !notificationsEnabled || !window || window.isDestroyed() || window.isFocused()) return;
     window.flashFrame(true);
@@ -751,7 +752,7 @@ app.whenReady().then(async () => {
       updateTimer = undefined;
       const current = service.currentState();
       if (current) {
-        for (const alert of alerts.next({ projectId: current.snapshot.project.id, busy: current.busy, permissions: current.permissions, tasks: current.snapshot.tasks })) {
+        for (const alert of alerts.next({ projectId: current.snapshot.project.id, busy: current.busy, permissions: current.permissions, tasks: current.snapshot.tasks, events: current.events })) {
           pushDesktopAlert(alert.title, alert.body);
         }
       }

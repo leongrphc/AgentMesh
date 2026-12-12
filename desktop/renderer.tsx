@@ -138,7 +138,7 @@ function App() {
   useEffect(() => {
     applyPreferences(prefs);
     void api.setTheme?.(prefs.theme).catch(() => {});
-    void api.setNotifications?.(prefs.notifications).catch(() => {});
+    void api.setNotifications?.(prefs.notifications, prefs.locale).catch(() => {});
   }, [api, prefs]);
   const updatePrefs = (next: UiPreferences) => { writePreferences(next); setPrefs(next); };
   const locale = prefs.locale;

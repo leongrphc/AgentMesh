@@ -36,3 +36,19 @@ test("run summary text", () => {
   assert.equal(runSummary(["running"]), undefined);
   assert.equal(runSummary(["completed", "completed", "cancelled"]), "2 tamamlandı · 1 durduruldu");
 });
+
+test("alerts follow the UI language and surface manager notes that need the user or end the job", () => {
+  const tracker = new AlertTracker();
+  tracker.locale = "en";
+  const base = { projectId: "p", busy: false, permissions: [], tasks: [{ id: "a", title: "A", status: "pending" as const }] };
+  tracker.next({ ...base, events: [{ at: "1", tool: "MGR", text: "old note", kind: "error" }] });
+  assert.deepEqual(tracker.next({ ...base, tasks: [{ id: "a", title: "A", status: "pending_review" }] }), [{ title: "AgentMesh · Review ready", body: "A" }]);
+  const alerts = tracker.next({ ...base, events: [
+    { at: "1", tool: "MGR", text: "old note", kind: "error" },
+    { at: "2", tool: "MGR", text: "Manager accepted", kind: "event" },
+    { at: "3", tool: "MGR", text: "Manager could not decide; it waits for you", kind: "error" },
+    { at: "4", tool: "MGR", text: "Final report: done", kind: "event", detail: "## Done" },
+  ] });
+  assert.deepEqual(alerts.map((alert) => alert.body), ["Manager could not decide; it waits for you", "Final report: done"]);
+  assert.equal(runSummary(["completed", "failed"], "en"), "1 completed · 1 need attention");
+});
