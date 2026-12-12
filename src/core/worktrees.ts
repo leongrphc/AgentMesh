@@ -48,8 +48,7 @@ function git(cwd: string, ...args: string[]): string {
 function exactRoot(path: string): string {
   const root = git(path, "rev-parse", "--show-toplevel").trim();
   // realpath.native expands Windows 8.3 short names (C:\Users\RUNNER~1) that git reports in long form.
-  const canonical = (value: string) => { try { return realpathSync.native(resolve(value)); } catch { return resolve(value); } };
-  if (canonical(root).toLowerCase() !== canonical(path).toLowerCase()) {
+  if (!samePath(root, path)) {
     throw new Error(`Depo kökü kullanılmalı: ${root}`);
   }
   return realpathSync(path);
@@ -114,7 +113,7 @@ export class WorktreeManager {
     excludeAgentmeshDir(root);
     const path = join(worktreesRoot(root), "integration");
     const existing = checkedOutAt(root, branch);
-    if (existing && resolve(existing).toLowerCase() !== resolve(path).toLowerCase()) {
+    if (existing && !samePath(existing, path)) {
       // Earlier versions kept it next to the repository. Move it inside when it is clean; an
       // in-progress merge resolution stays where it is so nothing half-done is disturbed.
       const clean = !git(existing, "status", "--porcelain", "--untracked-files=normal").trim() && !mergeInProgress(existing);
@@ -260,7 +259,7 @@ export class WorktreeManager {
     const root = exactRoot(repoPath);
     if (!isAbsolute(lease.path) || !existsSync(lease.path)) throw new Error(`Worktree bulunamadı: ${lease.path}`);
     const actual = realpathSync(lease.path);
-    const inside = (base: string) => actual.toLowerCase().startsWith((realpathSafe(base) + sep).toLowerCase());
+    const inside = (base: string) => canonicalPath(actual).toLowerCase().startsWith((canonicalPath(base) + sep).toLowerCase());
     if (!inside(worktreesRoot(root)) && !inside(legacyWorktreesRoot(root))) {
       throw new Error(`Beklenmeyen worktree konumu: ${lease.path}`);
     }
@@ -268,7 +267,7 @@ export class WorktreeManager {
     if (actualBranch !== lease.branch) throw new Error("Worktree branch eşleşmiyor");
     const commonDir = git(actual, "rev-parse", "--path-format=absolute", "--git-common-dir").trim();
     const expectedCommon = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").trim();
-    if (resolve(commonDir).toLowerCase() !== resolve(expectedCommon).toLowerCase()) {
+    if (!samePath(commonDir, expectedCommon)) {
       throw new Error("Worktree farklı repoya ait");
     }
     return { path: actual, branch: lease.branch, baseCommit: lease.baseCommit };
@@ -505,6 +504,15 @@ export class WorktreeManager {
   }
 }
 
-function realpathSafe(path: string): string {
-  return existsSync(path) ? realpathSync(path) : resolve(path);
+/**
+ * Spelling-independent form of a path for comparisons: realpath.native also expands Windows 8.3
+ * short names (C:\Users\RUNNER~1), which git always reports in long form. Not used for hashing.
+ */
+function canonicalPath(path: string): string {
+  try { return realpathSync.native(resolve(path)); } catch { return resolve(path); }
 }
+
+function samePath(a: string, b: string): boolean {
+  return canonicalPath(a).toLowerCase() === canonicalPath(b).toLowerCase();
+}
+

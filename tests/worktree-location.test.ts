@@ -48,12 +48,12 @@ test("worktrees created next to the repository by earlier versions keep working"
     git(repo, "worktree", "remove", "--force", integration.path);
     git(repo, "worktree", "add", join(legacyRoot, "integration"), integration.branch);
     // A clean legacy integration worktree is moved inside the repository…
-    assert.equal(realpathSync(manager.integration(repo).path), realpathSync(join(repo, ".agentmesh", "worktrees", "integration")));
+    assert.equal(realpathSync.native(manager.integration(repo).path), realpathSync.native(join(repo, ".agentmesh", "worktrees", "integration")));
     assert.ok(!existsSync(join(legacyRoot, "integration")));
     // …but one with work in progress is left where it is.
     git(repo, "worktree", "move", join(repo, ".agentmesh", "worktrees", "integration"), join(legacyRoot, "integration"));
     writeFileSync(join(legacyRoot, "integration", "wip.txt"), "unfinished");
-    assert.equal(realpathSync(manager.integration(repo).path), realpathSync(join(legacyRoot, "integration")), "dirty legacy worktree stays");
+    assert.equal(realpathSync.native(manager.integration(repo).path), realpathSync.native(join(legacyRoot, "integration")), "dirty legacy worktree stays");
     rmSync(join(legacyRoot, "integration", "wip.txt"));
     git(repo, "worktree", "add", "-b", "agentmesh/legacy-task", join(legacyRoot, "task"), integration.branch);
     assert.equal(manager.reopen(repo, { path: join(legacyRoot, "task"), branch: "agentmesh/legacy-task" }).branch, "agentmesh/legacy-task");
