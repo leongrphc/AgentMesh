@@ -116,7 +116,12 @@ Saf karar mantığı `src/core/manager.ts`'te (`managerPrompt`, `parseVerdict`, 
   `agentmesh run` `managerBusy` bitene kadar bekler.
 - Orkestratörde yönetici varken izinler Full Mode gibi otomatik verilir, ama Full Mode'un kalite bakmadan onaylaması
   devre dışıdır. Projeye uygulama yalnız Full Mode da açıksa otomatiktir.
-- Testler sağlayıcı çağırmaz: `DesktopService` `adapters` seçeneği betikli çalışanlar, `managerJudge` sahte yönetici alır.
+- Her karar `task.manager.reviewed` olayıyla görevin `managerHistory`'sine yazılır; yönetici çağrılarının süre/token/maliyeti
+  `task.usage.recorded` (`role: "manager"`) ile görev toplamına ve bütçeye girer, çalıştırma sayılmaz.
+- Final kontrol (`managerFinal`): tüm görevler kabul edilince entegrasyon diff'i (`WorktreeManager.integrationDiff`) ve hedef
+  yöneticiye verilir; `parseFinal` → rapor ya da en çok 3 ek görev, en çok 2 final turu.
+- `planGoal` (CLI `goal`): yönetici ayarlarını yazar, yöneticiye planlatır, görevleri ya hep ya hiç ekler.
+- Testler sağlayıcı çağırmaz: `DesktopService` `adapters` seçeneği betikli çalışanlar, `conversation` (planlama + inceleme) ya da `managerJudge` sahte yönetici alır.
 
 ## Neden Electron?
 

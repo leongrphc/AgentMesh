@@ -9,6 +9,9 @@ nothing here has been released yet (version `0.1.0`).
 - With `--json`, an error that stops a command is now written to **stderr** as `{"error": "…", "code": 1|2}` (code = exit code). It used to go to stdout without a code, and argument errors were plain text. Scripts that read `error` from stdout must read stderr.
 
 ### CLI
+- `agentmesh goal "<goal>" --manager <agent> [--workers a,b] [--escalate agent] [--rounds N] [--dry-run]`: one command for an autonomous job; the manager plans, workers build, the manager reviews, sends back and accepts, then runs a final check and prints its report.
+- `agentmesh task edit` can change `--model`/`--agent` of a task that already ran (failed, blocked, cancelled); `agentmesh task cancel <id>`.
+- `agentmesh task show` lists the manager history of a task.
 - `agentmesh watch`: live, read-only status board (task groups, budget, recent activity) that works while the desktop app or `agentmesh run` has the project open; `--interval`, `--once`, `--json`. Core: `SqliteJournal.openReadOnly` (no lock, writes throw) and a replay-only `Orchestrator` mode without restart recovery.
 - `agentmesh status` suggests `agentmesh task retry --failed` when two or more tasks failed or are blocked.
 - `agentmesh status --json` carries `blocked`: each blocked task with the ids of its root causes.
@@ -33,6 +36,8 @@ nothing here has been released yet (version `0.1.0`).
 - `agentmesh task show` explains failed tasks: missing CLI, login, quota/rate limit, timeout or network, with the provider's login command.
 
 ### Desktop
+- Manager mode, continued: reviews count toward the budget (shown as "N manager reviews"); every decision is kept as the task's manager history; a final check of the whole job against the goal opens up to three follow-up tasks or writes a report; any worker failure goes once to the escalation agent and its blocked dependents follow; the plan dialog plans with the manager and leaves the tasks to it; notifications for manager decisions that need you and for the final report.
+- Notifications follow the UI language; agent output lines get English labels.
 - **Manager mode**: a manager agent you choose reviews every finished task (instruction, diff, new files, tests) and sends it back to the worker with feedback or accepts it into the integration branch, until all work is accepted. Round limit (default 3), one escalation agent with its own rounds, failed tests and out-of-scope changes go back without a manager call, limit/login failures move to the escalation agent; only tasks it cannot settle wait for the user. Settings in Project settings and `agentmesh settings` (`managerAgentId`, `managerMaxRounds`, `managerEscalateAgentId`); `agentmesh run` waits for the manager.
 - A cancelled or interrupted task gets a "What to do" note with the hand-off action; its next-step line no longer asks to read an error it does not have.
 - The dependency map highlights the root cause of blocked work (heavier red frame, "root" label) and draws the edges that hold tasks back dashed. Its node colors were broken (they pointed at CSS variables that no longer existed) and are fixed.
@@ -55,6 +60,7 @@ nothing here has been released yet (version `0.1.0`).
 - Accessibility: muted text and light-theme status colors reach WCAG AA (4.5:1), guarded by a test; unlabeled inputs fixed; the desktop smoke fails on controls without an accessible name.
 
 ### Core
+- Codex failures keep the provider's reason (e.g. an unsupported model); the error classifier recognizes unusable models.
 - `src/core/budget.ts`: one budget ratio and level (ok / near at 80 % / over) for the sidebar meter, `agentmesh usage` and `status`; `--json` budget carries `level`.
 - `src/core/task-deps.ts`: `blockingRoots` and `waitingOn`, shared by the desktop task detail and the CLI.
 - Sharper provider error classification: a missing file (bare `ENOENT`) is no longer reported as a missing CLI, and test names or modules mentioning "quota" or "rate limit" are not mistaken for limits; recognizes more real messages from Codex, Claude Code, Copilot, OpenCode and Gemini.
