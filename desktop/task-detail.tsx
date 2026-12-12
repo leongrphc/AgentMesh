@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { TaskRecord } from "../src/core/contracts.js";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
 import { classifyProviderError, providerName } from "../src/core/provider-errors.js";
+import { blockingRoots } from "../src/core/task-deps.js";
 import { t } from "./i18n.js";
 import type { LocalePreference } from "./preferences.js";
 import { formatCost, formatDuration, formatTokens } from "../src/desktop/event-text.js";
@@ -101,7 +102,7 @@ export function TaskProperties({ task, state, api, pending, act }: { task: TaskR
 }
 
 /** Main column of the overview tab: what happened and what to do next. */
-export function TaskDetail({ task, state, api, onOpenAgents, locale = "tr" }: { task: TaskRecord; state: DesktopState; api: DesktopAPI; onOpenAgents?: () => void; locale?: LocalePreference }) {
+export function TaskDetail({ task, state, api, onOpenAgents, onSelectTask, locale = "tr" }: { task: TaskRecord; state: DesktopState; api: DesktopAPI; onOpenAgents?: () => void; onSelectTask?: (id: string) => void; locale?: LocalePreference }) {
   const { project } = state.snapshot;
   const hint = nextStep(task, state.busy);
   const recent = state.events.filter((event) => event.taskId === task.id).slice(-4).reverse();
@@ -110,11 +111,20 @@ export function TaskDetail({ task, state, api, onOpenAgents, locale = "tr" }: { 
   const adviceText = advice && t(locale, `advice.${advice.kind}`)
     .replace("{name}", providerName(provider) ?? t(locale, "advice.agent"))
     .replace("{command}", advice.command ? `: ${locale === "en" ? advice.command.replace("(sonra /login)", "(then /login)") : advice.command}` : "");
+  const roots = task.status === "blocked" ? blockingRoots(task, state.snapshot.tasks) : [];
   return <section className="task-detail" aria-label="Seçili görev">
     {hint && <p className={`next-step ${task.status}`}>{hint}</p>}
     {task.feedback && !task.feedback.addressed && <div className="note warn"><b>Geri bildiriminiz ({task.feedback.round}. tur)</b><p className="feedback-note">{task.feedback.text}</p></div>}
     {task.handoff && <p className="handoff-note">{task.handoff.from} ajanından devralındı · {new Date(task.handoff.at).toLocaleString("tr-TR")}</p>}
     {task.error && <pre className="task-error">{task.error}</pre>}
+    {!!roots.length && <div className="note warn blocked-by" role="note" data-testid="blocked-by">
+      <b>{t(locale, "blocked.title")}</b><p>{t(locale, "blocked.body")}</p>
+      <ul className="blocked-roots">{roots.map((root) => <li key={root.id}>
+        <span className={`status ${root.status}`}>{STATUS_LABEL[root.status]}</span>
+        <span className="clip" title={root.title}>{root.title}</span>
+        {onSelectTask && <button type="button" className="small" aria-label={`${t(locale, "blocked.go")}: ${root.title}`} onClick={() => onSelectTask(root.id)}>{t(locale, "blocked.go")}</button>}
+      </li>)}</ul>
+    </div>}
     {advice && <div className="note warn error-advice" role="note">
       <b>{t(locale, "advice.title")}</b><p>{adviceText}</p>
       {(() => {

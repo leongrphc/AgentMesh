@@ -24,6 +24,8 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
   writeFileSync(join(repo, "src/app.txt"), "initial\n"); git("add", "."); git("commit", "-m", "fixture");
   const task: AgentTask = { id: "quota", agentId: "worker", projectId: "smoke-advice", title: "Smoke kota",
     instruction: "Local fixture only", allowedPaths: ["src/**"], dependsOn: [] };
+  const dependent: AgentTask = { id: "after-quota", agentId: "helper", projectId: "smoke-advice", title: "Smoke bekleyen",
+    instruction: "Local fixture only", allowedPaths: ["src/**"], dependsOn: ["quota"] };
   const agents = [{ id: "worker", provider: "claude" }, { id: "helper", provider: "codex" }];
   const journal = new SqliteJournal(configJournalPath(repo));
   try {
@@ -33,19 +35,26 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
       throw new Error("Claude AI usage limit reached. Your limit will reset at 5am.");
     } });
     engine.addTask(task);
+    engine.addTask(dependent);
     await engine.run("smoke-advice", 1);
     if (engine.snapshot("smoke-advice").tasks[0]?.status !== "failed") throw new Error("Kota fikstürü başarısız görev üretmedi");
+    // The run loop only blocks dependents in Full Mode; mark it the way the orchestrator would.
+    journal.append({ type: "task.blocked", projectId: "smoke-advice", taskId: dependent.id });
   } finally { journal.close(); }
   const config = join(root, "config.json");
-  writeFileSync(config, JSON.stringify({ projectId: "smoke-advice", repoPath: repo, agents, tasks: [task] }));
+  writeFileSync(config, JSON.stringify({ projectId: "smoke-advice", repoPath: repo, agents, tasks: [task, dependent] }));
   service.openConfig(config);
   const result = await window.webContents.executeJavaScript(`(async () => {
     const wait = async (find, label) => {
       for (let i = 0; i < 200; i++) { const value = find(); if (value) return value; await new Promise(r => setTimeout(r, 50)); }
       throw new Error('Ne yapmalı smoke zaman aşımı: ' + label);
     };
-    (await wait(() => [...document.querySelectorAll('.task-row')].find(e => e.textContent.includes('Smoke kota')), 'görev satırı')).click();
+    (await wait(() => [...document.querySelectorAll('.task-row')].find(e => e.textContent.includes('Smoke bekleyen')), 'engellenmiş görev satırı')).click();
     (await wait(() => document.querySelector('[data-testid="view-overview"]'), 'genel bakış sekmesi')).click();
+    const blocked = await wait(() => { const node = document.querySelector('.task-detail [data-testid=blocked-by]'); return node?.offsetParent && node; }, 'Engelleyen notu');
+    if (!blocked.textContent.includes('Smoke kota')) throw new Error('Engelleyen notu kökü göstermiyor: ' + blocked.textContent);
+    (await wait(() => blocked.querySelector('button[aria-label="Göreve git: Smoke kota"]'), 'Göreve git düğmesi')).click();
+    await wait(() => document.querySelector('.task-row.selected, .task-row[aria-selected=true]')?.textContent.includes('Smoke kota'), 'kök görev seçildi');
     const note = await wait(() => { const node = document.querySelector('.task-detail .error-advice'); return node?.offsetParent && node; }, 'görünür ipucu notu');
     const text = note.textContent;
     const button = [...note.querySelectorAll('button')].find(e => e.textContent === 'Başka ajana devret');

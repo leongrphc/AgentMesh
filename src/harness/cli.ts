@@ -24,6 +24,7 @@ import { parsePlan, PlanError } from "../desktop/plan-file.js";
 import { cliSource, devElectron, findLauncher } from "./launcher.js";
 import { costText, tokenText, usageReport, type UsageRow } from "./usage.js";
 import { budgetLevel } from "../core/budget.js";
+import { blockingRoots, waitingOn } from "../core/task-deps.js";
 import { c, colorDiff, duration, setColor, statusBadge, table, TASK_GROUPS, time, truncate, STATUSES } from "./format.js";
 import { detectLang, LANGS, normalizeLang, setLang, T, type Lang } from "./messages.js";
 
@@ -179,21 +180,6 @@ function taskSummary(task: TaskRecord) {
     integratedCommit: task.integratedCommit, usage: task.usage, feedback: task.feedback, handoff: task.handoff };
 }
 
-const STUCK: readonly string[] = ["failed", "blocked", "needs_review", "cancelled"];
-
-/** The dependencies (followed through blocked ones) that keep a blocked task from running, without duplicates. */
-export function blockingRoots(task: TaskRecord, tasks: readonly TaskRecord[], seen = new Set<string>()): TaskRecord[] {
-  const roots: TaskRecord[] = [];
-  for (const id of task.dependsOn) {
-    const dep = tasks.find((item) => item.id === id);
-    if (!dep || seen.has(dep.id) || !STUCK.includes(dep.status)) continue;
-    seen.add(dep.id);
-    const deeper = dep.status === "blocked" ? blockingRoots(dep, tasks, seen) : [];
-    roots.push(...(deeper.length ? deeper : [dep]));
-  }
-  return roots;
-}
-
 function nextHint(state: DesktopState): string | undefined {
   const tasks = state.snapshot.tasks;
   const review = tasks.find((task) => task.status === "pending_review");
@@ -319,7 +305,7 @@ const COMMANDS: Record<string, Handler> = {
         const provider = state.agents.find((agent) => agent.id === task.agentId)?.provider;
         const advice = task.status === "failed" || task.status === "needs_review" || task.status === "blocked" ? classifyProviderError(task.error, provider) : undefined;
         const deps = task.dependsOn.map((id) => ({ id, status: state.snapshot.tasks.find((other) => other.id === id)?.status }));
-        const waiting = deps.filter((dep) => dep.status !== "completed").map((dep) => dep.id);
+        const waiting = waitingOn(task, state.snapshot.tasks);
         if (ctx.json) return emit(ctx, { ...taskSummary(task), instruction: task.instruction, tests: task.tests, crossReview: task.crossReview,
           dependsOnStatus: Object.fromEntries(deps.map((dep) => [dep.id, dep.status ?? "missing"])),
           ...(task.status === "blocked" ? { blockedBy: blockingRoots(task, state.snapshot.tasks).map((root) => root.id) } : {}),
