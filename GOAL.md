@@ -226,7 +226,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 
 ## Faz 3g backlog (2026-12-12 öğleden sonra)
 
-- [ ] 127. Yönetici notları (MGR etkinlik satırları) İngilizce eşli (textEn): İngilizce arayüzde ve `--lang en` CLI'de Türkçe kalıyordu; test.
+- [x] 127. Yönetici notları (MGR etkinlik satırları) İngilizce eşli (textEn): İngilizce arayüzde ve `--lang en` CLI'de Türkçe kalıyordu; test.
 - [ ] 128. `agentmesh plan`: yönetici modu açıksa planlayıcı varsayılanı yönetici (masaüstü plan dialoguyla tutarlı); test.
 - [ ] 129. Proje ayarları: yönetici seçili ama yedek ajan yoksa tek satır öneri ("limit/hata durumunda iş durur; yedek ajan önerilir").
 - [ ] 130. CHANGELOG faz 3g; 15:50 kapanış.
@@ -238,6 +238,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 12:46 — #127 yönetici notlarına İngilizce eş (25 kalıplık tablo; hata/geri bildirim içeriği değişmez); bildirimler de; yönetici testleri üretilen her notta textEn olduğunu denetliyor; 316/316. CI son push için yeşil.
 
 - 2026-12-12 12:40 — #126 CHANGELOG faz 3e/3f. Faz 3g (127–130) eklendi.
 
@@ -482,7 +484,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T12:40:33+03:00
+Heartbeat: 2026-12-12T12:46:10+03:00
 
 ## Durum
 
