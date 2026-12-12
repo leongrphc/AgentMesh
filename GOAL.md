@@ -216,6 +216,14 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 - [x] 120. Faz 3 kod incelemesi (/code-review, faz 3 farkı); bulguları düzelt.
 - [ ] 121. CI'ı kontrol et; CHANGELOG faz 3e; 15:50 kapanış (STATUS: DONE, özet).
 
+## Faz 3f backlog (2026-12-12 öğleden sonra)
+
+- [ ] 122. Yönetici geçişinde proje özeti (git ls-files + README + kurallar) her görev için yeniden okunuyor → geçiş başına bir kez; test.
+- [ ] 123. docs/cli.md sorun giderme: yönetici modu (desteklenmeyen model → --model / task edit --model; "size bırakıldı" → task show + Yöneticiye incelet; Durdur; maliyet).
+- [ ] 124. Kullanılmayan kod/ihracat taraması (tsc --noUnusedLocals --noUnusedParameters) ve temizlik.
+- [ ] 125. Masaüstü paketleme kontrolü: `desktop:package` ağ indirmeden çalışıyorsa paketleme + `desktop:package:smoke`; değilse not.
+- [ ] 126. CHANGELOG faz 3e/3f.
+
 ## Açık sorular
 
 - (yok) — `agentmesh watch` kullanıcı onayıyla 2026-12-12 yapıldı.
