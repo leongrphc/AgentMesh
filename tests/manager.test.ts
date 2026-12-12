@@ -71,3 +71,19 @@ test("project conventions come from AGENTS.md, CLAUDE.md and CONTRIBUTING.md whe
     assert.equal(projectConventions(root), "AGENTS.md:\nUse tabs.\n\n\nCONTRIBUTING.md:\nWrite tests.\n");
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test("verdicts with code and braces in the feedback parse (the third real run failed on this)", () => {
+  const feedback = "1) In set(): touch(key, { value, ttlMs: entryTtl }); while (entries.size > max) { evict(); }\n2) Add \\\"quoted\\\" tests";
+  const answer = `Review notes.\n\n${JSON.stringify({ decision: "changes", feedback })}`;
+  assert.deepEqual(parseVerdict(answer), { decision: "changes", feedback });
+  assert.deepEqual(parseVerdict('Done.\n```json\n{"decision": "approve", "feedback": "uses {braces} fine"}\n```'), { decision: "approve", feedback: "uses {braces} fine" });
+  assert.equal(parseVerdict('{"decision": "changes", "feedback": "unterminated {'), undefined);
+});
+
+test("final verdict with nested task objects and a fenced JSON block", async () => {
+  const { parseFinal } = await import("../src/core/manager.js");
+  const final = parseFinal('## Report\nMissing docs.\n```json\n{"decision": "more", "tasks": [{"id": "docs", "title": "Docs", "instruction": "Write {x} docs", "allowedPaths": ["docs/**"]}]}\n```');
+  assert.equal(final?.decision, "more");
+  assert.equal(final?.report, "## Report\nMissing docs.");
+  assert.equal(final?.tasks[0]?.instruction, "Write {x} docs");
+});

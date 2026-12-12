@@ -58,10 +58,33 @@ export function managerPrompt(input: ManagerReviewInput): string {
  * Reads the verdict from the manager's answer: the last JSON object that has a valid `decision`.
  * Undefined when there is none, so an unreadable answer never counts as an approval.
  */
+/**
+ * JSON objects in free text that start with a "decision" key, last first, with where they start. Braces
+ * inside JSON strings (code in the feedback, for one) are skipped, so nested or code-heavy answers parse.
+ */
+export function decisionObjects(text: string): Array<{ raw: string; index: number }> {
+  const found: Array<{ raw: string; index: number }> = [];
+  for (const match of text.matchAll(/\{\s*"decision"\s*:/g)) {
+    let depth = 0, inString = false, escaped = false;
+    for (let i = match.index; i < text.length; i++) {
+      const char = text[i]!;
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (char === "\\") escaped = true;
+        else if (char === '"') inString = false;
+        continue;
+      }
+      if (char === '"') inString = true;
+      else if (char === "{") depth++;
+      else if (char === "}" && --depth === 0) { found.push({ raw: text.slice(match.index, i + 1), index: match.index }); break; }
+    }
+  }
+  return found.reverse();
+}
+
 export function parseVerdict(text: string | undefined): ManagerVerdict | undefined {
   if (!text) return undefined;
-  const candidates = text.match(/\{[^{}]*"decision"[^{}]*\}/g) ?? [];
-  for (const raw of candidates.reverse()) {
+  for (const { raw } of decisionObjects(text)) {
     try {
       const value = JSON.parse(raw) as { decision?: unknown; feedback?: unknown };
       if (value.decision !== "approve" && value.decision !== "changes") continue;
@@ -133,12 +156,17 @@ export function finalPrompt(input: { goal?: string; tasks: ReadonlyArray<Pick<Ta
 /** Reads the final verdict; the report is the text before the JSON line. Undefined when unreadable. */
 export function parseFinal(text: string | undefined): FinalVerdict | undefined {
   if (!text) return undefined;
-  const match = [...text.matchAll(/\{"decision"[\s\S]*\}\s*$/g)].at(-1) ?? [...text.matchAll(/\{\s*"decision"[\s\S]*?\}\s*\]?\s*\}/g)].at(-1);
-  if (!match) return undefined;
-  let value: { decision?: unknown; tasks?: unknown };
-  try { value = JSON.parse(match[0].trim()) as typeof value; } catch { return undefined; }
-  if (value.decision !== "done" && value.decision !== "more") return undefined;
-  const report = text.slice(0, match.index).trim().slice(0, 12000);
+  let value: { decision?: unknown; tasks?: unknown } | undefined;
+  let start = 0;
+  for (const candidate of decisionObjects(text)) {
+    try {
+      const parsed = JSON.parse(candidate.raw) as { decision?: unknown; tasks?: unknown };
+      if (parsed.decision === "done" || parsed.decision === "more") { value = parsed; start = candidate.index; break; }
+    } catch { /* try the previous one */ }
+  }
+  if (!value) return undefined;
+  // The report is what comes before the verdict, without a code fence left open around it.
+  const report = text.slice(0, start).replace(/```(?:json)?\s*$/, "").trim().slice(0, 12000);
   const tasks = Array.isArray(value.tasks) ? value.tasks.flatMap((raw) => {
     const item = raw as Record<string, unknown>;
     if (typeof item?.title !== "string" || !item.title.trim() || typeof item.instruction !== "string" || !item.instruction.trim()) return [];
@@ -147,5 +175,5 @@ export function parseFinal(text: string | undefined): FinalVerdict | undefined {
     return [{ id, title: item.title.trim().slice(0, 200), instruction: item.instruction.trim().slice(0, 16000), allowedPaths: allowedPaths.length ? allowedPaths : ["**"] }];
   }).slice(0, MAX_FOLLOW_UPS) : [];
   if (value.decision === "more" && !tasks.length) return { decision: "done", report, tasks: [] };
-  return { decision: value.decision, report, tasks };
+  return { decision: value.decision === "more" ? "more" : "done", report, tasks };
 }

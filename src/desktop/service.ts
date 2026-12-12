@@ -28,7 +28,7 @@ import { listProviderModels, type ModelOption } from "../adapters/model-catalog.
 import { buildPlanPrompt, parsePlan, projectConventions, projectOverview } from "./planner.js";
 import { describeEventEntry, describeOutputEntry, eventTaskId, type StructuredActivity } from "./event-text.js";
 import { exportPlan, planImport, type ImportPlan, type PlanFile } from "./plan-file.js";
-import { DEFAULT_MANAGER_ROUNDS, MANAGER_RETRY_NOTE, MAX_FINAL_ROUNDS, failedTestFeedback, finalPrompt, managerPrompt, nextStep, parseFinal, parseVerdict } from "../core/manager.js";
+import { DEFAULT_MANAGER_ROUNDS, MANAGER_RETRY_NOTE, MAX_FINAL_ROUNDS, decisionObjects, failedTestFeedback, finalPrompt, managerPrompt, nextStep, parseFinal, parseVerdict } from "../core/manager.js";
 import { classifyProviderError } from "../core/provider-errors.js";
 import { blockingRoots } from "../core/task-deps.js";
 import { type RecentProject, forgetRecent, DEFAULT_ALLOWED_PATHS, folderConfig, commitWorkingChanges, hasUncommittedChanges, readRecent, rememberRecent, prepareRepository, repositoryKey } from "./folder-project.js";
@@ -693,6 +693,17 @@ export class DesktopService {
    * changed, the next run starts by itself, and its end triggers the next pass. The user is only
    * needed for tasks the manager could not get accepted (they stay in review, with a note).
    */
+  /**
+   * Asks the manager again: forgets that it left these tasks to the user (one, or all) and starts a run,
+   * whose end is a manager pass. Used by "Let the manager review" in the app.
+   */
+  managerReview(taskId?: string): void {
+    if (!this.state().snapshot.project.settings?.managerAgentId) throw new Error("Yönetici modu kapalı");
+    if (this.running || this.managing) throw new Error("Önce aktif çalışmanın bitmesini bekleyin");
+    if (taskId) this.managerStuck.delete(this.requireTask(taskId)); else this.managerStuck.clear();
+    this.start();
+  }
+
   /** True while a manager pass is reviewing or deciding (between runs). */
   get managerBusy(): boolean { return this.managing; }
 
@@ -850,7 +861,8 @@ export class DesktopService {
       }
     }
     // Keep the manager's reasoning on the task, where the cross-review card shows it.
-    const reasoning = answer.replace(/\{[^{}]*"decision"[^{}]*\}\s*$/, "").trim();
+    const last = decisionObjects(answer)[0];
+    const reasoning = (last ? answer.slice(0, last.index).replace(/```(?:json)?\s*$/, "") : answer).trim();
     if (reasoning || verdict) {
       this.engine!.recordCrossReview(task.id, { reviewerAgentId: managerId, digest: review.inspection.digest, at: new Date().toISOString(),
         summary: safeLog(`${verdict ? `**${verdict.decision === "approve" ? "Kabul" : "Düzeltme istendi"}** · ` : ""}${reasoning || verdict!.feedback || "—"}`).slice(0, 8000) });
