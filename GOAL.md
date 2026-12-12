@@ -164,9 +164,9 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 86. CHANGELOG: faz 2n (kenar çubuğu, başlık/şeritler, palet, olay satırları i18n; genişletilmiş İngilizce smoke; i18n belgesi).
 - [x] 87. Masaüstü i18n: kalan dialoglar (alt maddeler: 87a görev formu + model seçici ✓, 87b inceleme dialogu + diff ✓, 87c ajan merkezi + ajan ayarları ✓, 87d proje ayarları ✓, 87e plan dialogu + iş akışı şablonları ✓, 87f depolama/entegrasyon/arama/kısayol paneli ✓, 87g editör/terminal/context/mesajlar — karşılama, izin paneli, etkinlik, geçmiş, context paketleri ✓; context paneli, mesajlar, editör, terminal ✓)
   kalan dialoglar — görev formu, inceleme dialogu, ajan merkezi, proje ayarları, plan dialogu, depolama paneli; her biri ayrı commit olabilir. Smoke İngilizce denetimini açılan dialoglara genişlet.
-- [ ] 88. Masaüstü i18n: ajan çıktı satırları (describeOutputEntry: "Model turu başladı" vb.) için de `textEn`.
+- [x] 88. Masaüstü i18n: ajan çıktı satırları (describeOutputEntry: "Model turu başladı" vb.) için de `textEn`.
 - [x] 89. `STATUS_LABEL` (desktop/status.ts) kalan kullanımlarını `t(locale, task.*)` ile değiştir; kullanılmıyorsa kaldır.
-- [ ] 90. README (tr/en): arayüz dili tercihi (masaüstü tercihleri, CLI --lang) tek paragraf.
+- [x] 90. README (tr/en): arayüz dili tercihi (masaüstü tercihleri, CLI --lang) tek paragraf.
 
 ## Faz 3 backlog — yönetici modu ve otonomi (2026-12-12 gündüz, kullanıcı 15:50'ye kadar onayladı)
 
@@ -228,8 +228,16 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 
 - [x] 127. Yönetici notları (MGR etkinlik satırları) İngilizce eşli (textEn): İngilizce arayüzde ve `--lang en` CLI'de Türkçe kalıyordu; test.
 - [x] 128. `agentmesh plan`: yönetici modu açıksa planlayıcı varsayılanı yönetici (masaüstü plan dialoguyla tutarlı); test.
-- [ ] 129. (yapılmadı: 15:50 sınırı) Proje ayarları: yönetici seçili ama yedek ajan yoksa tek satır öneri ("limit/hata durumunda iş durur; yedek ajan önerilir").
+- [x] 129. (Codex yazdı, Claude yönetici kabul etti; AgentMesh kendi deposunda, PR #2) Proje ayarları: yönetici seçili ama yedek ajan yoksa tek satır öneri ("limit/hata durumunda iş durur; yedek ajan önerilir").
 - [x] 130. CHANGELOG faz 3g; 15:50 kapanış.
+
+## Faz 4 (main sonrası, 2026-12-12 akşam)
+
+- [x] 131. Yönetici modu: kabul edilmiş işle çakışan sonuç çalışana geri gönderiliyor (en çok 2 kez), sonra kullanıcıya (PR #2).
+- [x] 132. Ajan çalışmadan düşen görev yedek ajana devredilmiyor (PR #2).
+- [x] 133. Bekleyen entegrasyon sayısı birleştirme commit'lerini saymıyor ("2 commit" yanlış alarmı).
+- [x] 134. Kirli depo: run/goal hiçbir şey başlamadan tek açık hatayla duruyor; goal plana model harcamıyor.
+- [ ] 135. README yönetici modu bölümüne 131/134 (yönetici modunda gerçek ajanlarla yazdırılıyor).
 
 ## Açık sorular
 
@@ -238,6 +246,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 19:00 — main'e PR #1 ve #2 birleşti (0.2.0). Faz 4: 131–134 yapıldı; 135 gerçek yönetici modu çalıştırmasıyla sürüyor.
 
 - 2026-12-12 15:42 — #128 plan yönetici modunda yöneticiyle planlıyor; CHANGELOG faz 3g. 15:50 sınırı: kullanıcı isteğiyle kapatıldı (STATUS: DONE). #129 açık kaldı. Son durum: 316/316 test, smoke yeşil, CI yeşil, PR #1 güncel.
 
