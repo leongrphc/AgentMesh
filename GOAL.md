@@ -195,7 +195,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 
 ## Faz 3c backlog (2026-12-12 öğlen)
 
-- [ ] 108. Yönetici: birleştirme çakışması olan görev şu an sessizce atlanıyor → çalışana "entegrasyon dalındaki son hale göre yeniden yap" geri bildirimiyle gönder (worktree'yi entegrasyona göre tazele) ya da not + bildirimle size bırak; test.
+- [x] 108. Yönetici: birleştirme çakışması olan görev şu an sessizce atlanıyor → çalışana "entegrasyon dalındaki son hale göre yeniden yap" geri bildirimiyle gönder (worktree'yi entegrasyona göre tazele) ya da not + bildirimle size bırak; test.
 - [ ] 109. Yönetici incelemeleri paralel (en çok maxParallel); şimdi sırayla, çok görevde yavaş; test (sıra/eşzamanlılık).
 - [ ] 110. `agentmesh goal --json`: plan, ilerleme ve sonuç satır satır JSON (betikler için); test.
 - [ ] 111. Gerçek deneme 2: yöneticinin gerçekten düzeltme istediği zor bir görev (kenar durumları), sonuçları kaydet; bulunan sorunları düzelt.
@@ -208,6 +208,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 11:53 — #108 bulunan hata: kabul sırasında birleştirme çakışması tüm yönetici geçişini durduruyordu; artık o görev not+bildirimle kullanıcıya kalıyor, geçiş sürüyor (otomatik çözüm riskli bulundu, yapılmadı); test düzeltmesiz düşüyor, düzeltmeyle geçiyor; 305/305.
 
 - 2026-12-12 11:50 — #106 docs/manager-mode.md rehberi (akış, ayarlar, maliyet, ajan seçimi, sınırlar), README bağlantıları; #107 CHANGELOG faz 3b. Faz 3b bitti; faz 3c (108–112) eklendi.
 
@@ -414,7 +416,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T11:50:53+03:00
+Heartbeat: 2026-12-12T11:53:57+03:00
 
 ## Durum
 
