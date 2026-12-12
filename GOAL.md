@@ -113,7 +113,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 - [x] 54. CHANGELOG: faz 2h (`--status` tamamlama, `task show` engel nedeni, mimari belge).
 - [x] 55. Bütçe oranı tek yerde: kenar çubuğu ölçeri ve CLI `usage`/`status` aynı saf fonksiyonu kullansın (ör. src/core/budget.ts; maliyet/token oranı, %80 near, %100 over); test.
-- [ ] 56. `blockingRoots` çekirdeğe (src/core/) taşınsın; masaüstü görev ayrıntısında engellenmiş görevde "Engelleyen: X" satırı + X'e git düğmesi; smoke'ta görünürlük.
+- [x] 56. `blockingRoots` çekirdeğe (src/core/) taşınsın; masaüstü görev ayrıntısında engellenmiş görevde "Engelleyen: X" satırı + X'e git düğmesi; smoke'ta görünürlük.
 - [ ] 57. Masaüstü: sıradaki görevin ayrıntısında bekleyen bağımlılıklar satırı (tıklanınca o göreve gider), CLI `task show` ile aynı bilgi.
 - [ ] 58. CLI `status`: engellenmiş görev varsa sonraki adım ipucunda kök neden (`blockingRoots`) + test.
 
@@ -124,6 +124,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 07:35 — #56 src/core/task-deps.ts (blockingRoots + waitingOn; CLI de kullanıyor); engellenmiş görev ayrıntısında "Engelleyen" notu + "Göreve git"; smoke engelli fikstürden köke gidiyor; 266/266, smoke yeşil. Notun görüntüsü ayrıca denetlenmedi.
 
 - 2026-12-12 07:50 — #55 src/core/budget.ts (oran + ok/near/over) kenar çubuğu ölçeri, CLI bütçe çubuğu ve usage raporunda; `--json` budget'a `level` eklendi (2 test beklentisi güncellendi); 263/263, smoke yeşil. Oturum bağlam için burada temiz kapatıldı; sonraki çalıştırma #56'dan sürer.
 
@@ -208,7 +210,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T06:25:24+03:00
+Heartbeat: 2026-12-12T07:22:13+03:00
 
 ## Durum
 
