@@ -161,7 +161,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 ## Faz 2o backlog (2026-12-12 sabah)
 
-- [ ] 86. CHANGELOG: faz 2n (kenar çubuğu, başlık/şeritler, palet, olay satırları i18n; genişletilmiş İngilizce smoke; i18n belgesi).
+- [x] 86. CHANGELOG: faz 2n (kenar çubuğu, başlık/şeritler, palet, olay satırları i18n; genişletilmiş İngilizce smoke; i18n belgesi).
 - [ ] 87. Masaüstü i18n: kalan dialoglar — görev formu, inceleme dialogu, ajan merkezi, proje ayarları, plan dialogu, depolama paneli; her biri ayrı commit olabilir. Smoke İngilizce denetimini açılan dialoglara genişlet.
 - [ ] 88. Masaüstü i18n: ajan çıktı satırları (describeOutputEntry: "Model turu başladı" vb.) için de `textEn`.
 - [ ] 89. `STATUS_LABEL` (desktop/status.ts) kalan kullanımlarını `t(locale, task.*)` ile değiştir; kullanılmıyorsa kaldır.
@@ -174,6 +174,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 08:24 — #86 CHANGELOG faz 2n.
 
 - 2026-12-12 08:24 — Faz 2o (86–90) eklendi.
 - 2026-12-12 08:24 — #83 docs/architecture.md "Arayüz dili" bölümü (masaüstü sözlüğü, olay satırları textEn, CLI, testler, smoke). Faz 2n bitti.
