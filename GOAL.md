@@ -128,7 +128,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## Faz 2k backlog (2026-12-12 sabah)
 
 - [x] 64. CHANGELOG: faz 2j (özellik bağlantıları, sonraki adım cümlesi, `tasks` ⊘ kök, mimari tablo).
-- [ ] 65. Masaüstü kenar çubuğu görev satırı: engelli görevin alt satırında "1 bağımlılık bekliyor" yerine "⊘ <kök başlığı>" (blockingRoots); smoke.
+- [x] 65. Masaüstü kenar çubuğu görev satırı: engelli görevin alt satırında "1 bağımlılık bekliyor" yerine "⊘ <kök başlığı>" (blockingRoots); smoke.
 - [ ] 66. Masaüstü next-step.ts ve DependencyNote metinleri UI dili İngilizceyken İngilizce (desktop/i18n.ts); test.
 - [ ] 67. CLI `task show`: iptal edilmiş / inceleme gereken görevde de ne yapmalı ipucu (retry/assign komutu) + test.
 - [ ] 68. CLI `status --json`: `blocked` dizisi (her engelli görev için kök kimlikleri) betikler için; docs + test.
@@ -140,6 +140,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 07:40 — #65 kenar çubuğunda engelli satır "⊘ kök başlığı" (kırmızı, title ile tam liste); sıradaki satır sayıyı korur; smoke iki durumu da doğruluyor; açık tema görüntüsü denetlendi; 269/269, smoke yeşil.
 
 - 2026-12-12 07:37 — #64 CHANGELOG faz 2j.
 
@@ -244,7 +246,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T07:37:25+03:00
+Heartbeat: 2026-12-12T07:37:59+03:00
 
 ## Durum
 
