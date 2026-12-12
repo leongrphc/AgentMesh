@@ -173,7 +173,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur sınırı 3 → yedek ajan → kullanıcı; projeye uygulama kullanıcıda (Full Mode açıksa otomatik). PR #1'e push serbest (kullanıcı onayladı).
 
 - [x] 91. Bütçe: yönetici incelemelerinin süresi/token/maliyeti kayda girsin (şu an bütçe korumasına sayılmıyor); görev kullanımına "yönetici" olarak eklensin + test.
-- [ ] 92. `agentmesh goal "<hedef>" --manager <ajan> [--workers a,b] [--escalate x]`: yönetici planlar, görevleri ekler, yönetici moduyla çalıştırır, sonunda özet; tamamen otonom tek komut + test (sahte ajan).
+- [x] 92. `agentmesh goal "<hedef>" --manager <ajan> [--workers a,b] [--escalate x]`: yönetici planlar, görevleri ekler, yönetici moduyla çalıştırır, sonunda özet; tamamen otonom tek komut + test (sahte ajan).
 - [ ] 93. Masaüstü: "Hedefi planlat" dialogunda yönetici modu açıkken "Planı kabul et ve yöneticiye bırak" tek adım; plan dialogu yönetici ajanı planlayıcı olarak önersin.
 - [ ] 94. Yönetici final kontrolü: tüm görevler kabul edilince yönetici bütün diff'e bakar; eksik varsa en fazla N ek görev açar (ayar), yoksa "bitti" raporu (Markdown) yazar; test.
 - [ ] 95. `task edit --model/--agent` başarısız/iptal görevde de çalışsın (çalışmayan görev); deneme sırasında eksikti + test.
@@ -189,6 +189,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 11:13 — #92 `agentmesh goal` (yönetici planlar → görevler eklenir → run --yes; --workers/--escalate/--rounds/--dry-run); servis planGoal + conversation test kancası; uçtan uca servis testi + CLI hata yolu testi; 295/295. Gerçek koşu arka planda.
 
 - 2026-12-12 11:08 — #91 yönetici incelemesinin süre/token/maliyeti görev toplamına ve bütçe korumasına giriyor (role: manager; çalıştırma sayısı artmıyor); 2 test.
 
@@ -367,7 +369,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T11:08:46+03:00
+Heartbeat: 2026-12-12T11:13:01+03:00
 
 ## Durum
 
