@@ -155,7 +155,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 80. Masaüstü i18n: kenar çubuğu (gezinme öğeleri, Filtrele, Tümü/Aktif/İnceleme/Hata, grup başlıkları, "N bağımlılık bekliyor", Paralel, arama yer tutucusu). desktop-task-en.png'de Türkçe kaldı.
 - [x] 81. Masaüstü i18n: görev başlığı alanı (durum çipi, Genel/Kod/Akış sekmeleri) ve bildirim şeridi metinleri ("N görev yeniden sıraya alındı" vb.).
 - [x] 82. Smoke İngilizce denetimini kenar çubuğu ve görev başlığına genişlet (80–81 bitince).
-- [ ] 84. Masaüstü i18n: komut paleti komut etiketleri ve ipuçları (renderer.tsx palet listesi).
+- [x] 84. Masaüstü i18n: komut paleti komut etiketleri ve ipuçları (renderer.tsx palet listesi).
 - [ ] 85. Çekirdek etkinlik metinleri (src/desktop/event-text.ts / orkestratör olay metinleri) UI diliyle: masaüstünde olay türünden yerelleştirilmiş metin; CLI'de --lang ile aynı. Riskliyse yalnız tasarım notu.
 - [ ] 83. docs: desktop i18n rehberi (docs/architecture.md'ye kısa bölüm: anahtar adlandırma, `t()`, testler, smoke denetimi).
 
@@ -166,6 +166,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 08:20 — #84 komut paleti i18n (21 komut + ipuçları, görev atlama, yer tutucu, sekmeler, boş durum); smoke tr dönüşünü İngilizce paletten yapıyor; 276/276, smoke yeşil.
 
 - 2026-12-12 08:17 — #82 İngilizce smoke denetimi kenar çubuğu, araç çubuğu, başlık ve şeritleri kapsıyor; araç çubuğunda kalan Türkçe title/aria bulundu ve çevrildi; görüntü denetlendi (yalnız çekirdek etkinlik satırları Türkçe); 276/276, smoke yeşil.
 
@@ -309,7 +311,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T08:17:31+03:00
+Heartbeat: 2026-12-12T08:18:15+03:00
 
 ## Durum
 
