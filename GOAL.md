@@ -206,7 +206,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 
 - [x] 114. Yönetici raporu kalıcı: journal olayı (manager.report.recorded), anlık görüntüde son rapor; masaüstü yeniden açılınca şerit, `agentmesh report` komutu (CLI'den başlatılan işin raporunu sonra masaüstünde/CLI'de görmek için); test.
 - [ ] 115. Gerçek deneme 3: daha zayıf çalışan modeli + zor görev; yöneticinin gerçekten düzeltme istediği yolu gerçek ortamda gözle; bulguları düzelt.
-- [ ] 116. `agentmesh status` yönetici modu satırı + son rapor ipucu; test.
+- [x] 116. `agentmesh status` yönetici modu satırı + son rapor ipucu; test.
 - [ ] 117. CHANGELOG faz 3d + README "Neler yeni" kısa özet.
 
 ## Açık sorular
@@ -216,6 +216,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 12:19 — #116 status: yönetici satırı, rapor ipucu, --json manager nesnesi; test; 308/308. Gerçek deneme 3 (cachekit, Codex gpt-5.6-luna) arka planda.
 
 - 2026-12-12 12:16 — #114 yönetici raporu journal'da (manager.report.recorded, proje anlık görüntüsünde); masaüstü yeniden açılınca şerit; `agentmesh report` salt okunur (masaüstü açıkken de); test; 307/307, smoke yeşil.
 
@@ -438,7 +440,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T12:16:05+03:00
+Heartbeat: 2026-12-12T12:19:02+03:00
 
 ## Durum
 
