@@ -180,7 +180,18 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 - [x] 96. Bildirimler UI diline uysun (inceleme bulgusu 5); yönetici olayları için bildirim ("yönetici karar veremedi", "iş bitti").
 - [x] 97. #88 ajan çıktı satırları textEn; #90 README dil paragrafı.
 - [x] 98. Görev ayrıntısında yönetici geçmişi: her tur için karar + geri bildirim listesi (şu an yalnız son karar); CLI `task show`'da da.
-- [ ] 99. CHANGELOG + docs faz 3.
+- [x] 99. CHANGELOG + docs faz 3.
+
+## Faz 3b backlog (2026-12-12 gündüz)
+
+- [ ] 100. Sağlamlık: yönetici modu açıkken inceleme bekleyen görev kaldıysa (süreç kesildi vb.) `agentmesh run`/`goal` ve masaüstü "başlat" çalıştırılabilir görev olmasa da yönetici geçişini yapsın; palette "Yöneticiye incelet"; test.
+- [ ] 101. Yönetici istemine proje bağlamı: README/AGENTS.md/CLAUDE.md özeti ve dosya listesi (planlayıcıdaki projectOverview), başarısız test çıktısı; test.
+- [ ] 102. Yönetici çağrısı zaman aşımı/hatası: bir kez yeniden dene, sonra "karar sizde"; test.
+- [ ] 103. `agentmesh usage` ve masaüstü kullanım: yönetici maliyetini ayrı göster (managerReviews); test.
+- [ ] 104. `agentmesh watch`: yönetici modu satırı (yönetici kim, şu an neyi inceliyor), son yönetici notları; test.
+- [ ] 105. Araç çubuğunda yönetici modu çipi ("Yönetici: @claude"), tıklayınca proje ayarları; smoke.
+- [ ] 106. docs/manager-mode.md: kullanıcı rehberi (akış, ayarlar, model seçimi önerisi, maliyet, sınırlar); README bağlantısı.
+- [ ] 107. CHANGELOG faz 3b.
 
 ## Açık sorular
 
@@ -189,6 +200,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 11:33 — #99 CHANGELOG + mimari (faz 3). Faz 3 bitti; faz 3b (100–107) eklendi.
 
 - 2026-12-12 11:33 — #98 yönetici geçmişi: her karar journal'da (task.manager.reviewed), görev ayrıntısında "Yönetici geçmişi" ve `task show`'da; test; 299/299, smoke yeşil.
 
@@ -379,7 +392,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T11:33:17+03:00
+Heartbeat: 2026-12-12T11:33:50+03:00
 
 ## Durum
 
