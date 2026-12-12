@@ -1,9 +1,22 @@
 # Changelog
 
-All notable changes to AgentMesh. Dates are when the work landed on `rework/usable-ide`;
-nothing here has been released yet (version `0.1.0`).
+All notable changes to AgentMesh. Version `0.2.0` is the first tagged version; it is built and packaged
+locally (unsigned Windows installer) and not published anywhere.
 
-## Unreleased — phase 2 (2026-12-12)
+## Unreleased
+
+- Manager mode: a result that conflicts with already accepted work goes back to its worker with the conflicting
+  files (the accepted work merged in); once resolved it is reviewed and accepted like any other. Two tries, then
+  it is left to you as before.
+- Manager mode: a task that fails before any agent ran (e.g. a dirty repository) is no longer handed to the
+  escalation agent; the note says to fix the environment.
+- Project settings warn when a manager is chosen without an escalation agent. This change was written by Codex
+  and accepted by the Claude manager, running AgentMesh on its own repository.
+
+## 0.2.0 — 2026-12-12
+
+Merged into `main` from `rework/usable-ide` (PR #1): the reworked desktop IDE, the `agentmesh` CLI harness and
+manager mode.
 
 ### Breaking
 - `agentmesh run --json` ends with a one-line `result` object (it was pretty-printed over several lines), so the whole output is line-delimited JSON; `agentmesh goal --json` starts with a `plan` line. Task summaries carry `managerHistory`.
