@@ -188,10 +188,12 @@
 .dag-svg { display: block; }
 .dag-edge { fill: none; stroke: var(--line-strong); stroke-width: 1.5; }
 .dag-edge.hot { stroke: var(--accent); stroke-width: 2; }
+.dag-edge.stuck { stroke: var(--st-failed); stroke-dasharray: 5 4; }
 .dag-node { cursor: pointer; }
 .dag-node rect { fill: var(--bg-raised); stroke-width: 1.2; }
 .dag-node.selected rect { fill: var(--bg-overlay); stroke-width: 2; }
 .dag-node.linked rect { fill: var(--bg-surface); }
+.dag-node.root-cause rect { stroke-width: 2.4; fill: color-mix(in srgb, var(--st-failed) 10%, var(--bg-raised)); }
 .dag-node:focus { outline: none; }
 .dag-node:focus-visible rect { stroke: var(--accent) !important; stroke-width: 2; }
 .dag-title { fill: var(--text); font: 600 12px var(--font); }

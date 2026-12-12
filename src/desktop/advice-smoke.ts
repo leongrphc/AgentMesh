@@ -48,6 +48,27 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
   const config = join(root, "config.json");
   writeFileSync(config, JSON.stringify({ projectId: "smoke-advice", repoPath: repo, agents, tasks: [task, dependent, stopped] }));
   service.openConfig(config);
+  // Dependency map: the failed root and the edge holding the blocked task back are marked, in real status colors.
+  await window.webContents.executeJavaScript(`(async () => {
+    const wait = async (find, label) => {
+      for (let i = 0; i < 200; i++) { const value = find(); if (value) return value; await new Promise(r => setTimeout(r, 50)); }
+      throw new Error('Harita smoke zaman aşımı: ' + label);
+    };
+    (await wait(() => [...document.querySelectorAll('button')].find(e => e.textContent.trim() === 'Bağımlılık haritası'), 'harita düğmesi')).click();
+    const root = await wait(() => document.querySelector('.dag-node.root-cause'), 'kök düğüm');
+    if (!root.textContent.includes('Smoke kota')) throw new Error('Haritada kök yanlış: ' + root.textContent);
+    await wait(() => document.querySelector('.dag-edge.stuck'), 'engelleyen kenar');
+    const stroke = getComputedStyle(root.querySelector('rect')).stroke;
+    if (!stroke || stroke === 'none') throw new Error('Harita düğüm rengi tanımsız');
+    await new Promise(resolve => { const timer = setTimeout(resolve, 500); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(); })); });
+  })()`);
+  await new Promise((done) => setTimeout(done, 250));
+  await saveShot(window, resolve("dist", "desktop-dag-blocked.png"));
+  await window.webContents.executeJavaScript(`(async () => {
+    document.querySelector('button[aria-label="Haritayı kapat"]').click();
+    for (let i = 0; i < 100 && document.querySelector('dialog.dag-dialog[open]'); i++) await new Promise(r => setTimeout(r, 50));
+    if (document.querySelector('dialog.dag-dialog[open]')) throw new Error('Harita kapanmadı');
+  })()`);
   const result = await window.webContents.executeJavaScript(`(async () => {
     const wait = async (find, label) => {
       for (let i = 0; i < 200; i++) { const value = find(); if (value) return value; await new Promise(r => setTimeout(r, 50)); }
@@ -122,5 +143,5 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
     [...stoppedNote.querySelectorAll('button')].find(e => e.textContent === 'Başka ajana devret')?.click();
     await wait(() => document.activeElement?.matches?.('.handoff select'), 'durdurulan görevde devret odağı');
   })()`);
-  console.log("Ne yapmalı smoke başarılı: kota hatası sınıflandı, devret aksiyonu odağı taşıdı, Engelleyen/bekleyen notları ve özellik bağlantıları göreve gidiyor, durdurulan görev notu devrete odaklıyor, paletten yeniden sıraya alındı");
+  console.log("Ne yapmalı smoke başarılı: kota hatası sınıflandı, devret aksiyonu odağı taşıdı, Engelleyen/bekleyen notları ve özellik bağlantıları göreve gidiyor, durdurulan görev notu devrete odaklıyor, haritada kök işaretli, paletten yeniden sıraya alındı");
 }

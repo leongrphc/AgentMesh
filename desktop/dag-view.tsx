@@ -2,17 +2,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { TaskRecord, TaskStatus } from "../src/core/contracts.js";
 import type { DesktopState } from "../src/desktop/contracts.js";
 import { STATUS_LABEL } from "./status.js";
+import { blockedChains } from "./dag-model.js";
 import "./styles/dialogs.css";
 
 const STATUS_COLOR: Record<TaskStatus, string> = {
-  pending: "var(--b2)",
-  running: "var(--a)",
-  completed: "var(--ok)",
-  pending_review: "var(--wn)",
-  failed: "var(--bd)",
-  blocked: "var(--bd)",
-  needs_review: "var(--bd)",
-  cancelled: "var(--m)",
+  pending: "var(--st-pending)",
+  running: "var(--st-running)",
+  completed: "var(--st-done)",
+  pending_review: "var(--st-review)",
+  failed: "var(--st-failed)",
+  blocked: "var(--st-failed)",
+  needs_review: "var(--st-failed)",
+  cancelled: "var(--st-cancel)",
 };
 
 export function DagView({ state, selectedId, onSelect, onClose }: {
@@ -53,6 +54,7 @@ export function DagView({ state, selectedId, onSelect, onClose }: {
     return { pos, width, height };
   }, [tasks]);
 
+  const chains = useMemo(() => blockedChains(tasks), [tasks]);
   const activeTask: TaskRecord | undefined = tasks.find((t) => t.id === focusId) ?? tasks[0];
 
   return <dialog className="review-dialog dag-dialog" ref={dialog} aria-labelledby="dag-title" onCancel={onClose}>
@@ -82,7 +84,7 @@ export function DagView({ state, selectedId, onSelect, onClose }: {
           const b = layout.pos.get(task.id)!;
           const highlighted = focusId === parent || focusId === task.id;
           return <path key={`${parent}:${task.id}`}
-            className={highlighted ? "dag-edge hot" : "dag-edge"}
+            className={`dag-edge${highlighted ? " hot" : ""}${chains.edges.has(`${parent}:${task.id}`) ? " stuck" : ""}`}
             d={`M ${a.x + 200} ${a.y + 28} C ${a.x + 220} ${a.y + 28}, ${b.x - 20} ${b.y + 28}, ${b.x} ${b.y + 28}`} />;
         }))}
         {tasks.map((task) => {
@@ -90,14 +92,15 @@ export function DagView({ state, selectedId, onSelect, onClose }: {
           const selected = focusId === task.id;
           const linked = activeTask && (activeTask.dependsOn.includes(task.id) || task.dependsOn.includes(activeTask.id));
           return <g key={task.id} transform={`translate(${p.x},${p.y})`} tabIndex={0} role="button"
-            className={`dag-node ${selected ? "selected" : ""} ${linked ? "linked" : ""}`}
+            className={`dag-node ${selected ? "selected" : ""} ${linked ? "linked" : ""} ${chains.roots.has(task.id) ? "root-cause" : ""}`}
+            aria-label={`${task.title} · ${STATUS_LABEL[task.status]}${chains.roots.has(task.id) ? " · engelleyen kök" : ""}`}
             onClick={() => setFocusId(task.id)}
             onDoubleClick={() => { onSelect(task.id); onClose(); }}
             onKeyDown={(e) => { if (e.key === "Enter") { onSelect(task.id); onClose(); } }}>
             <rect width={200} height={56} rx={5} style={{ stroke: STATUS_COLOR[task.status] }} />
             <circle cx={14} cy={18} r={4} className={task.status === "running" ? "dag-pulse" : ""} style={{ fill: STATUS_COLOR[task.status] }} />
             <text x={24} y={22} className="dag-title">{task.title.length > 22 ? `${task.title.slice(0, 20)}…` : task.title}</text>
-            <text x={12} y={42} className="dag-sub">@{task.agentId} · {STATUS_LABEL[task.status]}</text>
+            <text x={12} y={42} className="dag-sub">@{task.agentId} · {STATUS_LABEL[task.status]}{chains.roots.has(task.id) ? " · kök" : ""}</text>
           </g>;
         })}
       </svg>}
