@@ -1,4 +1,8 @@
-# `agentmesh watch` — design note (not implemented)
+# `agentmesh watch` — design note (implemented 2026-12-12)
+
+Implemented as designed: `SqliteJournal.openReadOnly`, `Orchestrator(..., { replayOnly: true })` and the
+`watch` command in `src/harness/cli.ts`; tests in `tests/journal-readonly.test.ts` and `tests/cli-watch.test.ts`.
+Each frame re-opens the journal read-only and closes it, so a compaction by the writer is picked up.
 
 Goal: a live, read-only status board for a project that the desktop app (or `agentmesh run`) is
 running, without taking the journal lock.

@@ -17,7 +17,10 @@ import type { PermissionRequest } from "../core/permissions.js";
 import { listCodexProfiles } from "../adapters/codex-profiles.js";
 import { safeLog } from "../core/safe-log.js";
 import { classifyProviderError } from "../core/provider-errors.js";
-import { JournalLockedError } from "../core/sqlite-journal.js";
+import { JournalLockedError, SqliteJournal } from "../core/sqlite-journal.js";
+import { Orchestrator } from "../core/orchestrator.js";
+import { folderConfig, repositoryKey, resolveRepository } from "../desktop/folder-project.js";
+import { describeEvent, eventTaskId } from "../desktop/event-text.js";
 import { completionScript, SHELLS } from "./completion.js";
 import { changeSettings, SettingError, settingRows } from "./settings.js";
 import { parsePlan, PlanError } from "../desktop/plan-file.js";
@@ -26,7 +29,7 @@ import { costText, tokenText, usageReport, type UsageRow } from "./usage.js";
 import { budgetLevel } from "../core/budget.js";
 import { blockingRoots, waitingOn } from "../core/task-deps.js";
 import { c, colorDiff, duration, setColor, statusBadge, table, TASK_GROUPS, time, truncate, STATUSES } from "./format.js";
-import { detectLang, LANGS, normalizeLang, setLang, T, type Lang } from "./messages.js";
+import { currentLang, detectLang, LANGS, normalizeLang, setLang, T, type Lang } from "./messages.js";
 
 /** The checkout/package root: the nearest folder above this module with AgentMesh's package.json (works from src/ and from the dist/cli.mjs bundle). */
 export function packageRoot(from = dirname(fileURLToPath(import.meta.url))): string | undefined {
@@ -60,7 +63,7 @@ interface Options {
 }
 
 const VALUE_FLAGS = new Set(["-C", "--dir", "--data", "--agent", "-a", "--after", "--paths", "--id", "-m", "--message", "--model",
-  "-n", "--parallel", "--task", "--reviewer", "--timeout", "--lang", "--title", "--file", "--output", "--status"]);
+  "-n", "--parallel", "--task", "--reviewer", "--timeout", "--lang", "--title", "--file", "--output", "--status", "--interval"]);
 const ALIASES: Record<string, string> = { "-o": "--output", "-C": "--dir", "-a": "--agent", "-m": "--message", "-n": "--limit", "-y": "--yes", "-h": "--help", "-v": "--version", "-f": "--follow" };
 
 export function parseArgs(argv: readonly string[]): Options {
@@ -151,6 +154,17 @@ export async function runCli(argv: readonly string[], io: CliIO = { out: (text =
   } finally {
     await ctx.service?.close();
   }
+}
+
+/** One read-only look at the journal: replay without recovery, then close so the writer is never held up. */
+function watchFrame(path: string, projectId: string) {
+  const journal = SqliteJournal.openReadOnly(path);
+  try {
+    const engine = new Orchestrator(journal, undefined, { replayOnly: true });
+    const snapshot = engine.snapshot(projectId, false);
+    const recent = journal.recent(projectId, 8);
+    return { tasks: snapshot.tasks, settings: snapshot.project.settings, recent, lastEventId: recent.at(-1)?.id ?? "" };
+  } finally { journal.close(); }
 }
 
 /** With `--json`, failures go to stderr as one object (stdout stays parseable): code 2 = usage, 1 = failure. */
@@ -520,6 +534,55 @@ const COMMANDS: Record<string, Handler> = {
     }
     if (interrupts) return 130;
     return touched.some((task) => ["failed", "blocked", "needs_review"].includes(task.status)) ? 1 : 0;
+  },
+
+  /** Read-only live board: re-reads the journal next to a running writer, never takes the lock or appends. */
+  async watch(ctx) {
+    const seconds = Number(str(ctx.options, "--interval") ?? 2);
+    if (!Number.isFinite(seconds) || seconds < 0.5 || seconds > 60) throw new UsageError(T.watchBadInterval);
+    let root: string;
+    try { root = resolveRepository(ctx.dir); } catch (error) { throw new UsageError((error as Error).message); }
+    const path = join(ctx.dataRoot, "repos", repositoryKey(root), "events.sqlite");
+    if (!existsSync(path)) throw new UsageError(T.watchNoProject(root));
+    const projectId = folderConfig(root).projectId;
+    const once = has(ctx.options, "--once");
+    const clear = !ctx.json && !once && process.stdout.isTTY;
+    let last = "";
+    let stop = false;
+    const onSigint = () => { stop = true; };
+    process.on("SIGINT", onSigint);
+    try {
+      while (!stop) {
+        const frame = watchFrame(path, projectId);
+        const key = JSON.stringify([frame.lastEventId, frame.tasks.map((task) => [task.id, task.status])]);
+        if (key !== last) {
+          last = key;
+          if (ctx.json) ctx.out(JSON.stringify({ type: "state", at: new Date().toISOString(), projectId, root,
+            tasks: frame.tasks.map(taskSummary), budget: usageReport(frame.tasks, frame.settings).budget,
+            recent: frame.recent.map((event) => ({ at: event.at, taskId: eventTaskId(event.payload), text: describeEvent(event.payload, currentLang()) })) }));
+          else {
+            if (clear) ctx.out("\x1b[2J\x1b[H");
+            const running = frame.tasks.filter((task) => task.status === "running").length;
+            ctx.out(`${c.bold("agentmesh watch")}  ${c.dim(root)}  ${running ? c.yellow(T.watchRunning(running)) : c.dim(T.watchIdle)}  ${c.dim(T.watchUpdated(time(new Date().toISOString())))}\n`);
+            printTasks(ctx, frame.tasks);
+            const budget = budgetLines(usageReport(frame.tasks, frame.settings));
+            if (budget.length) ctx.out(`\n${table(budget.map(([label, ...rest]) => [`${c.dim(`${T.budget} ·`)} ${label}`, ...rest]))}`);
+            if (frame.recent.length) {
+              ctx.out(`\n  ${c.bold(T.watchRecent)}`);
+              for (const event of frame.recent) {
+                const taskId = eventTaskId(event.payload) ?? "";
+                ctx.out(`  ${c.dim(time(event.at))}  ${c.bold(truncate(taskId, 18).padEnd(18))}  ${truncate(describeEvent(event.payload, currentLang()).replace(/\s+/g, " "), 90)}`);
+              }
+            }
+            if (!once) ctx.out(`\n  ${c.dim(T.watchExit)}`);
+          }
+        }
+        if (once) break;
+        await new Promise((done) => setTimeout(done, seconds * 1000));
+      }
+    } finally {
+      process.off("SIGINT", onSigint);
+    }
   },
 
   log(ctx) {

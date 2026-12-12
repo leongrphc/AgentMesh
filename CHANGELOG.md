@@ -9,6 +9,7 @@ nothing here has been released yet (version `0.1.0`).
 - With `--json`, an error that stops a command is now written to **stderr** as `{"error": "…", "code": 1|2}` (code = exit code). It used to go to stdout without a code, and argument errors were plain text. Scripts that read `error` from stdout must read stderr.
 
 ### CLI
+- `agentmesh watch`: live, read-only status board (task groups, budget, recent activity) that works while the desktop app or `agentmesh run` has the project open; `--interval`, `--once`, `--json`. Core: `SqliteJournal.openReadOnly` (no lock, writes throw) and a replay-only `Orchestrator` mode without restart recovery.
 - `agentmesh status` suggests `agentmesh task retry --failed` when two or more tasks failed or are blocked.
 - `agentmesh status --json` carries `blocked`: each blocked task with the ids of its root causes.
 - `agentmesh task show` on a cancelled or interrupted task says how to restart it (retry or assign; `hint` in `--json`).

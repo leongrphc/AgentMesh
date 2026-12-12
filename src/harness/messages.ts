@@ -102,6 +102,13 @@ const tr = {
   stopping: "Durduruluyor…", forceExit: "(zorla çıkmak için tekrar Ctrl+C)",
   result: "Sonuç",
   noActivity: "Etkinlik yok.",
+  watchNoProject: (root: string) => `Bu klasör için AgentMesh projesi yok: ${root}. Önce agentmesh init çalıştırın ya da masaüstünde açın.`,
+  watchBadInterval: "--interval 0.5 ile 60 saniye arasında olmalı",
+  watchUpdated: (time: string) => `güncellendi ${time}`,
+  watchRunning: (n: number) => `${n} görev çalışıyor`,
+  watchIdle: "boşta",
+  watchRecent: "Son etkinlik",
+  watchExit: "Çıkmak için Ctrl+C · salt okunur: hiçbir şey yazılmaz",
   noUsage: "Henüz kullanım kaydı yok.",
   settingsUsage: "Kullanım: agentmesh settings [get [anahtar] | set anahtar=değer… | unset anahtar…]",
   unknownSetting: (key: string) => `Bilinmeyen ayar: ${key} (testCommand, autoContinue, fullMode, maxCostUsd, maxTokens, taskTimeoutSec, autoReviewAgentId)`,
@@ -190,6 +197,7 @@ ${c.bold("Çalıştırma")}
                                   izinler: etkileşimli sorar; --yes hepsine izin; --allow-files yalnız dosya düzenleme
                                   [--parallel N] [--full: onaylı işi otomatik birleştir ve uygula]
   log                           Son etkinlik  [-n 40] [--task id]
+  watch                         Canlı durum panosu; salt okunur, masaüstü açıkken de çalışır  [--interval 2] [--once]
   usage                         Görev/ajan bazında süre, token, maliyet ve bütçe yüzdesi
   settings [set k=v | unset k]  Proje ayarları: test komutu, bütçe, zaman aşımı, Full Mode…
 
@@ -318,6 +326,13 @@ const en: Messages = {
   stopping: "Stopping…", forceExit: "(press Ctrl+C again to force quit)",
   result: "Result",
   noActivity: "No activity.",
+  watchNoProject: (root) => `No AgentMesh project for this folder: ${root}. Run agentmesh init first or open it in the desktop app.`,
+  watchBadInterval: "--interval must be between 0.5 and 60 seconds",
+  watchUpdated: (time) => `updated ${time}`,
+  watchRunning: (n) => `${n} task(s) running`,
+  watchIdle: "idle",
+  watchRecent: "Recent activity",
+  watchExit: "Ctrl+C to exit · read-only: nothing is written",
   noUsage: "No usage recorded yet.",
   settingsUsage: "Usage: agentmesh settings [get [key] | set key=value… | unset key…]",
   unknownSetting: (key) => `Unknown setting: ${key} (testCommand, autoContinue, fullMode, maxCostUsd, maxTokens, taskTimeoutSec, autoReviewAgentId)`,
@@ -406,6 +421,7 @@ ${c.bold("Running")}
                                   permissions: asked interactively; --yes allows all; --allow-files file edits only
                                   [--parallel N] [--full: merge and apply approved work automatically]
   log                           Recent activity  [-n 40] [--task id]
+  watch                         Live status board; read-only, works while the desktop app runs  [--interval 2] [--once]
   usage                         Time, tokens and cost per task and agent, and budget use
   settings [set k=v | unset k]  Project settings: test command, budget, timeout, Full Mode…
 
@@ -459,6 +475,7 @@ export function detectLang(env: NodeJS.ProcessEnv = process.env): Lang {
 
 let current: Lang = detectLang();
 export function setLang(lang: Lang) { current = lang; }
+export function currentLang(): Lang { return current; }
 export function getLang(): Lang { return current; }
 
 /** The current language's messages; read at call time, so setLang applies everywhere. */
