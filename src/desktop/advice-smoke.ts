@@ -200,11 +200,15 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
     const found = [];
     const dialogs = [
       { name: 'task form', open: () => document.querySelector('[data-testid=create-task]').click(), selector: 'dialog[aria-labelledby=new-task-title][open]' },
+      { name: 'review', open: async () => {
+        [...document.querySelectorAll('.task-row')].find(e => e.textContent.includes('Smoke kota')).click();
+        (await wait(() => [...document.querySelectorAll('.detail-actions button')].find(e => e.textContent === 'Review changes'), 'Review changes')).click();
+      }, selector: 'dialog[aria-labelledby=review-title][open]' },
     ];
     for (const item of dialogs) {
-      item.open();
+      await item.open();
       const dialog = await wait(() => document.querySelector(item.selector), item.name);
-      await new Promise(r => setTimeout(r, 100));
+      await new Promise(r => setTimeout(r, 400));
       found.push(...turkish(dialog).map(word => item.name + ': ' + word));
       dialog.querySelector('.icon-button').click();
       await wait(() => !document.querySelector(item.selector), item.name + ' kapandı');

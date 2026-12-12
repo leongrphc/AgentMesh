@@ -166,7 +166,7 @@ export function TaskDetail({ task, state, api, onOpenAgents, onSelectTask, local
       </li>)}</ol>
     </article>}
 
-    {!!task.tests?.length && <TestReports reports={task.tests} stale={!!task.review && task.testDigest !== task.review.digest} />}
+    {!!task.tests?.length && <TestReports locale={locale} reports={task.tests} stale={!!task.review && task.testDigest !== task.review.digest} />}
     <ContextPackages key={JSON.stringify([project.id, project.workspaceRoot, task.id])} state={state} api={api} taskId={task.id} />
   </section>;
 }

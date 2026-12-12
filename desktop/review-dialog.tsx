@@ -5,10 +5,13 @@ import { DiffViewer, type InlineDiffComment } from "./diff-viewer.js";
 import { SafeMarkdown } from "./markdown.js";
 import { MergeResolution } from "./merge-resolution.js";
 import { TestReports } from "./test-reports.js";
+import { t } from "./i18n.js";
+import type { LocalePreference } from "./preferences.js";
 import "./styles/dialogs.css";
 
-export function ReviewDialog({ review, api, integrationBranch, crossReview, crossReviewing, onRunCrossReview, onReview, onDirty, onClose, onRefresh, onApprove, onRequestChanges, feedback, pending, error }: {
+export function ReviewDialog({ review, api, integrationBranch, crossReview, crossReviewing, onRunCrossReview, onReview, onDirty, onClose, onRefresh, onApprove, onRequestChanges, feedback, pending, error, locale = "tr" }: {
   review: DesktopReview;
+  locale?: LocalePreference;
   api: DesktopAPI;
   integrationBranch?: string;
   crossReview?: CrossReviewRecord;
@@ -28,7 +31,7 @@ export function ReviewDialog({ review, api, integrationBranch, crossReview, cros
   const [dirty, setDirty] = useState(false);
   const [comment, setComment] = useState("");
   const [inlineComments, setInlineComments] = useState<InlineDiffComment[]>([]);
-  const close = () => { if (!dirty || window.confirm("Kaydedilmemiş çakışma çözümü silinsin mi?")) onClose(); };
+  const close = () => { if (!dirty || window.confirm(t(locale, "review.discardConfirm"))) onClose(); };
   useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => { setInlineComments([]); }, [review.taskId, review.inspection.digest]);
   const { inspection } = review;
@@ -42,76 +45,75 @@ export function ReviewDialog({ review, api, integrationBranch, crossReview, cros
     onCancel={(event) => { event.preventDefault(); close(); }}>
     <header className="review-header">
       <div>
-        <div className="eyebrow">Değişiklik incelemesi</div>
+        <div className="eyebrow">{t(locale, "review.eyebrow")}</div>
         <h2 id="review-title">{review.title}</h2>
       </div>
-      <button className="icon-button" aria-label="İncelemeyi kapat" onClick={close}>×</button>
+      <button className="icon-button" aria-label={t(locale, "review.close")} onClick={close}>×</button>
     </header>
 
     <div className="review-content">
       {error && <p className="task-error" role="alert">{error}</p>}
       <div className="review-summary">
-        <div><span className="metric">{inspection.changedPaths.length}</span> dosya değişti</div>
+        <div><span className="metric">{inspection.changedPaths.length}</span> {t(locale, "review.filesChanged")}</div>
         <p className="review-digest">SHA-256 <code>{inspection.digest}</code></p>
       </div>
-      <TestReports reports={review.tests} stale={review.testsStale} />
+      <TestReports locale={locale} reports={review.tests} stale={review.testsStale} />
       {crossReview && <section className="review-note">
         <div className="cross-review-head">
-          <h4>Çapraz ajan incelemesi · @{crossReview.reviewerAgentId}</h4>
-          {crossReview.digest !== inspection.digest && <span className="cross-stale">Eski diff sürümü için yazıldı</span>}
+          <h4>{t(locale, "review.crossTitle")} · @{crossReview.reviewerAgentId}</h4>
+          {crossReview.digest !== inspection.digest && <span className="cross-stale">{t(locale, "review.crossStale")}</span>}
         </div>
         <SafeMarkdown text={crossReview.summary} />
       </section>}
-      {!!inspection.violations.length && <p className="task-error">İzin verilen kapsam dışındaki dosyalar: {inspection.violations.join(", ")}</p>}
+      {!!inspection.violations.length && <p className="task-error">{t(locale, "review.violations").replace("{files}", inspection.violations.join(", "))}</p>}
       {!review.canApprove && <p className="review-warning">
-        Bu görünüm onaylanamaz. Görev durumu, dosya kapsamı, çözülmemiş çakışmalar veya beklenen değişiklikler farklı olabilir.
-        Değişiklikleri kontrol edip incelemeyi yenileyin.
+        {t(locale, "review.cannotApprove")}
       </p>}
-      <MergeResolution review={review} api={api} disabled={pending} onReview={onReview}
+      <MergeResolution locale={locale} review={review} api={api} disabled={pending} onReview={onReview}
         onDirty={(value) => { setDirty(value); onDirty(value); }} />
 
-      <DiffViewer api={api} taskId={review.taskId} paths={inspection.changedPaths} digest={inspection.digest}
+      <DiffViewer locale={locale} api={api} taskId={review.taskId} paths={inspection.changedPaths} digest={inspection.digest}
         comments={inlineComments}
         onAddComment={(path, line, text) => setInlineComments((prev) => [...prev, { id: `${path}:${line}:${Date.now()}`, path, line, text }])}
         onRemoveComment={(id) => setInlineComments((prev) => prev.filter((item) => item.id !== id))} />
       {inspection.trackedDiff && <details className="raw-diff">
-        <summary>Tüm değişiklikler (ham diff)</summary>
+        <summary>{t(locale, "review.rawDiff")}</summary>
         <pre className="diff">{inspection.trackedDiff.split("\n").map((line, index) => <span key={index} className={diffClass(line)}>{line}{"\n"}</span>)}</pre>
       </details>}
       {inspection.untrackedPreviews.map((file) => <section key={file.path}>
         <h3>Yeni dosya: {file.path}</h3>
-        {file.truncated && <p className="review-warning">Önizleme kısaltıldı. Dosyanın tamamını çalışma alanında inceleyin.</p>}
-        {file.binary && <p className="review-warning">İkili dosya; çalışma alanında ayrıca inceleyin.</p>}
+        {file.truncated && <p className="review-warning">{t(locale, "review.truncated")}</p>}
+        {file.binary && <p className="review-warning">{t(locale, "review.binary")}</p>}
         <pre className="diff">{file.preview}</pre>
       </section>)}
       <p className="review-note">
-        Bu ekran test çalıştırmaz. Onaylanan kod önce{" "}
-        {integrationBranch ? <code>{integrationBranch}</code> : "ayrı entegrasyon"} dalında toplanır;
-        hazır olduğunuzda ana ekrandaki <b>Projeme uygula</b> ile klasörünüzdeki açık dala alınır.
+        {t(locale, "review.noteBefore")}{" "}
+        {integrationBranch ? <code>{integrationBranch}</code> : t(locale, "review.noteSeparate")}{" "}
+        {t(locale, "review.noteAfter").split("{apply}").flatMap((part, index) => index ? [<b key={index}>{t(locale, "banner.apply")}</b>, part] : [part])}
       </p>
     </div>
 
     <div className="request-changes">
-      {feedback && <p className="previous-feedback"><b>{feedback.round}. turdaki geri bildiriminiz:</b> {feedback.text}</p>}
+      {feedback && <p className="previous-feedback"><b>{t(locale, "review.previousFeedback").replace("{round}", String(feedback.round))}</b> {feedback.text}</p>}
       {!!inlineComments.length && <div className="diff-comment-tags">
         {inlineComments.map((item) => <span key={item.id} className="diff-comment-tag">
           <code>{item.path}:{item.line}</code> {item.text}
-          <button type="button" aria-label="Notu çıkar" onClick={() => setInlineComments((prev) => prev.filter((c) => c.id !== item.id))}>×</button>
+          <button type="button" aria-label={t(locale, "review.removeNote")} onClick={() => setInlineComments((prev) => prev.filter((c) => c.id !== item.id))}>×</button>
         </span>)}
       </div>}
-      <label htmlFor="review-feedback">Değişiklik istemek için ajana ne yapması gerektiğini yazın</label>
+      <label htmlFor="review-feedback">{t(locale, "review.feedbackLabel")}</label>
       <textarea id="review-feedback" rows={3} maxLength={8000} value={comment} disabled={pending}
-        placeholder="ör. Hata durumunu da ele al; fonksiyon negatif sayıda istisna fırlatsın." onChange={(event) => setComment(event.target.value)} />
+        placeholder={t(locale, "review.feedbackPlaceholder")} onChange={(event) => setComment(event.target.value)} />
     </div>
     <footer className="review-actions">
       <button disabled={pending || dirty || !compiledFeedback || !!review.merge} onClick={() => onRequestChanges(compiledFeedback.slice(0, 8000))}
-        title="Görev aynı ajana, aynı çalışma alanında geri döner">Değişiklik iste</button>
+        title={t(locale, "review.requestTitle")}>{t(locale, "review.request")}</button>
       <span className="review-actions-spacer" />
       {onRunCrossReview && <button type="button" disabled={pending || dirty || crossReviewing} onClick={onRunCrossReview}>
-        {crossReviewing ? "İnceleniyor…" : "Başka ajanla incelet"}
+        {t(locale, crossReviewing ? "review.reviewing" : "action.crossReview")}
       </button>}
-      <button disabled={pending || dirty} onClick={onRefresh}>İncelemeyi yenile</button>
-      <button className="primary" disabled={pending || dirty || !review.canApprove} onClick={onApprove}>Onayla ve birleştir</button>
+      <button disabled={pending || dirty} onClick={onRefresh}>{t(locale, "review.refresh")}</button>
+      <button className="primary" disabled={pending || dirty || !review.canApprove} onClick={onApprove}>{t(locale, "review.approve")}</button>
     </footer>
   </dialog>;
 }

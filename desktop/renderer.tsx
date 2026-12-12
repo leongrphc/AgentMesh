@@ -334,7 +334,7 @@ function App() {
     </div>
 
     <Suspense fallback={null}>
-      {review && <ReviewDialog review={review} api={api} integrationBranch={state.integrationBranch} onReview={setReview}
+      {review && <ReviewDialog locale={locale} review={review} api={api} integrationBranch={state.integrationBranch} onReview={setReview}
         crossReview={tasks.find((item) => item.id === review.taskId)?.crossReview}
         crossReviewing={state.crossReviewing === review.taskId}
         onRunCrossReview={() => void act(() => api.runCrossReview(review.taskId))}

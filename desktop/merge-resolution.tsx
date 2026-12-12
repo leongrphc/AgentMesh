@@ -1,9 +1,11 @@
 import { useState } from "react";
 import type { DesktopAPI, DesktopReview } from "../src/desktop/contracts.js";
 import type { ConflictFile } from "../src/core/workspace-files.js";
+import { t } from "./i18n.js";
+import type { LocalePreference } from "./preferences.js";
 
-export function MergeResolution({ review, api, disabled, onReview, onDirty }: {
-  review: DesktopReview; api: DesktopAPI; disabled: boolean;
+export function MergeResolution({ review, api, disabled, onReview, onDirty, locale = "tr" }: {
+  review: DesktopReview; api: DesktopAPI; disabled: boolean; locale?: LocalePreference;
   onReview: (review: DesktopReview) => void; onDirty: (dirty: boolean) => void;
 }) {
   const [file, setFile] = useState<ConflictFile>();
@@ -19,20 +21,20 @@ export function MergeResolution({ review, api, disabled, onReview, onDirty }: {
     finally { setBusy(false); }
   }
   const blocked = disabled || busy;
-  return <section className="merge-resolution" aria-label="Birleştirme çakışması">
-    <h3>Birleştirme çakışması</h3>
-    <p>Çözüm görev worktree’sinde hazırlanır. Entegrasyon dalı ancak çözümü inceleyip yeniden onayladığınızda değişir.</p>
+  return <section className="merge-resolution" aria-label={t(locale, "merge.title")}>
+    <h3>{t(locale, "merge.title")}</h3>
+    <p>{t(locale, "merge.body")}</p>
     {error && <p className="file-error" role="alert">{error}</p>}
     {!merge.active ? <>
-      <p>Çakışan dosyalar: {merge.paths.join(", ")}</p>
+      <p>{t(locale, "merge.paths").replace("{files}", merge.paths.join(", "))}</p>
       <button disabled={blocked || dirty} onClick={() => void run(async () =>
         onReview(await api.prepareMergeResolution(review.taskId, review.inspection.digest, merge.integrationCommit))
-      )}>Çözümü görev alanında aç</button>
+      )}>{t(locale, "merge.open")}</button>
     </> : <>
-      <p>{merge.unresolved.length ? `${merge.unresolved.length} dosya çözüm bekliyor. HEAD tarafı görevin, diğer taraf entegrasyonun sürümüdür.` : "Dosya çakışmaları çözüldü. Aşağıdaki diff'i inceleyip onaylayın."}</p>
+      <p>{merge.unresolved.length ? t(locale, "merge.pending").replace("{n}", String(merge.unresolved.length)) : t(locale, "merge.resolved")}</p>
       <ul className="merge-file-list">{merge.unresolved.map((path) => <li key={path}>
         <button disabled={blocked} onClick={() => void run(async () => {
-          if (dirty && !window.confirm("Kaydedilmemiş çakışma çözümü silinsin mi?")) return;
+          if (dirty && !window.confirm(t(locale, "review.discardConfirm"))) return;
           const next = await api.conflictFile(review.taskId, path);
           setFile(next); setContent(next.content ?? ""); setDirty(false); onDirty(false);
         })}>{path}</button>
@@ -44,20 +46,20 @@ export function MergeResolution({ review, api, disabled, onReview, onDirty }: {
           setFile(undefined); setDirty(false); onDirty(false); onReview(next);
         });
       }}>
-        {file.binary ? <p>İkili veya UTF-8 olmayan dosya. Metin düzenlemesi kapalı; mevcut sürümü koruyabilir veya dosyayı silebilirsiniz.</p>
-          : <label>Çözüm · {file.path}<textarea aria-label="Çakışma çözümü" rows={14} value={content} disabled={blocked} spellCheck={false}
+        {file.binary ? <p>{t(locale, "merge.binary")}</p>
+          : <label>{t(locale, "merge.resolution")} · {file.path}<textarea aria-label={t(locale, "merge.resolutionAria")} rows={14} value={content} disabled={blocked} spellCheck={false}
             onChange={(event) => { setContent(event.target.value); setDirty(true); onDirty(true); }} /></label>}
         <div className="merge-actions">
-          {!file.binary && <button className="primary" type="submit" disabled={blocked}>Kaydet ve çözüldü işaretle</button>}
+          {!file.binary && <button className="primary" type="submit" disabled={blocked}>{t(locale, "merge.save")}</button>}
           {file.binary && <button type="button" disabled={blocked} onClick={() => void run(async () => {
             const next = await api.resolveConflict(review.taskId, file.path, null, file.digest, true);
             setFile(undefined); setDirty(false); onDirty(false); onReview(next);
-          })}>Mevcut dosyayı koru</button>}
+          })}>{t(locale, "merge.keep")}</button>}
           <button type="button" disabled={blocked} onClick={() => void run(async () => {
-            if (!window.confirm(`${file.path} silinerek çakışma çözülsün mü?`)) return;
+            if (!window.confirm(t(locale, "merge.deleteConfirm").replace("{path}", file.path))) return;
             const next = await api.resolveConflict(review.taskId, file.path, null, file.digest);
             setFile(undefined); setDirty(false); onDirty(false); onReview(next);
-          })}>Dosyayı silerek çöz</button>
+          })}>{t(locale, "merge.delete")}</button>
         </div>
       </form>}
     </>}
