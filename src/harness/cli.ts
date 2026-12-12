@@ -217,14 +217,22 @@ function budgetLines(report: ReturnType<typeof usageReport>): string[][] {
   return rows;
 }
 
-function printTasks(ctx: Context, tasks: TaskRecord[]) {
+/** Dependency column: the declared ones, and for a blocked task the root cause after `⊘`. */
+function depNote(task: TaskRecord, all: readonly TaskRecord[]) {
+  const deps = task.dependsOn.length ? c.dim(`← ${task.dependsOn.join(", ")}`) : "";
+  const roots = task.status === "blocked" ? blockingRoots(task, all).map((root) => root.id) : [];
+  return roots.length ? `${deps}  ${c.red(`⊘ ${roots.join(", ")}`)}` : deps;
+}
+
+/** `all` is the whole project, so a filtered list still finds what blocks a task. */
+function printTasks(ctx: Context, tasks: TaskRecord[], all: readonly TaskRecord[] = tasks) {
   if (!tasks.length) { ctx.out(c.dim(`  ${T.noTasks}`)); return; }
   for (const group of TASK_GROUPS) {
     const items = tasks.filter((task) => group.statuses.includes(task.status));
     if (!items.length) continue;
     ctx.out(`  ${c.bold(T.groups[group.key])} ${c.dim(String(items.length))}`);
     ctx.out(table(items.map((task) => [statusBadge(task.status).split(" ")[0]!, c.bold(task.id), truncate(task.title, 56), c.dim(task.agentId),
-      task.dependsOn.length ? c.dim(`← ${task.dependsOn.join(", ")}`) : ""]), "    "));
+      depNote(task, all)]), "    "));
   }
 }
 
@@ -284,7 +292,7 @@ const COMMANDS: Record<string, Handler> = {
         if (unknown.length) throw new UsageError(T.badStatus(unknown.join(", "), STATUSES.join(", ")));
         const tasks = wanted.length ? state.snapshot.tasks.filter((item) => wanted.includes(item.status)) : state.snapshot.tasks;
         if (ctx.json) return emit(ctx, tasks.map(taskSummary));
-        printTasks(ctx, tasks);
+        printTasks(ctx, tasks, state.snapshot.tasks);
         return;
       }
       case "add": case "new": {
