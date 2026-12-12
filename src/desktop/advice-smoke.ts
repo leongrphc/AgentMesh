@@ -143,7 +143,7 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
     [...stoppedNote.querySelectorAll('button')].find(e => e.textContent === 'Başka ajana devret')?.click();
     await wait(() => document.activeElement?.matches?.('.handoff select'), 'durdurulan görevde devret odağı');
   })()`);
-  // English UI: the task detail, properties and actions carry no Turkish UI text. The smoke profile is isolated,
+  // English UI: sidebar, toolbar, task header, banners, task detail and properties carry no Turkish UI text. The smoke profile is isolated,
   // so switching the language preference touches no user data; it is switched back afterwards.
   const setLocale = (locale: "tr" | "en") => window.webContents.executeJavaScript(`(async () => {
     const wait = async (find, label) => {
@@ -171,7 +171,10 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
     (await wait(() => [...document.querySelectorAll('.task-row')].find(e => e.textContent.includes('Smoke bekleyen')), 'görev satırı')).click();
     await wait(() => document.querySelector('.task-detail [data-testid=waiting-on]')?.textContent.includes('Waiting to start'), 'İngilizce bekleme notu');
     // Core activity lines (.mini-feed) and agent error output are not UI text; task titles are user text without Turkish letters here.
-    const parts = [...document.querySelectorAll('.task-detail, .task-props, .detail-actions')].map(node => {
+    // A notice raised before the switch keeps the language it was written in: dismiss it first.
+    document.querySelector('.banners .banner.ok .icon-button')?.click();
+    await wait(() => !document.querySelector('.banners .banner.ok'), 'bildirim kapandı');
+    const parts = [...document.querySelectorAll('.sidebar, .toolbar, .task-view-head, .banners, .task-detail, .task-props')].map(node => {
       const copy = node.cloneNode(true);
       copy.querySelectorAll('.mini-feed, .task-error, .block-body').forEach(child => child.remove());
       return copy.textContent + ' ' + [...copy.querySelectorAll('[aria-label],[title]')].map(e => (e.getAttribute('aria-label') ?? '') + ' ' + (e.getAttribute('title') ?? '')).join(' ');
@@ -182,6 +185,6 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
   await new Promise((done) => setTimeout(done, 250));
   await saveShot(window, resolve("dist", "desktop-task-en.png"));
   await setLocale("tr");
-  if (leftovers) throw new Error(`İngilizce görev ayrıntısında Türkçe metin kaldı: ${leftovers}`);
-  console.log("Ne yapmalı smoke başarılı: kota hatası sınıflandı, devret aksiyonu odağı taşıdı, Engelleyen/bekleyen notları ve özellik bağlantıları göreve gidiyor, durdurulan görev notu devrete odaklıyor, haritada kök işaretli, paletten yeniden sıraya alındı, İngilizce görev ayrıntısında Türkçe kalmadı");
+  if (leftovers) throw new Error(`İngilizce arayüzde Türkçe metin kaldı: ${leftovers}`);
+  console.log("Ne yapmalı smoke başarılı: kota hatası sınıflandı, devret aksiyonu odağı taşıdı, Engelleyen/bekleyen notları ve özellik bağlantıları göreve gidiyor, durdurulan görev notu devrete odaklıyor, haritada kök işaretli, paletten yeniden sıraya alındı, İngilizce kenar çubuğu, başlık ve görev ayrıntısında Türkçe kalmadı");
 }

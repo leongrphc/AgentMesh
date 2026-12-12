@@ -20,10 +20,10 @@ export function Toolbar({ state, api, task, pending, ready, blocked, act, onStar
 }) {
   const running = state.snapshot.tasks.filter((item) => item.status === "running").length;
   const fullMode = !!state.snapshot.project.settings?.fullMode;
-  const project = state.demo ? "Demo projesi" : state.snapshot.project.workspaceRoot.split(/[\\/]/).pop();
+  const project = state.demo ? t(locale, "side.demoProject") : state.snapshot.project.workspaceRoot.split(/[\\/]/).pop();
   return <header className="toolbar">
-    <button type="button" className="icon-button" title="Kenar çubuğu (Ctrl+B)" aria-label="Kenar çubuğunu aç/kapat" onClick={onToggleSidebar}><Icon.Sidebar /></button>
-    <nav className="crumbs" aria-label="Konum">
+    <button type="button" className="icon-button" title={t(locale, "bar.sidebarTitle")} aria-label={t(locale, "bar.sidebar")} onClick={onToggleSidebar}><Icon.Sidebar /></button>
+    <nav className="crumbs" aria-label={t(locale, "bar.crumbs")}>
       <span>{project}</span>
       <Icon.ChevronRight />
       <span className={task ? "" : "current"}>{t(locale, "nav.tasks")}</span>
@@ -37,10 +37,10 @@ export function Toolbar({ state, api, task, pending, ready, blocked, act, onStar
         {state.busy ? `${running} ${t(locale, "status.runningSuffix")}` : t(locale, "status.idle")}
       </span>
       <button type="button" className="icon-button" data-testid="worktree-search" disabled={!task} onClick={onSearch}
-        title="Çalışma alanında ara (Ctrl+Shift+F)" aria-label="Çalışma alanında ara"><Icon.Search /></button>
+        title={t(locale, "bar.searchTitle")} aria-label={t(locale, "bar.search")}><Icon.Search /></button>
       <button type="button" className={`switch ${fullMode ? "on" : ""}`} role="switch" aria-checked={fullMode} aria-pressed={fullMode} data-testid="full-mode"
         disabled={state.busy || state.planning || pending}
-        title="Full Mode: araç izinleri, değişiklik onayı ve projeye uygulama otomatik. Çakışma ve başarısız testte durur."
+        title={t(locale, "bar.fullModeTitle")}
         onClick={() => act(() => api.updateSettings({ ...state.snapshot.project.settings, fullMode: !fullMode }))}>
         <span className="switch-track"><span className="switch-thumb" /></span>
         <span>{fullMode ? t(locale, "run.fullModeOn") : t(locale, "run.fullModeOff")}</span>
