@@ -79,13 +79,13 @@ export function TaskProperties({ task, state, api, pending, act }: { task: TaskR
       <dt>Durum</dt><dd><span className={`status ${task.status}`}>{STATUS_LABEL[task.status]}</span></dd>
       <dt>Ajan</dt><dd style={laneStyle(state, task.agentId)}><span className="agent-chip"><span className="agent-dot" />{task.agentId}</span>
         {agent && !state.demo && <small>{agent.provider}</small>}</dd>
-      <dt>Model</dt><dd>{task.model ?? agent?.model ?? <span className="muted">Sağlayıcı varsayılanı</span>}</dd>
-      {task.worktree && <><dt>Dal</dt><dd><code className="branch" title={task.worktree.path}>{task.worktree.branch}</code></dd></>}
+      <dt>Model</dt><dd>{(task.model ?? agent?.model) ? <span className="clip" title={task.model ?? agent?.model}>{task.model ?? agent?.model}</span> : <span className="muted">Sağlayıcı varsayılanı</span>}</dd>
+      {task.worktree && <><dt>Dal</dt><dd><code className="branch clip" title={`${task.worktree.branch}\n${task.worktree.path}`}>{task.worktree.branch}</code></dd></>}
       <dt>Bağımlılık</dt><dd>{deps.length ? <ul className="dep-list">{deps.map((dep) => <li key={dep.id} style={taskLaneStyle(state, dep.id)}>
-        <span className={`stop ${dep.status}`} aria-hidden />{dep.title}</li>)}</ul> : <span className="muted">Bağımsız</span>}</dd>
+        <span className={`stop ${dep.status}`} aria-hidden /><span className="clip" title={dep.title}>{dep.title}</span></li>)}</ul> : <span className="muted">Bağımsız</span>}</dd>
       {!!dependents.length && <><dt>Bekleyenler</dt><dd><ul className="dep-list">{dependents.map((dep) => <li key={dep.id}>
-        <span className={`stop ${dep.status}`} aria-hidden />{dep.title}</li>)}</ul></dd></>}
-      <dt>Kapsam</dt><dd><div className="path-chips">{task.allowedPaths.map((path) => <code key={path}>{path}</code>)}</div></dd>
+        <span className={`stop ${dep.status}`} aria-hidden /><span className="clip" title={dep.title}>{dep.title}</span></li>)}</ul></dd></>}
+      <dt>Kapsam</dt><dd><div className="path-chips">{task.allowedPaths.map((path) => <code key={path} title={path}>{path}</code>)}</div></dd>
       {task.usage && <><dt>Kullanım</dt><dd className="usage-line" title="Bu görevin tüm çalıştırmalarının toplamı">
         {formatDuration(task.usage.durationMs)}
         {task.usage.costUsd !== undefined && <> · {formatCost(task.usage.costUsd)}</>}

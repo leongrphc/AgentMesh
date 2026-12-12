@@ -210,11 +210,13 @@ body.resizing, body.resizing * { cursor: row-resize !important; user-select: non
 .task-props dt { font-size: var(--fs-sm); color: var(--text-3); padding-top: 2px; }
 .task-props dd { font-size: var(--fs-sm); color: var(--text); min-width: 0; display: grid; gap: 2px; justify-items: start; }
 .task-props .muted { color: var(--text-3); }
+.task-props dd > * { max-width: 100%; }
+.task-props .clip { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dep-list { list-style: none; display: grid; gap: 4px; width: 100%; }
 .dep-list li { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .dep-list .stop { width: 11px; height: 11px; }
 .path-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.path-chips code { padding: 1px 6px; font-size: var(--fs-xs); color: var(--text-2); background: var(--bg-hover); border-radius: var(--r-sm); }
+.path-chips code { max-width: 100%; overflow-wrap: anywhere; padding: 1px 6px; font-size: var(--fs-xs); color: var(--text-2); background: var(--bg-hover); border-radius: var(--r-sm); }
 .usage-line { font: var(--fs-xs)/1.5 var(--mono); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .props-section { margin-top: var(--s-5); padding-top: var(--s-4); border-top: 1px solid var(--line); display: grid; gap: var(--s-2); }
 .props-section h4 { font-size: var(--fs-xs); font-weight: 500; color: var(--text-3); }
