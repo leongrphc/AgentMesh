@@ -177,8 +177,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 - [x] 93. Masaüstü: "Hedefi planlat" dialogunda yönetici modu açıkken "Planı kabul et ve yöneticiye bırak" tek adım; plan dialogu yönetici ajanı planlayıcı olarak önersin.
 - [x] 94. Yönetici final kontrolü: tüm görevler kabul edilince yönetici bütün diff'e bakar; eksik varsa en fazla N ek görev açar (ayar), yoksa "bitti" raporu (Markdown) yazar; test.
 - [x] 95. `task edit --model/--agent` başarısız/iptal görevde de çalışsın (çalışmayan görev); deneme sırasında eksikti + test.
-- [ ] 96. Bildirimler UI diline uysun (inceleme bulgusu 5); yönetici olayları için bildirim ("yönetici karar veremedi", "iş bitti").
-- [ ] 97. #88 ajan çıktı satırları textEn; #90 README dil paragrafı.
+- [x] 96. Bildirimler UI diline uysun (inceleme bulgusu 5); yönetici olayları için bildirim ("yönetici karar veremedi", "iş bitti").
+- [x] 97. #88 ajan çıktı satırları textEn; #90 README dil paragrafı.
 - [ ] 98. Görev ayrıntısında yönetici geçmişi: her tur için karar + geri bildirim listesi (şu an yalnız son karar); CLI `task show`'da da.
 - [ ] 99. CHANGELOG + docs faz 3.
 
@@ -189,6 +189,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 11:28 — #96 bildirimler UI dilinde + yönetici bildirimleri (karar sizde, final rapor); #97 ajan çıktı etiketleri İngilizce (ajanın kendi metni değişmez), README dil maddesi; testli; smoke yeşil.
 
 - 2026-12-12 11:23 — #95 çalışmış görevde --model/--agent değişikliği (setTaskModel; diğer alanlar kilitli kalır); test; 297/297.
 
@@ -375,7 +377,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T11:23:52+03:00
+Heartbeat: 2026-12-12T11:28:11+03:00
 
 ## Durum
 
