@@ -73,7 +73,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 28. CHANGELOG: faz 2c (settings, status bütçe, welcome kaldır/bulunamadı, ipucu i18n).
 - [x] 29. Completion: `settings set` için anahtar adları (`maxCostUsd=` …), `import` için dosya tamamlama.
 - [x] 30. Smoke görsel kanıt: smoke verisine sahte "usage limit" hatalı görev ve son proje tohumla; "Ne yapmalı" notu ve welcome son projeler ekran görüntüsü (dist/*.png) + DOM doğrulaması.
-- [ ] 31. `agentmesh doctor`: CLI kaynağı (tsx / dist/cli.mjs) ve masaüstü uygulaması bulunuyor mu (launcher ile) satırları; testli.
+- [x] 31. `agentmesh doctor`: CLI kaynağı (tsx / dist/cli.mjs) ve masaüstü uygulaması bulunuyor mu (launcher ile) satırları; testli.
 - [ ] 32. docs/cli.md "Sorun giderme": proje kilitli, giriş yok, kota, CLI PATH'te yok, completion kurulumu, `--lang`.
 
 ## Açık sorular
@@ -84,6 +84,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 04:18 — #31 doctor: 'CLI kaynağı' (tsx/dist/cli.mjs, bin ile aynı sıra) ve 'Masaüstü uygulaması' (launcher; derleme gerekiyorsa uyarı) satırları; yalnız depo dışı klasörde denendi (ajan kontrolü yok); 250/250.
 - 2026-12-12 04:16 — #30 smoke: welcome (artık desktop:smoke içinde) son projeler (var + yok, kaldır) ve kota hatalı fikstür görev → 'Ne yapmalı' + devret odağı; dist/desktop-welcome-recent.png, dist/desktop-error-advice.png görsel denetlendi. Gizli pencerede capturePage bayat kare veriyor, bu yüzden görünür welcome koşusunda. 248/248.
 - 2026-12-12 03:51 — #29 completion: `settings set` anahtar= / get|unset anahtar, `import` + --file/--output dosya (bash+pwsh davranış testli, zsh yalnız metin); 248/248.
 - 2026-12-12 03:49 — #28 CHANGELOG faz 2c (settings, status bütçe, welcome bulunamadı/kaldır, ipucu i18n).
@@ -123,7 +124,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T04:14:06+03:00
+Heartbeat: 2026-12-12T04:17:24+03:00
 
 ## Durum
 
