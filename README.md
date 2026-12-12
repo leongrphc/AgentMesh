@@ -26,6 +26,8 @@ Her görev kendi **Git dalında ve worktree’sinde** yürür. Bağımsız göre
 
 > **Durum: aktif geliştirme / çalışan prototip (v0.1.0).** Windows odaklıdır. Sağlayıcı desteği, izinler ve model erişimi kullanılan adaptöre ve yerel kuruluma göre değişir.
 
+**Yeni: yönetici modu.** Hedefi verin, gerisini ajanlar yapsın: `agentmesh goal "hedef" --manager claude --workers codex --escalate claude`. Yönetici planlar, çalışanlar yapar, yönetici her sonucu inceleyip beğenmediğini geri gönderir, beğendiğini kabul eder, en sonda bütün işe bakıp rapor yazar. Siz isterseniz en sonda `agentmesh report` ile bakıp projeye uygularsınız. Ayrıntı: [Yönetici modu](#yönetici-modu), [docs/manager-mode.md](docs/manager-mode.md).
+
 ### Öne çıkan özellikler
 
 - **Çoklu ajan çalışma akışı:** Farklı sağlayıcıları tek projede kullanın; görev başına ajan ve model seçin.
@@ -178,6 +180,8 @@ AgentMesh is a desktop application for coordinating coding agents such as Codex,
 Each task runs in its own **Git branch and worktree**. Independent tasks run in parallel; dependent tasks wait for approved results. In normal mode, you review the diff, approve changes, and decide when to apply them to your project.
 
 > **Status: active development / working prototype (v0.1.0).** Windows-focused. Provider support, permissions, and model access depend on the adapter and your local setup.
+
+**New: manager mode.** Give the goal and let the agents do the rest: `agentmesh goal "goal" --manager claude --workers codex --escalate claude`. The manager plans, workers build, the manager reviews every result, sends back what is not good enough, accepts what is, and finally checks the whole job and writes a report. You look at it with `agentmesh report` when you like and apply it to your project. More: [Manager mode](#manager-mode), [docs/manager-mode.md](docs/manager-mode.md).
 
 ### Features
 
