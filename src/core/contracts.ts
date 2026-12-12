@@ -200,7 +200,11 @@ export interface Project {
   workspaceRoot: string;
   maxParallel?: number;
   settings?: ProjectSettings;
+  /** The manager's last final report (manager mode). */
+  managerReport?: ManagerReport;
 }
+
+export interface ManagerReport { at: string; agentId: string; text: string }
 
 export interface TaskRecord extends AgentTask {
   contextPackages?: ContextPackage[];
@@ -243,6 +247,7 @@ export type DomainEvent =
   | { type: "message.delivery"; projectId: string; delivery: MessageDelivery }
   | { type: "project.parallelism.updated"; projectId: string; maxParallel: number }
   | { type: "project.settings.updated"; projectId: string; settings: ProjectSettings }
+  | { type: "manager.report.recorded"; projectId: string; report: ManagerReport }
   | { type: "permission.requested"; projectId: string; taskId: string; executionId: string; requestId: string; provider: string; kind: "command" | "file"; digest: string; expiresAt: string }
   | { type: "permission.resolved"; projectId: string; taskId: string; executionId: string; requestId: string; decision: PermissionDecision; source: PermissionSource; reason?: string }
   | { type: "task.created"; task: AgentTask }

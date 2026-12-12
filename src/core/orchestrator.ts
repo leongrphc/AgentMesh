@@ -20,6 +20,7 @@ import type {
   ContextChoice,
   CrossReviewRecord,
   ManagerReviewRecord,
+  ManagerReport,
 } from "./contracts.js";
 import type { EventStore } from "./journal.js";
 import type { WorktreeManager } from "./worktrees.js";
@@ -340,6 +341,12 @@ export class Orchestrator {
       ...(managerAgentId && settings.managerMaxRounds !== undefined ? { managerMaxRounds: settings.managerMaxRounds } : {}),
       ...(managerAgentId && managerEscalateAgentId ? { managerEscalateAgentId } : {}),
     } });
+  }
+
+  recordManagerReport(projectId: string, report: ManagerReport): void {
+    if (!this.projects.has(projectId)) throw new Error("Proje bulunamadı");
+    if (!report || typeof report.text !== "string" || !report.text.trim() || typeof report.agentId !== "string" || typeof report.at !== "string") throw new Error("Geçersiz yönetici raporu");
+    this.emit({ type: "manager.report.recorded", projectId, report: { at: report.at, agentId: report.agentId, text: safeLog(report.text, "storage").slice(0, 16000) } });
   }
 
   /** Time and tokens a manager-mode review spent on a task: counted in the task totals and the budget, not as a run. */
@@ -1048,6 +1055,9 @@ export class Orchestrator {
       case "project.agents.configured":
         this.agentSettings.set(event.projectId, structuredClone(event.agents));
         this.agentSources.set(event.projectId, structuredClone(event.sourceAgents));
+        break;
+      case "manager.report.recorded":
+        this.projects.get(event.projectId)!.managerReport = structuredClone(event.report);
         break;
       case "project.settings.updated":
         this.projects.get(event.projectId)!.settings = { ...event.settings };

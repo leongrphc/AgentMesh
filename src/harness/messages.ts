@@ -105,6 +105,8 @@ const tr = {
   noActivity: "Etkinlik yok.",
   managerHistory: "Yönetici geçmişi",
   managerRole: "yönetici",
+  noReport: "Henüz yönetici raporu yok (yönetici modunda tüm görevler kabul edilince yazılır).",
+  reportTitle: "Yönetici raporu",
   watchManager: (id: string, rounds: number, escalate?: string) => `Yönetici modu: @${id} · tur sınırı ${rounds}${escalate ? ` · yedek @${escalate}` : ""}`,
   managerResumes: "Çalıştırılacak yeni görev yok; yönetici bekleyen sonuçları inceliyor",
   managerDecision: { approve: "Kabul", changes: "Düzeltme istendi", escalate: "Yedek ajana devredildi", stuck: "Size bırakıldı" } as Record<"approve" | "changes" | "escalate" | "stuck", string>,
@@ -212,6 +214,7 @@ ${c.bold("Çalıştırma")}
   log                           Son etkinlik  [-n 40] [--task id]
   goal "<hedef>"                Otonom: yönetici planlar, çalışanlar yapar, yönetici inceleyip kabul eder
                                   --manager ajan [--workers a,b] [--escalate ajan] [--rounds 3] [--model m] [--dry-run]
+  report                        Yöneticinin son raporu (salt okunur)
   watch                         Canlı durum panosu; salt okunur, masaüstü açıkken de çalışır  [--interval 2] [--once]
   usage                         Görev/ajan bazında süre, token, maliyet ve bütçe yüzdesi
   settings [set k=v | unset k]  Proje ayarları: test komutu, bütçe, zaman aşımı, Full Mode…
@@ -345,6 +348,8 @@ const en: Messages = {
   noActivity: "No activity.",
   managerHistory: "Manager history",
   managerRole: "manager",
+  noReport: "No manager report yet (it is written when all tasks are accepted in manager mode).",
+  reportTitle: "Manager report",
   watchManager: (id, rounds, escalate) => `Manager mode: @${id} · round limit ${rounds}${escalate ? ` · escalation @${escalate}` : ""}`,
   managerResumes: "No new task to run; the manager reviews the waiting results",
   managerDecision: { approve: "Accepted", changes: "Changes requested", escalate: "Handed to escalation agent", stuck: "Left to you" },
@@ -452,6 +457,7 @@ ${c.bold("Running")}
   log                           Recent activity  [-n 40] [--task id]
   goal "<goal>"                 Autonomous: the manager plans, workers build, the manager reviews and accepts
                                   --manager agent [--workers a,b] [--escalate agent] [--rounds 3] [--model m] [--dry-run]
+  report                        The manager's last report (read-only)
   watch                         Live status board; read-only, works while the desktop app runs  [--interval 2] [--once]
   usage                         Time, tokens and cost per task and agent, and budget use
   settings [set k=v | unset k]  Project settings: test command, budget, timeout, Full Mode…

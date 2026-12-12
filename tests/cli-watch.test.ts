@@ -113,3 +113,24 @@ test("watch shows manager mode and the manager's decisions", async () => {
     assert.match(en, /Manager asked for changes · @codex: Handle empty input/);
   } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });
+
+test("report prints the manager's last report, read-only, also while the app holds the project", async () => {
+  const root = mkdtempSync(join(tmpdir(), "agentmesh-report-"));
+  const project = join(root, "project"), data = join(root, "data");
+  try {
+    mkdirSync(project);
+    writeFileSync(join(project, "a.txt"), "a\n");
+    const base = ["--dir", project, "--data", data];
+    const init = JSON.parse((await cli("en", ...base, "--json", "init")).out) as { projectId: string; root: string };
+    assert.match((await cli("en", ...base, "report")).out, /No manager report yet/);
+    const desktop = new SqliteJournal(join(data, "repos", repositoryKey(init.root), "events.sqlite"));
+    try {
+      desktop.append({ type: "manager.report.recorded", projectId: init.projectId, report: { at: new Date().toISOString(), agentId: "claude", text: "## Done\nAll good." } });
+      const text = await cli("en", ...base, "report");
+      assert.equal(text.code, 0, text.err);
+      assert.match(text.out, /Manager report  @claude[\s\S]*## Done\nAll good\./);
+      const json = JSON.parse((await cli("en", ...base, "--json", "report")).out) as { report: { agentId: string; text: string } };
+      assert.equal(json.report.text, "## Done\nAll good.");
+    } finally { desktop.close(); }
+  } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+});

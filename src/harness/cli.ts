@@ -162,6 +162,15 @@ function localText(event: { text: string; textEn?: string }): string {
   return currentLang() === "en" && event.textEn ? event.textEn : event.text;
 }
 
+/** The folder's project journal, for read-only commands (watch, report, completion). */
+function readOnlyProject(ctx: Context) {
+  let root: string;
+  try { root = resolveRepository(ctx.dir); } catch (error) { throw new UsageError((error as Error).message); }
+  const path = join(ctx.dataRoot, "repos", repositoryKey(root), "events.sqlite");
+  if (!existsSync(path)) throw new UsageError(T.watchNoProject(root));
+  return { root, path, projectId: folderConfig(root).projectId };
+}
+
 /** One read-only look at the journal: replay without recovery, then close so the writer is never held up. */
 function watchFrame(path: string, projectId: string) {
   const journal = SqliteJournal.openReadOnly(path);
@@ -169,7 +178,7 @@ function watchFrame(path: string, projectId: string) {
     const engine = new Orchestrator(journal, undefined, { replayOnly: true });
     const snapshot = engine.snapshot(projectId, false);
     const recent = journal.recent(projectId, 8);
-    return { tasks: snapshot.tasks, settings: snapshot.project.settings, recent, lastEventId: recent.at(-1)?.id ?? "" };
+    return { tasks: snapshot.tasks, settings: snapshot.project.settings, report: snapshot.project.managerReport, recent, lastEventId: recent.at(-1)?.id ?? "" };
   } finally { journal.close(); }
 }
 
@@ -615,11 +624,7 @@ const COMMANDS: Record<string, Handler> = {
   async watch(ctx) {
     const seconds = Number(str(ctx.options, "--interval") ?? 2);
     if (!Number.isFinite(seconds) || seconds < 0.5 || seconds > 60) throw new UsageError(T.watchBadInterval);
-    let root: string;
-    try { root = resolveRepository(ctx.dir); } catch (error) { throw new UsageError((error as Error).message); }
-    const path = join(ctx.dataRoot, "repos", repositoryKey(root), "events.sqlite");
-    if (!existsSync(path)) throw new UsageError(T.watchNoProject(root));
-    const projectId = folderConfig(root).projectId;
+    const { root, path, projectId } = readOnlyProject(ctx);
     const once = has(ctx.options, "--once");
     const clear = !ctx.json && !once && process.stdout.isTTY;
     let last = "";
@@ -675,6 +680,16 @@ const COMMANDS: Record<string, Handler> = {
     } finally {
       process.off("SIGINT", onSigint);
     }
+  },
+
+  /** The manager's last final report; read-only, so it works while the app or a run has the project open. */
+  report(ctx) {
+    const { path, projectId } = readOnlyProject(ctx);
+    const report = watchFrame(path, projectId).report;
+    if (ctx.json) return emit(ctx, { report: report ?? null });
+    if (!report) { ctx.out(c.dim(T.noReport)); return; }
+    ctx.out(`${c.bold(T.reportTitle)}  ${c.dim(`@${report.agentId} · ${time(report.at)}`)}\n`);
+    ctx.out(report.text);
   },
 
   log(ctx) {

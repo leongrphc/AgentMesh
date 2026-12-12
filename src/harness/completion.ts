@@ -46,6 +46,7 @@ export const SPEC: CompletionSpec = {
     run: { flags: ["--parallel", "--yes", "--allow-files", "--full"] },
     log: { flags: ["--limit", "--task"], takesTaskId: true },
     watch: { flags: ["--interval", "--once"] },
+    report: { flags: [] },
     goal: { flags: ["--manager", "--workers", "--escalate", "--rounds", "--model", "--dry-run"] },
     review: { flags: ["--diff", "--refresh"], takesTaskId: true },
     approve: { flags: ["--all"], takesTaskId: true },

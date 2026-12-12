@@ -99,7 +99,6 @@ export class DesktopService {
   private readonly managerStuck = new Set<string>();
   /** The goal given to `planGoal`, for the manager's final check, and how many final checks ran for it. */
   private managerGoal?: string;
-  private managerReport?: { at: string; agentId: string; text: string };
   private finalRounds = 0;
   /**
    * Produces the manager's raw answer for a prompt. Real agents by default; tests and the demo
@@ -138,7 +137,7 @@ export class DesktopService {
       health: this.health, checkingAgents: !!this.healthAbort, testingProvider: this.testingProvider,
       crossReviewing: this.crossReviewingTask,
       ...(this.managerTask ? { managerReviewing: this.managerTask } : {}),
-      ...(this.managerReport ? { managerReport: this.managerReport } : {}),
+      ...(snapshot.project.managerReport ? { managerReport: snapshot.project.managerReport } : {}),
       maxParallel: snapshot.project.maxParallel ?? this.config.maxParallel ?? 2 });
   }
 
@@ -886,7 +885,7 @@ export class DesktopService {
     this.finalRounds++;
     if (!verdict) { this.managerNote(undefined, "Yönetici final raporu okunamadı", true); return false; }
     if (verdict.decision === "done") {
-      if (verdict.report) this.managerReport = { at: new Date().toISOString(), agentId: managerId, text: verdict.report };
+      if (verdict.report) this.engine.recordManagerReport(this.config.projectId, { at: new Date().toISOString(), agentId: managerId, text: verdict.report });
       this.managerNote(undefined, `Yönetici final raporu: iş tamam. ${verdict.report.split("\n").find((line) => line.trim())?.replace(/^#+\s*/, "") ?? ""}`, false, verdict.report);
       return false;
     }
