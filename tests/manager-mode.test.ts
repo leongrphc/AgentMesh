@@ -363,3 +363,17 @@ test("a result whose worktree is gone is left to the user and the others are sti
     assert.ok(!notes(f.service).some((text) => /Yönetici durdu:/.test(text)));
   } finally { await f.cleanup(); }
 });
+
+test("a task that fails before any agent runs (dirty repository) is not handed on; the note says to fix the environment", async () => {
+  const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }, { id: "senior", provider: "claude" }];
+  const f = fixture(agents, writes("v2"));
+  try {
+    writeFileSync(join(f.repo, "initial.txt"), "edited but not committed\n");
+    f.service.managerJudge = async () => '{"decision": "approve"}';
+    f.service.updateSettings({ managerAgentId: "lead", managerEscalateAgentId: "senior" });
+    f.service.start();
+    await until(f.service, () => notes(f.service).some((text) => /ajan çalışmadan başarısız oldu/.test(text)), "left with a note");
+    assert.deepEqual(f.calls, [], "no agent ran");
+    assert.equal(status(f.service).agentId, "worker", "not handed to the escalation agent");
+  } finally { await f.cleanup(); }
+});

@@ -358,6 +358,7 @@ const MANAGER_NOTES_EN: Array<[RegExp, string]> = [
   [/^Yönetici: (\S+) görevi bitiremedi( \(\w+\))?; görev (\S+) ajanına devredildi$/, "Manager: $1 could not finish the task$2; handed to $3"],
   [/^Yönetici: görev başarısız oldu \(yedek ajan da bitiremedi\); karar sizde$/, "Manager: the task failed (the escalation agent could not finish it either); left to you"],
   [/^Yönetici: görev başarısız oldu; karar sizde$/, "Manager: the task failed; left to you"],
+  [/^Yönetici: görev ajan çalışmadan başarısız oldu \((.*)\); ortamı düzeltip yeniden deneyin$/s, "Manager: the task failed before any agent ran ($1); fix the environment and retry"],
   [/^Yönetici: görev kabul edilmiş işle çakışıyor \((.*)\); çözüm incelemenizde bekliyor$/, "Manager: the task conflicts with accepted work ($1); waiting for you to resolve it"],
   [/^Yönetici sonucu okuyamadı: (.*); görev incelemenizde bekliyor$/s, "Manager could not read the result: $1; waiting for your review"],
   [/^Yönetici incelemesi yapılamadı: (.*)$/s, "Manager review failed: $1"],

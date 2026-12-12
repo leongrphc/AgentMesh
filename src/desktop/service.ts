@@ -734,6 +734,13 @@ export class DesktopService {
       for (const task of this.state().snapshot.tasks) {
         if (this.running || !this.engine) return;
         if (task.status === "failed" && !this.managerStuck.has(task.id)) {
+          // A task that failed before any agent ran (dirty repository, missing worktree…) is not the worker's
+          // fault: another agent would fail the same way.
+          if (!task.usage) {
+            this.managerStuck.add(task.id);
+            this.managerNote(task.id, `Yönetici: görev ajan çalışmadan başarısız oldu (${(task.error ?? "").slice(0, 200)}); ortamı düzeltip yeniden deneyin`, true);
+            continue;
+          }
           // Whatever stopped the worker (limit, login, unusable model, crash), the escalation agent gets one go.
           if (escalate && task.agentId !== escalate) {
             const kind = classifyProviderError(task.error, this.config.agents.find((agent) => agent.id === task.agentId)?.provider)?.kind;
