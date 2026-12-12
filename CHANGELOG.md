@@ -10,6 +10,7 @@ nothing here has been released yet (version `0.1.0`).
 
 ### CLI
 - `agentmesh status` suggests `agentmesh task retry --failed` when two or more tasks failed or are blocked.
+- `agentmesh status` names the root cause of blocked tasks in its hint; a cancelled or needs-review root, which `retry --failed` does not requeue, gets its own retry command.
 - `agentmesh tasks --status failed,blocked` keeps only the given statuses (also in `--json`).
 - `agentmesh task show` prints each dependency with its status and, for a queued task, which ones it still waits on (`dependsOnStatus` in `--json`).
 - `agentmesh task show` on a blocked task names the failed task behind it, followed through blocked dependencies (`blockedBy` in `--json`), with the retry command.
@@ -28,6 +29,7 @@ nothing here has been released yet (version `0.1.0`).
 - `agentmesh task show` explains failed tasks: missing CLI, login, quota/rate limit, timeout or network, with the provider's login command.
 
 ### Desktop
+- A blocked task's detail names the task behind it ("Blocked by", followed through blocked dependencies) and a queued one lists the dependencies it waits on ("Waiting to start"), each with a "Go to task" button.
 - "What to do" note under a failed task's error, from the same provider error classifier as the CLI.
 - Notification when a run finishes ("3 completed · 1 awaiting review"), besides permission, review and failure alerts; the logic moved to a tested `AlertTracker`.
 - Welcome screen lists recent projects; opening one no longer requires a project to be open already. A folder that no longer exists is shown greyed out as "not found" with a "Remove from list" button (the folder itself is never touched).
@@ -41,6 +43,8 @@ nothing here has been released yet (version `0.1.0`).
 - Accessibility: muted text and light-theme status colors reach WCAG AA (4.5:1), guarded by a test; unlabeled inputs fixed; the desktop smoke fails on controls without an accessible name.
 
 ### Core
+- `src/core/budget.ts`: one budget ratio and level (ok / near at 80 % / over) for the sidebar meter, `agentmesh usage` and `status`; `--json` budget carries `level`.
+- `src/core/task-deps.ts`: `blockingRoots` and `waitingOn`, shared by the desktop task detail and the CLI.
 - Sharper provider error classification: a missing file (bare `ENOENT`) is no longer reported as a missing CLI, and test names or modules mentioning "quota" or "rate limit" are not mistaken for limits; recognizes more real messages from Codex, Claude Code, Copilot, OpenCode and Gemini.
 
 ### Tooling
