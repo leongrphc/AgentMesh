@@ -65,5 +65,32 @@ test("task show explains a blocked task through blocked dependencies to the fail
     const json = JSON.parse((await cli("tr", ...base, "--json", "task", "show", "e2e")).out) as { blockedBy: string[] };
     assert.deepEqual(json.blockedBy, ["model"]);
     assert.equal((JSON.parse((await cli("tr", ...base, "--json", "task", "show", "model")).out) as { blockedBy?: string[] }).blockedBy, undefined);
+
+    // status names the root cause next to the bulk retry hint.
+    assert.match((await cli("tr", ...base, "status")).out, /Kök neden: model\.  3 görev başarısız ya da engellendi\. Hepsini yeniden dene: agentmesh task retry --failed/);
+    assert.match((await cli("en", ...base, "status")).out, /Root cause: model\.  3 tasks failed or are blocked\./);
+  } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+});
+
+test("status points at a cancelled root that retry --failed would not requeue", async () => {
+  const root = mkdtempSync(join(tmpdir(), "agentmesh-root-"));
+  const project = join(root, "project"), data = join(root, "data");
+  try {
+    mkdirSync(project);
+    writeFileSync(join(project, "a.txt"), "a\n");
+    const base = ["--dir", project, "--data", data];
+    const init = JSON.parse((await cli("tr", ...base, "--json", "init")).out) as { projectId: string; root: string };
+    assert.equal((await cli("tr", ...base, "task", "add", "Model", "--id", "model")).code, 0);
+    assert.equal((await cli("tr", ...base, "task", "add", "Ekran", "--id", "ui", "--after", "model")).code, 0);
+    const journal = new SqliteJournal(join(data, "repos", repositoryKey(init.root), "events.sqlite"));
+    try {
+      journal.append({ type: "task.cancelled", projectId: init.projectId, taskId: "model" });
+      journal.append({ type: "task.blocked", projectId: init.projectId, taskId: "ui" });
+    } finally { journal.close(); }
+    const tr = await cli("tr", ...base, "status");
+    assert.match(tr.out, /Kök neden: model\. Önce onu düzeltin: agentmesh task show model   ·   yeniden dene: agentmesh task retry model/);
+    assert.doesNotMatch(tr.out, /retry --failed/);
+    const json = JSON.parse((await cli("en", ...base, "--json", "status")).out) as { next: string };
+    assert.equal(json.next, "Root cause: model. Fix it first: agentmesh task show model   ·   retry: agentmesh task retry model");
   } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });

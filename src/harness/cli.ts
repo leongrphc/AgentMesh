@@ -184,8 +184,14 @@ function nextHint(state: DesktopState): string | undefined {
   const tasks = state.snapshot.tasks;
   const review = tasks.find((task) => task.status === "pending_review");
   if (review) return T.hintReview(review.id);
+  const roots = [...new Map(tasks.filter((task) => task.status === "blocked")
+    .flatMap((task) => blockingRoots(task, tasks)).map((root) => [root.id, root])).values()];
+  const rootIds = roots.map((root) => root.id).join(", ");
+  // A root that is not plain "failed" (cancelled, needs review) is not requeued by --failed: name it.
+  const stubborn = roots.find((root) => root.status !== "failed");
+  if (stubborn) return T.hintRootRetry(rootIds, stubborn.id);
   const retryable = tasks.filter((task) => task.status === "failed" || task.status === "blocked").length;
-  if (retryable > 1) return T.hintFailedMany(retryable);
+  if (retryable > 1) return `${roots.length ? `${T.hintRoot(rootIds)}  ` : ""}${T.hintFailedMany(retryable)}`;
   const failed = tasks.find((task) => task.status === "failed" || task.status === "needs_review");
   if (failed) return T.hintFailed(failed.id);
   if (tasks.some((task) => task.status === "pending")) return T.hintRun;
