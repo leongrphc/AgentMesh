@@ -143,5 +143,45 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
     [...stoppedNote.querySelectorAll('button')].find(e => e.textContent === 'Başka ajana devret')?.click();
     await wait(() => document.activeElement?.matches?.('.handoff select'), 'durdurulan görevde devret odağı');
   })()`);
-  console.log("Ne yapmalı smoke başarılı: kota hatası sınıflandı, devret aksiyonu odağı taşıdı, Engelleyen/bekleyen notları ve özellik bağlantıları göreve gidiyor, durdurulan görev notu devrete odaklıyor, haritada kök işaretli, paletten yeniden sıraya alındı");
+  // English UI: the task detail, properties and actions carry no Turkish UI text. The smoke profile is isolated,
+  // so switching the language preference touches no user data; it is switched back afterwards.
+  const setLocale = (locale: "tr" | "en") => window.webContents.executeJavaScript(`(async () => {
+    const wait = async (find, label) => {
+      for (let i = 0; i < 200; i++) { const value = find(); if (value) return value; await new Promise(r => setTimeout(r, 50)); }
+      throw new Error('Dil smoke zaman aşımı: ' + label);
+    };
+    document.activeElement?.blur?.();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+    (await wait(() => [...document.querySelectorAll('dialog.palette-dialog[open] .palette-item')]
+      .find(e => /Tema, yazı boyutu|Theme, font size/.test(e.textContent)), 'tercihler komutu')).click();
+    const select = await wait(() => [...document.querySelectorAll('dialog.prefs-dialog[open] select')]
+      .find(e => [...e.options].some(o => o.value === 'en')), 'dil seçici');
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, '${locale}');
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await wait(() => document.documentElement.lang === '${locale}', 'dil uygulandı');
+    document.querySelector('dialog.prefs-dialog[open] .dialog-close-wrap .icon-button').click();
+    await wait(() => !document.querySelector('dialog.prefs-dialog[open]'), 'tercihler kapandı');
+  })()`);
+  await setLocale("en");
+  const leftovers = await window.webContents.executeJavaScript(`(async () => {
+    const wait = async (find, label) => {
+      for (let i = 0; i < 200; i++) { const value = find(); if (value) return value; await new Promise(r => setTimeout(r, 50)); }
+      throw new Error('İngilizce smoke zaman aşımı: ' + label);
+    };
+    (await wait(() => [...document.querySelectorAll('.task-row')].find(e => e.textContent.includes('Smoke bekleyen')), 'görev satırı')).click();
+    await wait(() => document.querySelector('.task-detail [data-testid=waiting-on]')?.textContent.includes('Waiting to start'), 'İngilizce bekleme notu');
+    // Core activity lines (.mini-feed) and agent error output are not UI text; task titles are user text without Turkish letters here.
+    const parts = [...document.querySelectorAll('.task-detail, .task-props, .detail-actions')].map(node => {
+      const copy = node.cloneNode(true);
+      copy.querySelectorAll('.mini-feed, .task-error, .block-body').forEach(child => child.remove());
+      return copy.textContent + ' ' + [...copy.querySelectorAll('[aria-label],[title]')].map(e => (e.getAttribute('aria-label') ?? '') + ' ' + (e.getAttribute('title') ?? '')).join(' ');
+    }).join(' ');
+    await new Promise(resolve => { const timer = setTimeout(resolve, 500); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(); })); });
+    return (parts.match(/\\S*[ğüşıöçĞÜŞİÖÇ]\\S*/g) ?? []).join(', ');
+  })()`) as string;
+  await new Promise((done) => setTimeout(done, 250));
+  await saveShot(window, resolve("dist", "desktop-task-en.png"));
+  await setLocale("tr");
+  if (leftovers) throw new Error(`İngilizce görev ayrıntısında Türkçe metin kaldı: ${leftovers}`);
+  console.log("Ne yapmalı smoke başarılı: kota hatası sınıflandı, devret aksiyonu odağı taşıdı, Engelleyen/bekleyen notları ve özellik bağlantıları göreve gidiyor, durdurulan görev notu devrete odaklıyor, haritada kök işaretli, paletten yeniden sıraya alındı, İngilizce görev ayrıntısında Türkçe kalmadı");
 }
