@@ -9,7 +9,6 @@ import { formatCost, formatDuration, formatTokens } from "../src/desktop/event-t
 import { ContextPackages } from "./context-packages.js";
 import { laneStyle, taskLaneStyle } from "./lanes.js";
 import { SafeMarkdown } from "./markdown.js";
-import { STATUS_LABEL } from "./status.js";
 import { TestReports } from "./test-reports.js";
 import { nextStep } from "./next-step.js";
 
@@ -17,8 +16,8 @@ type Act = (action: () => Promise<unknown>) => void;
 const REASSIGNABLE = ["pending", "failed", "blocked", "needs_review", "cancelled"];
 
 /** Primary and secondary actions for the selected task. */
-export function TaskActions({ task, state, api, pending, act, onReview, onEdit, onDuplicate, onDelete }: {
-  task: TaskRecord; state: DesktopState; api: DesktopAPI; pending: boolean; act: Act;
+export function TaskActions({ task, state, api, pending, act, onReview, onEdit, onDuplicate, onDelete, locale = "tr" }: {
+  task: TaskRecord; state: DesktopState; api: DesktopAPI; pending: boolean; act: Act; locale?: LocalePreference;
   onReview: () => void; onEdit?: (task: TaskRecord) => void; onDuplicate?: (task: TaskRecord) => void; onDelete?: (taskId: string) => void;
 }) {
   const { tasks } = state.snapshot;
@@ -27,73 +26,73 @@ export function TaskActions({ task, state, api, pending, act, onReview, onEdit, 
   const canCrossReview = !state.busy && !state.crossReviewing && !pending
     && ((!!task.worktree && task.status !== "running") || (state.demo && task.status === "completed"));
   return <div className="detail-actions">
-    {["failed", "cancelled", "blocked", "needs_review"].includes(task.status) && <button disabled={state.busy || pending} onClick={() => act(() => api.retry(task.id))}>Yeniden sıraya al</button>}
-    {["running", "pending"].includes(task.status) && <button disabled={pending} onClick={() => act(() => api.cancel(task.id))}>Görevi iptal et</button>}
+    {["failed", "cancelled", "blocked", "needs_review"].includes(task.status) && <button disabled={state.busy || pending} onClick={() => act(() => api.retry(task.id))}>{t(locale, "action.requeue")}</button>}
+    {["running", "pending"].includes(task.status) && <button disabled={pending} onClick={() => act(() => api.cancel(task.id))}>{t(locale, "action.cancel")}</button>}
     {editablePending && onDelete && <button className="ghost danger" disabled={state.busy || pending || hasDependents}
-      title={hasDependents ? "Bu göreve bağımlı başka görevler var" : "Bekleyen görevi sil"}
-      onClick={() => { if (window.confirm(`"${task.title}" görevi silinsin mi?`)) onDelete(task.id); }}>Sil</button>}
-    {onDuplicate && <button className="ghost" disabled={state.busy || pending} onClick={() => onDuplicate(task)}>Çoğalt</button>}
-    {editablePending && onEdit && <button className="ghost" disabled={state.busy || pending} onClick={() => onEdit(task)}>Düzenle</button>}
+      title={t(locale, hasDependents ? "action.deleteBlocked" : "action.deleteTitle")}
+      onClick={() => { if (window.confirm(t(locale, "action.deleteConfirm").replace("{title}", task.title))) onDelete(task.id); }}>{t(locale, "action.delete")}</button>}
+    {onDuplicate && <button className="ghost" disabled={state.busy || pending} onClick={() => onDuplicate(task)}>{t(locale, "action.duplicate")}</button>}
+    {editablePending && onEdit && <button className="ghost" disabled={state.busy || pending} onClick={() => onEdit(task)}>{t(locale, "action.edit")}</button>}
     {canCrossReview && <button disabled={pending} onClick={() => act(() => api.runCrossReview(task.id))}>
-      {state.crossReviewing === task.id ? "Çapraz inceleniyor…" : "Başka ajanla incelet"}
+      {t(locale, state.crossReviewing === task.id ? "action.crossReviewing" : "action.crossReview")}
     </button>}
-    {task.worktree && task.status !== "running" && <button className={task.status === "pending_review" ? "primary" : ""} disabled={pending} onClick={onReview}>Değişiklikleri incele</button>}
+    {task.worktree && task.status !== "running" && <button className={task.status === "pending_review" ? "primary" : ""} disabled={pending} onClick={onReview}>{t(locale, "action.review")}</button>}
   </div>;
 }
 
 /** Hand a stopped task to another agent; it continues in the same worktree from where the last one stopped. */
-function Handoff({ task, state, api, pending, act }: { task: TaskRecord; state: DesktopState; api: DesktopAPI; pending: boolean; act: Act }) {
+function Handoff({ task, state, api, pending, act, locale }: { task: TaskRecord; state: DesktopState; api: DesktopAPI; pending: boolean; act: Act; locale: LocalePreference }) {
   const others = state.agents.filter((agent) => agent.id !== task.agentId);
   const [target, setTarget] = useState(others[0]?.id ?? "");
   if (!REASSIGNABLE.includes(task.status) || !others.length) return null;
   const chosen = others.some((agent) => agent.id === target) ? target : others[0]!.id;
   return <form className="handoff" onSubmit={(event) => { event.preventDefault(); act(() => api.reassign(task.id, chosen)); }}>
     <div className="handoff-row">
-      <select aria-label="Devredilecek ajan" value={chosen} disabled={state.busy || pending} onChange={(event) => setTarget(event.target.value)}>
+      <select aria-label={t(locale, "handoff.select")} value={chosen} disabled={state.busy || pending} onChange={(event) => setTarget(event.target.value)}>
         {others.map((agent) => <option key={agent.id} value={agent.id}>@{agent.id}</option>)}
       </select>
-      <button disabled={state.busy || pending}>Devret</button>
+      <button disabled={state.busy || pending}>{t(locale, "handoff.submit")}</button>
     </div>
-    <small>{task.worktree ? "Yeni ajan aynı çalışma alanında kaldığı yerden devam eder." : "Görev henüz başlamadı; yalnızca ajanı değişir."}</small>
+    <small>{t(locale, task.worktree ? "handoff.continue" : "handoff.notStarted")}</small>
   </form>;
 }
 
 /** A related task in the property list: a button that selects it when navigation is available. */
-function DepLink({ dep, onSelectTask }: { dep: TaskRecord; onSelectTask?: (id: string) => void }) {
+function DepLink({ dep, onSelectTask, locale }: { dep: TaskRecord; onSelectTask?: (id: string) => void; locale: LocalePreference }) {
   const body = <><span className={`stop ${dep.status}`} aria-hidden /><span className="clip">{dep.title}</span></>;
   if (!onSelectTask) return <span className="dep-link" title={dep.title}>{body}</span>;
   return <button type="button" className="dep-link" title={dep.title} data-task-id={dep.id}
-    aria-label={`Göreve git: ${dep.title} (${STATUS_LABEL[dep.status]})`} onClick={() => onSelectTask(dep.id)}>{body}</button>;
+    aria-label={`${t(locale, "blocked.go")}: ${dep.title} (${t(locale, `task.${dep.status}`)})`} onClick={() => onSelectTask(dep.id)}>{body}</button>;
 }
 
 /** Right-hand property list, Linear style: one fact per row. */
-export function TaskProperties({ task, state, api, pending, act, onSelectTask }: { task: TaskRecord; state: DesktopState; api: DesktopAPI; pending: boolean; act: Act; onSelectTask?: (id: string) => void }) {
+export function TaskProperties({ task, state, api, pending, act, onSelectTask, locale = "tr" }: { task: TaskRecord; state: DesktopState; api: DesktopAPI; pending: boolean; act: Act; onSelectTask?: (id: string) => void; locale?: LocalePreference }) {
   const { tasks } = state.snapshot;
   const agent = state.agents.find((item) => item.id === task.agentId);
   const deps = task.dependsOn.map((id) => tasks.find((other) => other.id === id)).filter((item): item is TaskRecord => !!item);
   const dependents = tasks.filter((other) => other.dependsOn.includes(task.id));
-  return <aside className="task-props" aria-label="Görev özellikleri">
+  return <aside className="task-props" aria-label={t(locale, "props.label")}>
     <dl>
-      <dt>Durum</dt><dd><span className={`status ${task.status}`}>{STATUS_LABEL[task.status]}</span></dd>
-      <dt>Ajan</dt><dd style={laneStyle(state, task.agentId)}><span className="agent-chip"><span className="agent-dot" />{task.agentId}</span>
+      <dt>{t(locale, "props.status")}</dt><dd><span className={`status ${task.status}`}>{t(locale, `task.${task.status}`)}</span></dd>
+      <dt>{t(locale, "props.agent")}</dt><dd style={laneStyle(state, task.agentId)}><span className="agent-chip"><span className="agent-dot" />{task.agentId}</span>
         {agent && !state.demo && <small>{agent.provider}</small>}</dd>
-      <dt>Model</dt><dd>{(task.model ?? agent?.model) ? <span className="clip" title={task.model ?? agent?.model}>{task.model ?? agent?.model}</span> : <span className="muted">Sağlayıcı varsayılanı</span>}</dd>
-      {task.worktree && <><dt>Dal</dt><dd><code className="branch clip" title={`${task.worktree.branch}\n${task.worktree.path}`}>{task.worktree.branch}</code></dd></>}
-      <dt>Bağımlılık</dt><dd>{deps.length ? <ul className="dep-list">{deps.map((dep) => <li key={dep.id} style={taskLaneStyle(state, dep.id)}>
-        <DepLink dep={dep} onSelectTask={onSelectTask} /></li>)}</ul> : <span className="muted">Bağımsız</span>}</dd>
-      {!!dependents.length && <><dt>Bekleyenler</dt><dd><ul className="dep-list">{dependents.map((dep) => <li key={dep.id}>
-        <DepLink dep={dep} onSelectTask={onSelectTask} /></li>)}</ul></dd></>}
-      <dt>Kapsam</dt><dd><div className="path-chips">{task.allowedPaths.map((path) => <code key={path} title={path}>{path}</code>)}</div></dd>
-      {task.usage && <><dt>Kullanım</dt><dd className="usage-line" title="Bu görevin tüm çalıştırmalarının toplamı">
+      <dt>{t(locale, "props.model")}</dt><dd>{(task.model ?? agent?.model) ? <span className="clip" title={task.model ?? agent?.model}>{task.model ?? agent?.model}</span> : <span className="muted">{t(locale, "props.providerDefault")}</span>}</dd>
+      {task.worktree && <><dt>{t(locale, "props.branch")}</dt><dd><code className="branch clip" title={`${task.worktree.branch}\n${task.worktree.path}`}>{task.worktree.branch}</code></dd></>}
+      <dt>{t(locale, "props.deps")}</dt><dd>{deps.length ? <ul className="dep-list">{deps.map((dep) => <li key={dep.id} style={taskLaneStyle(state, dep.id)}>
+        <DepLink dep={dep} onSelectTask={onSelectTask} locale={locale} /></li>)}</ul> : <span className="muted">{t(locale, "props.independent")}</span>}</dd>
+      {!!dependents.length && <><dt>{t(locale, "props.dependents")}</dt><dd><ul className="dep-list">{dependents.map((dep) => <li key={dep.id}>
+        <DepLink dep={dep} onSelectTask={onSelectTask} locale={locale} /></li>)}</ul></dd></>}
+      <dt>{t(locale, "props.scope")}</dt><dd><div className="path-chips">{task.allowedPaths.map((path) => <code key={path} title={path}>{path}</code>)}</div></dd>
+      {task.usage && <><dt>{t(locale, "props.usage")}</dt><dd className="usage-line" title={t(locale, "props.usageTitle")}>
         {formatDuration(task.usage.durationMs)}
         {task.usage.costUsd !== undefined && <> · {formatCost(task.usage.costUsd)}</>}
-        {(task.usage.inputTokens || task.usage.outputTokens) ? <> · {formatTokens((task.usage.inputTokens ?? 0) + (task.usage.outputTokens ?? 0))} token</> : null}
-        {task.usage.runs > 1 && <> · {task.usage.runs} çalıştırma</>}
+        {(task.usage.inputTokens || task.usage.outputTokens) ? <> · {formatTokens((task.usage.inputTokens ?? 0) + (task.usage.outputTokens ?? 0))} {t(locale, "props.tokens")}</> : null}
+        {task.usage.runs > 1 && <> · {t(locale, "props.runs").replace("{n}", String(task.usage.runs))}</>}
       </dd></>}
     </dl>
     {REASSIGNABLE.includes(task.status) && state.agents.length > 1 && <div className="props-section">
-      <h4>Başka ajana devret</h4>
-      <Handoff key={task.id} task={task} state={state} api={api} pending={pending} act={act} />
+      <h4>{t(locale, "advice.handoff")}</h4>
+      <Handoff key={task.id} task={task} state={state} api={api} pending={pending} act={act} locale={locale} />
     </div>}
   </aside>;
 }
@@ -121,15 +120,16 @@ export function TaskDetail({ task, state, api, onOpenAgents, onSelectTask, local
     .replace("{name}", providerName(provider) ?? t(locale, "advice.agent"))
     .replace("{command}", advice.command ? `: ${locale === "en" ? advice.command.replace("(sonra /login)", "(then /login)") : advice.command}` : "");
   const roots = task.status === "blocked" ? blockingRoots(task, state.snapshot.tasks) : [];
+  const dateLocale = locale === "en" ? "en-US" : "tr-TR";
   const stopped = !advice && (task.status === "cancelled" || task.status === "needs_review") ? task.status : undefined;
   const canHandOff = REASSIGNABLE.includes(task.status) && state.agents.length > 1;
   const focusHandOff = () => document.querySelector<HTMLSelectElement>(".handoff select")?.focus();
   const waiting = task.status === "pending" ? waitingOn(task, state.snapshot.tasks)
     .map((id) => state.snapshot.tasks.find((other) => other.id === id)).filter((item): item is TaskRecord => !!item) : [];
-  return <section className="task-detail" aria-label="Seçili görev">
+  return <section className="task-detail" aria-label={t(locale, "detail.label")}>
     {hint && <p className={`next-step ${task.status}`}>{hint}</p>}
-    {task.feedback && !task.feedback.addressed && <div className="note warn"><b>Geri bildiriminiz ({task.feedback.round}. tur)</b><p className="feedback-note">{task.feedback.text}</p></div>}
-    {task.handoff && <p className="handoff-note">{task.handoff.from} ajanından devralındı · {new Date(task.handoff.at).toLocaleString("tr-TR")}</p>}
+    {task.feedback && !task.feedback.addressed && <div className="note warn"><b>{t(locale, "detail.feedback").replace("{round}", String(task.feedback.round))}</b><p className="feedback-note">{task.feedback.text}</p></div>}
+    {task.handoff && <p className="handoff-note">{t(locale, "detail.handedOff").replace("{from}", task.handoff.from)} · {new Date(task.handoff.at).toLocaleString(dateLocale)}</p>}
     {task.error && <pre className="task-error">{task.error}</pre>}
     {stopped && <div className="note warn error-advice" role="note" data-testid="stopped-advice">
       <b>{t(locale, "advice.title")}</b><p>{t(locale, `advice.${stopped}`)}</p>
@@ -146,22 +146,22 @@ export function TaskDetail({ task, state, api, onOpenAgents, onSelectTask, local
       })()}
     </div>}
 
-    {task.summary && <article className="block result"><h4>Ajanın raporu</h4><div className="block-body"><SafeMarkdown text={task.summary} /></div></article>}
+    {task.summary && <article className="block result"><h4>{t(locale, "detail.report")}</h4><div className="block-body"><SafeMarkdown text={task.summary} /></div></article>}
     {task.crossReview && <article className="block cross-review-card">
       <div className="cross-review-head">
-        <h4>Çapraz inceleme · @{task.crossReview.reviewerAgentId}</h4>
-        <small>{new Date(task.crossReview.at).toLocaleTimeString("tr-TR")}</small>
+        <h4>{t(locale, "detail.crossReview")} · @{task.crossReview.reviewerAgentId}</h4>
+        <small>{new Date(task.crossReview.at).toLocaleTimeString(dateLocale)}</small>
       </div>
-      {task.review && task.crossReview.digest !== task.review.digest && <small className="cross-stale">Diff değişti; yeniden inceletebilirsiniz.</small>}
+      {task.review && task.crossReview.digest !== task.review.digest && <small className="cross-stale">{t(locale, "detail.crossStale")}</small>}
       <div className="cross-review-body block-body"><SafeMarkdown text={task.crossReview.summary} /></div>
     </article>}
 
-    <article className="block instruction"><h4>Talimat</h4><div className="block-body"><p>{task.instruction}</p></div></article>
+    <article className="block instruction"><h4>{t(locale, "detail.instruction")}</h4><div className="block-body"><p>{task.instruction}</p></div></article>
 
     {!!recent.length && <article className="block recent">
-      <h4>Son etkinlik</h4>
+      <h4>{t(locale, "detail.recent")}</h4>
       <ol className="mini-feed">{recent.map((event, index) => <li key={`${event.at}-${index}`}>
-        <time>{new Date(event.at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</time>
+        <time>{new Date(event.at).toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit" })}</time>
         <span>{event.text.split("\n")[0]}</span>
       </li>)}</ol>
     </article>}

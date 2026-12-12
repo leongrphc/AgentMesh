@@ -283,7 +283,7 @@ function App() {
             </div>
             <div className="task-title-row">
               <h1 className="task-view-title">{task.title}</h1>
-              <TaskActions task={task} state={state} api={api} pending={pending} act={(action) => void act(action)}
+              <TaskActions task={task} state={state} api={api} pending={pending} act={(action) => void act(action)} locale={locale}
                 onReview={() => openReview(task.id)}
                 onEdit={(item) => setTaskModal({ mode: "edit", initial: draftOf(item) })}
                 onDuplicate={(item) => setTaskModal({ mode: "create", initial: draftOf(item, true) })}
@@ -298,7 +298,7 @@ function App() {
           <div className="task-view-body">
             <div className="view-panel overview" role="tabpanel" hidden={view !== "overview"}>
               <TaskDetail task={task} state={state} api={api} onOpenAgents={() => setAgentCenter(true)} onSelectTask={select} locale={locale} />
-              <TaskProperties task={task} state={state} api={api} pending={pending} act={(action) => void act(action)} onSelectTask={select} />
+              <TaskProperties task={task} state={state} api={api} pending={pending} act={(action) => void act(action)} onSelectTask={select} locale={locale} />
             </div>
 
             <div className={`view-panel code-view ${terminal ? "" : "terminal-closed"}`} role="tabpanel" hidden={view !== "code"}>
