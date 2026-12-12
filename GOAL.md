@@ -146,7 +146,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 74. CHANGELOG: faz 2l (iptal/kesilmiş notu, harita kök vurgusu + renk düzeltmesi, README, sözlük testi).
 - [x] 75. Test: masaüstü CSS'inde kullanılan her `var(--x)` tanımlı (tokens/app/dialogs/base ya da satır içi style); harita renk hatasının tekrarını önler.
 - [x] 76. Masaüstü i18n: görev başlığı aksiyonları (Yeniden sıraya al, Çoğalt, Başka ajanla incelet, Değişiklikleri incele…) ve özellik paneli etiketleri (Durum, Ajan, Model, Dal, Bağımlılık, Bekleyenler, Kapsam, Kullanım).
-- [ ] 77. Masaüstü i18n: bağımlılık haritası metinleri (başlık, yakınlaştırma, kapat, "Görevi seç ve incele", kök etiketi).
+- [x] 77. Masaüstü i18n: bağımlılık haritası metinleri (başlık, yakınlaştırma, kapat, "Görevi seç ve incele", kök etiketi).
 - [ ] 78. Smoke: İngilizce UI'de görev ayrıntısı ekran görüntüsü (tercih geçici; kullanıcı verisi yok) + DOM'da Türkçe harf kalmadığı denetimi (görev başlıkları/kullanıcı metni hariç alanlar).
 
 ## Açık sorular
@@ -156,6 +156,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 08:03 — #77 bağımlılık haritası i18n (başlık, yakınlaştırma, kapat, boş, kök etiketleri, alt bilgi); 276/276, smoke yeşil.
 
 - 2026-12-12 08:00 — #76 görev başlığı aksiyonları, devret formu, özellik etiketleri, blok başlıkları ve saatler i18n (37 anahtar); 276/276, smoke yeşil. İngilizce UI görsel denetimi #78'de.
 
@@ -286,7 +288,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T07:58:35+03:00
+Heartbeat: 2026-12-12T08:01:21+03:00
 
 ## Durum
 
