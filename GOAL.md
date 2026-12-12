@@ -112,7 +112,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## Faz 2i backlog (2026-12-12 sabah)
 
 - [x] 54. CHANGELOG: faz 2h (`--status` tamamlama, `task show` engel nedeni, mimari belge).
-- [ ] 55. Bütçe oranı tek yerde: kenar çubuğu ölçeri ve CLI `usage`/`status` aynı saf fonksiyonu kullansın (ör. src/core/budget.ts; maliyet/token oranı, %80 near, %100 over); test.
+- [x] 55. Bütçe oranı tek yerde: kenar çubuğu ölçeri ve CLI `usage`/`status` aynı saf fonksiyonu kullansın (ör. src/core/budget.ts; maliyet/token oranı, %80 near, %100 over); test.
 - [ ] 56. `blockingRoots` çekirdeğe (src/core/) taşınsın; masaüstü görev ayrıntısında engellenmiş görevde "Engelleyen: X" satırı + X'e git düğmesi; smoke'ta görünürlük.
 - [ ] 57. Masaüstü: sıradaki görevin ayrıntısında bekleyen bağımlılıklar satırı (tıklanınca o göreve gider), CLI `task show` ile aynı bilgi.
 - [ ] 58. CLI `status`: engellenmiş görev varsa sonraki adım ipucunda kök neden (`blockingRoots`) + test.
@@ -124,6 +124,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 07:50 — #55 src/core/budget.ts (oran + ok/near/over) kenar çubuğu ölçeri, CLI bütçe çubuğu ve usage raporunda; `--json` budget'a `level` eklendi (2 test beklentisi güncellendi); 263/263, smoke yeşil. Oturum bağlam için burada temiz kapatıldı; sonraki çalıştırma #56'dan sürer.
 
 - 2026-12-12 07:33 — Faz 2i (54–58) eklendi; #54 CHANGELOG faz 2h.
 - 2026-12-12 07:30 — #53 docs/architecture.md: paylaşılan DesktopService eylemleri tablosu (koda karşı doğrulandı) + `--json` hata sözleşmesi. Not: kenar çubuğu bütçe ölçeri usage.ts'i kullanmıyor, ayrı hesap. Faz 2h bitti.
@@ -206,7 +208,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T06:17:07+03:00
+Heartbeat: 2026-12-12T06:25:24+03:00
 
 ## Durum
 
