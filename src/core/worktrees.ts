@@ -203,6 +203,16 @@ export class WorktreeManager {
   }
 
   /** Number of approved commits on the integration branch that the checked-out branch does not have yet. */
+  /** What the integration branch adds on top of the checked-out branch: stat and (clipped) diff. */
+  integrationDiff(repoPath: string, maxChars = 80_000): { stat: string; diff: string } {
+    const root = exactRoot(repoPath);
+    const branch = integrationBranch(root);
+    if (!git(root, "branch", "--list", branch).trim()) return { stat: "", diff: "" };
+    const stat = git(root, "diff", "--stat", `HEAD...${branch}`).trim();
+    const diff = git(root, "diff", "--no-color", `HEAD...${branch}`);
+    return { stat, diff: diff.length > maxChars ? `${diff.slice(0, maxChars)}\n… (clipped)` : diff };
+  }
+
   pendingIntegration(repoPath: string): number {
     const root = exactRoot(repoPath);
     const branch = integrationBranch(root);

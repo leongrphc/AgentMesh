@@ -56,9 +56,9 @@ test("manager sends a weak result back with feedback and accepts the fix, withou
     f.service.start();
     await until(f.service, () => status(f.service).status === "completed", "accepted");
     assert.deepEqual(f.calls, ["worker:feature", "worker:feature"]);
-    assert.equal(seen.length, 2);
+    assert.equal(seen.filter((prompt) => !prompt.includes("Final check")).length, 2, "two task reviews (plus the final check)");
     assert.equal(status(f.service).usage?.runs, 2, "manager reviews are not worker runs");
-    assert.equal(status(f.service).usage?.managerReviews, 2, "but they are counted on the task");
+    assert.equal(status(f.service).usage?.managerReviews, 3, "but they are counted on the task (two reviews + the final check)");
     assert.match(seen[1]!, /Your previous feedback to the worker:\nUse v2, not v1/);
     assert.ok(f.service.state().integrationPending > 0, "accepted work waits on the integration branch for the user");
     assert.equal(readFileSync(join(f.repo, "initial.txt"), "utf8").replace(/\r\n/g, "\n"), "initial\n");
@@ -102,7 +102,7 @@ test("failed project tests go back to the worker without asking the manager; a l
   });
   try {
     let asked = 0;
-    f.service.managerJudge = async () => { asked++; return '{"decision": "approve"}'; };
+    f.service.managerJudge = async (prompt) => { if (!prompt.includes("Final check")) asked++; return '{"decision": "approve"}'; };
     f.service.updateSettings({ managerAgentId: "lead", managerEscalateAgentId: "senior",
       testCommand: `node -e "process.exit(require('fs').readFileSync('feature.txt','utf8').includes('fixed') ? 0 : 1)"` });
     f.service.start();
@@ -147,6 +147,11 @@ test("goal: the manager plans, workers build, the manager accepts — from one c
       return { summary: `built ${input.task.id}` };
     } }),
     conversation: async (agent, prompt) => {
+      if (prompt.includes("Final check 1 of")) {
+        calls.push(`${agent.id}:final-1`);
+        return 'The docs are missing.\n{"decision": "more", "tasks": [{"id": "docs", "title": "Docs", "instruction": "Write docs", "allowedPaths": ["docs.txt"]}]}';
+      }
+      if (prompt.includes("Final check 2 of")) { calls.push(`${agent.id}:final-2`); return "## Done\nAPI, UI and docs are in.\n{\"decision\": \"done\", \"tasks\": []}"; }
       calls.push(`${agent.id}:${prompt.includes("lead engineer") ? "review" : "plan"}`);
       return prompt.includes("lead engineer") ? '{"decision": "approve"}'
         : JSON.stringify({ tasks: [
@@ -168,7 +173,11 @@ test("goal: the manager plans, workers build, the manager accepts — from one c
     assert.equal(drafts.length, 2);
     assert.equal(service.state().snapshot.project.settings?.managerAgentId, "claude");
     service.start();
-    await until(service, () => service.state().snapshot.tasks.every((task) => task.status === "completed"), "goal done");
-    assert.deepEqual(calls, ["claude:plan", "claude:plan", "codex:api", "claude:review", "codex:ui", "claude:review"]);
+    await until(service, () => service.state().events.some((event) => /final raporu: iş tamam/.test(event.text)), "goal done");
+    assert.deepEqual(calls, ["claude:plan", "claude:plan", "codex:api", "claude:review", "codex:ui", "claude:review",
+      "claude:final-1", "codex:docs", "claude:review", "claude:final-2"]);
+    assert.ok(service.state().snapshot.tasks.every((task) => task.status === "completed"));
+    const report = service.state().events.find((event) => /final raporu/.test(event.text));
+    assert.match(report!.detail!, /API, UI and docs are in/);
   } finally { await service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
 });

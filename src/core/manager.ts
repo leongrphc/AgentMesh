@@ -96,3 +96,47 @@ export function nextStep(verdict: ManagerVerdict | undefined, task: Pick<TaskRec
   if (escalateAgentId && !escalated) return { action: "escalate", agentId: escalateAgentId, feedback: verdict.feedback };
   return { action: "stuck", reason: `still not accepted after ${round} round(s)` };
 }
+
+export const MAX_FINAL_ROUNDS = 2;
+export const MAX_FOLLOW_UPS = 3;
+
+export interface FinalVerdict {
+  decision: "done" | "more";
+  report: string;
+  tasks: Array<{ id: string; title: string; instruction: string; allowedPaths: string[] }>;
+}
+
+/** Prompt for the final check: the whole accepted work against the goal. */
+export function finalPrompt(input: { goal?: string; tasks: ReadonlyArray<Pick<TaskRecord, "id" | "title" | "instruction">>; stat: string; diff: string; round: number }): string {
+  return [
+    "You are the lead engineer (manager). Every task of this job has been reviewed and accepted one by one.",
+    "Now check the whole result read-only (do not edit files): does it fully achieve the goal, and do the parts fit together?",
+    input.goal ? `Goal:\n${input.goal.slice(0, 4000)}` : "",
+    `Accepted tasks:\n${input.tasks.map((task) => `- ${task.id}: ${task.title} — ${task.instruction.replace(/\s+/g, " ").slice(0, 300)}`).join("\n")}`,
+    `Changed files (stat):\n${input.stat.slice(0, 4000) || "(none)"}`,
+    input.diff ? `Combined diff:\n${input.diff.slice(0, 60000)}` : "",
+    `Final check ${input.round + 1} of ${MAX_FINAL_ROUNDS}. Only ask for more work that is clearly missing or broken, at most ${MAX_FOLLOW_UPS} small tasks.`,
+    "Write a short Markdown report for the user (what was built, how it was verified, anything to watch), then end with exactly one line of JSON:",
+    '{"decision": "done" | "more", "tasks": [{"id": "kebab-id", "title": "...", "instruction": "...", "allowedPaths": ["src/**"]}]}',
+  ].filter(Boolean).join("\n\n");
+}
+
+/** Reads the final verdict; the report is the text before the JSON line. Undefined when unreadable. */
+export function parseFinal(text: string | undefined): FinalVerdict | undefined {
+  if (!text) return undefined;
+  const match = [...text.matchAll(/\{"decision"[\s\S]*\}\s*$/g)].at(-1) ?? [...text.matchAll(/\{\s*"decision"[\s\S]*?\}\s*\]?\s*\}/g)].at(-1);
+  if (!match) return undefined;
+  let value: { decision?: unknown; tasks?: unknown };
+  try { value = JSON.parse(match[0].trim()) as typeof value; } catch { return undefined; }
+  if (value.decision !== "done" && value.decision !== "more") return undefined;
+  const report = text.slice(0, match.index).trim().slice(0, 12000);
+  const tasks = Array.isArray(value.tasks) ? value.tasks.flatMap((raw) => {
+    const item = raw as Record<string, unknown>;
+    if (typeof item?.title !== "string" || !item.title.trim() || typeof item.instruction !== "string" || !item.instruction.trim()) return [];
+    const id = (typeof item.id === "string" ? item.id : item.title).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "follow-up";
+    const allowedPaths = Array.isArray(item.allowedPaths) ? item.allowedPaths.filter((path): path is string => typeof path === "string" && !!path.trim()).slice(0, 20) : [];
+    return [{ id, title: item.title.trim().slice(0, 200), instruction: item.instruction.trim().slice(0, 16000), allowedPaths: allowedPaths.length ? allowedPaths : ["**"] }];
+  }).slice(0, MAX_FOLLOW_UPS) : [];
+  if (value.decision === "more" && !tasks.length) return { decision: "done", report, tasks: [] };
+  return { decision: value.decision, report, tasks };
+}

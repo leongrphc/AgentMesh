@@ -28,7 +28,7 @@ import { listProviderModels, type ModelOption } from "../adapters/model-catalog.
 import { buildPlanPrompt, parsePlan, projectOverview } from "./planner.js";
 import { describeEventEntry, describeOutputEntry, eventTaskId, type StructuredActivity } from "./event-text.js";
 import { exportPlan, planImport, type ImportPlan, type PlanFile } from "./plan-file.js";
-import { DEFAULT_MANAGER_ROUNDS, failedTestFeedback, managerPrompt, nextStep, parseVerdict } from "../core/manager.js";
+import { DEFAULT_MANAGER_ROUNDS, MAX_FINAL_ROUNDS, failedTestFeedback, finalPrompt, managerPrompt, nextStep, parseFinal, parseVerdict } from "../core/manager.js";
 import { classifyProviderError } from "../core/provider-errors.js";
 import { blockingRoots } from "../core/task-deps.js";
 import { type RecentProject, forgetRecent, DEFAULT_ALLOWED_PATHS, folderConfig, commitWorkingChanges, hasUncommittedChanges, readRecent, rememberRecent, prepareRepository, repositoryKey } from "./folder-project.js";
@@ -97,6 +97,9 @@ export class DesktopService {
   private managerTask?: string;
   private managing = false;
   private readonly managerStuck = new Set<string>();
+  /** The goal given to `planGoal`, for the manager's final check, and how many final checks ran for it. */
+  private managerGoal?: string;
+  private finalRounds = 0;
   /**
    * Produces the manager's raw answer for a prompt. Real agents by default; tests and the demo
    * replace it so no model is called.
@@ -406,6 +409,8 @@ export class DesktopService {
     let next = 0;
     for (const draft of drafts) if (workers && !workers.includes(draft.agentId)) draft.agentId = workers[next++ % workers.length]!;
     if (options.dryRun) return drafts;
+    this.managerGoal = goal.trim();
+    this.finalRounds = 0;
     const current = this.state().snapshot.project.settings ?? {};
     this.updateSettings({ ...current, managerAgentId: options.managerAgentId,
       ...(options.escalateAgentId ? { managerEscalateAgentId: options.escalateAgentId } : {}),
@@ -776,6 +781,7 @@ export class DesktopService {
       return;
     }
     if (snapshot.tasks.length && snapshot.tasks.every((task) => task.status === "completed")) {
+      if (await this.managerFinal(managerId, settings.managerEscalateAgentId)) return;
       this.managerNote(undefined, "Yönetici: tüm görevler kabul edildi. Sonuç entegrasyon dalında; projeye uygulamak size kalmış.");
       if (settings.fullMode && !this.demo && this.integrationPending > 0) {
         try { this.applyIntegration(); } catch (error) { this.managerNote(undefined, `Projeye uygulanamadı: ${String(error)}`, true); }
@@ -783,8 +789,57 @@ export class DesktopService {
     }
   }
 
-  private managerNote(taskId: string | undefined, text: string, error = false) {
-    this.events.push({ at: new Date().toISOString(), ...(taskId ? { taskId } : {}), kind: error ? "error" : "event", tool: "MGR", text: safeLog(text) });
+  /**
+   * Final check once everything is accepted: the manager looks at the whole integration diff against the
+   * goal. Missing work becomes up to three follow-up tasks (at most MAX_FINAL_ROUNDS times); otherwise
+   * its report is kept in the activity. True when follow-ups were started.
+   */
+  private async managerFinal(managerId: string, escalateId?: string): Promise<boolean> {
+    if (this.finalRounds >= MAX_FINAL_ROUNDS || this.demo || !this.config || !this.engine) return false;
+    const tasks = this.state().snapshot.tasks;
+    let stat = "", diff = "";
+    try { ({ stat, diff } = new WorktreeManager().integrationDiff(this.config.repoPath)); } catch { return false; }
+    if (!stat) return false;
+    this.managing = true;
+    this.managerTask = "final"; this.publish();
+    let verdict;
+    try {
+      const started = Date.now();
+      const { text, usage } = await this.askManager(managerId, finalPrompt({ goal: this.managerGoal, tasks, stat, diff, round: this.finalRounds }), { id: "final", title: "Final" });
+      const last = tasks.at(-1)!;
+      this.engine.recordManagerUsage(last.id, Date.now() - started, usage);
+      verdict = parseFinal(text);
+    } catch (error) {
+      this.managerNote(undefined, `Yönetici final kontrolü yapılamadı: ${String(error)}`, true);
+      return false;
+    } finally { this.managing = false; this.managerTask = undefined; this.publish(); }
+    this.finalRounds++;
+    if (!verdict) { this.managerNote(undefined, "Yönetici final raporu okunamadı", true); return false; }
+    if (verdict.decision === "done") {
+      this.managerNote(undefined, `Yönetici final raporu: iş tamam. ${verdict.report.split("\n").find((line) => line.trim())?.replace(/^#+\s*/, "") ?? ""}`, false, verdict.report);
+      return false;
+    }
+    // Follow-ups go to whoever did the work so far (the escalation agent when it had to take over).
+    const worker = escalateId && tasks.some((task) => task.agentId === escalateId) ? escalateId
+      : tasks.find((task) => task.agentId !== managerId)?.agentId ?? tasks[0]!.agentId;
+    const taken = new Set(tasks.map((task) => task.id));
+    const added: string[] = [];
+    for (const item of verdict.tasks) {
+      let id = item.id, n = 2;
+      while (taken.has(id)) id = `${item.id}-${n++}`;
+      taken.add(id);
+      try { this.createTask({ id, title: item.title, instruction: item.instruction, agentId: worker, dependsOn: [], allowedPaths: item.allowedPaths }); added.push(id); }
+      catch (error) { this.managerNote(undefined, `Ek görev eklenemedi (${item.title}): ${String(error)}`, true); }
+    }
+    if (!added.length) return false;
+    this.managerNote(undefined, `Yönetici final kontrolü: eksikler var, ${added.length} ek görev açıldı (${added.join(", ")})`, false, verdict.report);
+    try { this.start(); } catch (error) { this.managerNote(undefined, `Ek görevler başlatılamadı: ${String(error)}`, true); return false; }
+    return true;
+  }
+
+  private managerNote(taskId: string | undefined, text: string, error = false, detail?: string) {
+    this.events.push({ at: new Date().toISOString(), ...(taskId ? { taskId } : {}), kind: error ? "error" : "event", tool: "MGR", text: safeLog(text),
+      ...(detail ? { detail: safeLog(detail).slice(0, 12000) } : {}) });
     this.events = this.events.slice(-200);
     this.publish();
   }

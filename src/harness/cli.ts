@@ -541,6 +541,8 @@ const COMMANDS: Record<string, Handler> = {
         const tag = event.kind === "error" ? c.red(event.tool ?? "ERR") : event.kind === "command" ? c.yellow(event.tool ?? "CMD")
           : event.kind === "file" ? c.cyan(event.tool ?? "FILE") : event.tool ? c.magenta(event.tool) : "";
         ctx.out(`${c.dim(time(event.at))}  ${event.taskId ? c.bold(truncate(event.taskId, 18).padEnd(18)) : " ".repeat(18)}  ${tag ? `${tag} ` : ""}${truncate(localText(event).replace(/\s+/g, " "), 140)}`);
+        // The manager's final report is the result the user reads: print it whole.
+        if (event.tool === "MGR" && event.detail) ctx.out(c.dim(indent(event.detail, "      ")));
       }
       if (keys.length) lastKey = keys[keys.length - 1];
     };

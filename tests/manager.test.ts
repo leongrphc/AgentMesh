@@ -40,3 +40,17 @@ test("manager prompt carries instruction, diff, tests, round and the JSON contra
     assert.ok(prompt.includes(part), part);
   }
 });
+
+test("final verdict: report before the JSON line, at most three follow-ups, 'more' without tasks means done", async () => {
+  const { parseFinal, finalPrompt } = await import("../src/core/manager.js");
+  const done = parseFinal('## Result\nAll good.\n{"decision": "done", "tasks": []}');
+  assert.deepEqual(done, { decision: "done", report: "## Result\nAll good.", tasks: [] });
+  const more = parseFinal('Missing docs.\n{"decision": "more", "tasks": [{"id": "Docs Page", "title": "Docs", "instruction": "Write docs", "allowedPaths": ["docs/**"]},'
+    + '{"title": "B", "instruction": "b"}, {"title": "C", "instruction": "c"}, {"title": "D", "instruction": "d"}, {"title": "", "instruction": "x"}]}');
+  assert.equal(more?.decision, "more");
+  assert.deepEqual(more?.tasks.map((task) => task.id), ["docs-page", "b", "c"]);
+  assert.deepEqual(more?.tasks[1]?.allowedPaths, ["**"]);
+  assert.equal(parseFinal('{"decision": "more", "tasks": []}')?.decision, "done");
+  assert.equal(parseFinal("no json here"), undefined);
+  assert.match(finalPrompt({ goal: "Ship X", tasks: [{ id: "a", title: "A", instruction: "do a" }], stat: "a.txt | 1 +", diff: "+a", round: 0 }), /Goal:\nShip X[\s\S]*Final check 1 of 2/);
+});

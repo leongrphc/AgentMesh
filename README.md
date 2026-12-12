@@ -109,7 +109,8 @@ Ajanlar Merkezi → **Proje ayarları → Yönetici modu** bölümünden bir **y
 2. Biten her görevi yönetici okur: talimat, diff, yeni dosyalar ve testler. Beğenmezse ne düzeltilecekse yazıp aynı çalışana geri gönderir; beğenirse entegrasyon dalına kabul eder. Bağımlı görevler kendiliğinden başlar.
 3. AgentMesh'in kendi çalıştırdığı test kırıksa ya da kapsam dışı dosya değiştiyse görev yöneticiye sorulmadan geri döner.
 4. Çalışan **tur sınırında** (varsayılan 3) kabul alamazsa ya da limit/giriş sorununa takılırsa görev **yedek ajana** geçer. Yedek ajanın da kendi tur hakkı vardır. O da alamazsa yalnız o görev incelemenizde bekler.
-5. Her şey kabul edilince sonuç entegrasyon dalındadır; projenize uygulamak (**Projeme uygula**) size kalır. Full Mode da açıksa bu adım da otomatik olur.
+5. Hepsi kabul edilince yönetici **final kontrolü** yapar: birleşik diff'e hedef açısından bakar; eksik varsa en çok 3 ek görev açar (en çok 2 final turu), yoksa kısa bir rapor yazar (etkinlik akışında ve `agentmesh goal`/`run` çıktısında).
+6. Her şey kabul edilince sonuç entegrasyon dalındadır; projenize uygulamak (**Projeme uygula**) size kalır. Full Mode da açıksa bu adım da otomatik olur.
 
 Tek komutla da başlatılabilir: `agentmesh goal "Kullanıcı ayarları sayfası ekle" --manager claude --workers codex --escalate claude` hedefi yöneticiye planlatır, görevleri ekler ve yönetici modunda çalıştırır.
 
@@ -258,7 +259,8 @@ In the agent center, under **Project settings → Manager mode**, choose a **man
 2. The manager reads every finished task: instruction, diff, new files and tests. If it is not good enough, the manager writes what to fix and sends it back to the same worker. If it is, the manager accepts it into the integration branch. Dependent tasks start on their own.
 3. When AgentMesh's own test run fails or files outside the scope changed, the task goes back without asking the manager.
 4. If the worker is not accepted within the **round limit** (default 3) or hits a limit or login problem, the task moves to the **escalation agent**, which gets its own rounds. If that fails too, only that task waits for your review.
-5. When everything is accepted, the result is on the integration branch; applying it to your project (**Apply to my project**) stays with you, or happens automatically when Full Mode is on as well.
+5. Once all tasks are accepted, the manager runs a **final check** on the combined diff against the goal: missing work becomes up to 3 follow-up tasks (at most 2 final rounds); otherwise it writes a short report (in the activity feed and the `agentmesh goal`/`run` output).
+6. When everything is accepted, the result is on the integration branch; applying it to your project (**Apply to my project**) stays with you, or happens automatically when Full Mode is on as well.
 
 It also runs from one command: `agentmesh goal "Add a user settings page" --manager claude --workers codex --escalate claude` has the manager plan the goal, adds the tasks and runs them in manager mode.
 
