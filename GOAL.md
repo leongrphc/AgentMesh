@@ -81,7 +81,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 33. CHANGELOG: faz 2d (completion anahtar/dosya, doctor satırları, smoke görsel kanıt, sorun giderme).
 - [x] 34. Masaüstü görev özellikleri: uzun dal/model/kapsam değerleri taşıyor (smoke görüntüsünde dal kesik) → tek satır ellipsis + `title` ile tam değer; açık/koyu temada.
 - [x] 35. Sağlamlık: provider-errors sınıflandırıcısına gerçekçi örnek mesaj fikstürleri (Codex, Claude, Copilot, OpenCode, ağ/ECONNREFUSED/ETIMEDOUT, ENOENT spawn) ve yanlış pozitif örnekleri (normal çıktıdaki "limit" kelimesi) testi; bulunan yanlış sınıflamaları düzelt.
-- [ ] 36. CLI: `agentmesh task retry --failed` — başarısız/engellenmiş tüm görevleri tek seferde sıraya al (`--json` listesi); completion ve docs.
+- [x] 36. CLI: `agentmesh task retry --failed` — başarısız/engellenmiş tüm görevleri tek seferde sıraya al (`--json` listesi); completion ve docs.
 - [ ] 37. README: `agentmesh doctor` yeni satırları ve docs/cli.md "Troubleshooting" bağlantısı (tr/en).
 - [ ] 38. Completion: `settings set` sonrası boolean anahtarlarda `true/false` değerleri (`autoContinue=true`).
 
@@ -93,6 +93,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 04:27 — #36 `task retry --failed` (failed+blocked; kimlikle birlikte kullanım hata; `--json` liste), completion + docs; test journal'a doğrudan task.failed yazıyor (ajan yok); 253/253.
 - 2026-12-12 04:25 — #35 sınıflandırıcı: 16 gerçekçi sağlayıcı mesajı + 6 yanlış pozitif fikstürü; çıplak ENOENT artık 'CLI yok' değil, quota/rate limit yalnız limit ifadesiyle; Copilot/OpenCode/Gemini/PowerShell desenleri; 252/252. Mesajlar hafızadan derlendi, gerçek CLI'larla doğrulanmadı.
 - 2026-12-12 04:22 — #34 görev özellikleri: dal/model/bağımlılık tek satır ellipsis + title, kapsam çipleri sarılır; smoke görüntüsünde dal artık kesik değil (yalnız koyu tema görsel denetlendi); 250/250, smoke yeşil.
 - 2026-12-12 04:19 — #33 CHANGELOG faz 2d.
@@ -138,7 +139,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T04:23:41+03:00
+Heartbeat: 2026-12-12T04:26:06+03:00
 
 ## Durum
 
