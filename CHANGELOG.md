@@ -1,9 +1,14 @@
 # Changelog
 
-All notable changes to AgentMesh. Dates are when the work landed on `rework/usable-ide`;
-nothing here has been released yet (version `0.1.0`).
+All notable changes to AgentMesh. Version `0.2.0` is the first tagged version; it is built and packaged
+locally (unsigned Windows installer) and not published anywhere.
 
-## Unreleased — phase 2 (2026-12-12)
+## Unreleased
+
+## 0.2.0 — 2026-12-12
+
+Merged into `main` from `rework/usable-ide` (PR #1): the reworked desktop IDE, the `agentmesh` CLI harness and
+manager mode.
 
 ### Breaking
 - `agentmesh run --json` ends with a one-line `result` object (it was pretty-printed over several lines), so the whole output is line-delimited JSON; `agentmesh goal --json` starts with a `plan` line. Task summaries carry `managerHistory`.
