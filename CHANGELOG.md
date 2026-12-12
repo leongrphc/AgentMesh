@@ -6,11 +6,12 @@ nothing here has been released yet (version `0.1.0`).
 ## Unreleased — phase 2 (2026-12-12)
 
 ### CLI
-- `agentmesh completion powershell|bash|zsh`: completion for commands, subcommands, flags and live task ids (hidden `agentmesh __ids`); `settings set` completes `key=`, `settings get|unset` the keys, `import`/`--file`/`--output` file paths.
+- `agentmesh completion powershell|bash|zsh`: completion for commands, subcommands, flags and live task ids (hidden `agentmesh __ids`); `settings set` completes `key=` (and `true`/`false` for boolean settings), `settings get|unset` the keys, `import`/`--file`/`--output` file paths.
 - `agentmesh doctor` also shows which CLI build runs (tsx sources or `dist/cli.mjs`) and which desktop app `agentmesh ui` would open.
 - English output: `--lang tr|en`, `AGENTMESH_LANG`, then `LC_ALL`/`LANG` and the system locale. Every CLI string lives in `src/harness/messages.ts`.
 - `agentmesh usage`: time, runs, tokens and cost per agent and per task, with the share of the project budget used; `--json`.
 - `agentmesh ui`: opens the desktop app on the current project (`AGENTMESH_APP`, an installed `AgentMesh.exe`, or this checkout's Electron build); `--dry-run`.
+- `agentmesh task retry --failed` queues every failed or blocked task at once.
 - `agentmesh task edit <id>` changes only the given fields; `task add --file brief.md` reads the instruction from a file.
 - `agentmesh export [-o plan.json]` / `agentmesh import <plan.json|->`: share a task plan as versioned JSON; colliding ids are renamed, unknown agents fall back, all or nothing, `--dry-run`, stdin.
 - A project open in the desktop app gives "close the app first" instead of a lock-file path.
@@ -26,7 +27,11 @@ nothing here has been released yet (version `0.1.0`).
 - `--open <folder>` argument opens that project instead of the last one; the app is single-instance, so a second launch focuses the window and opens the folder there.
 - "Export plan…" / "Import plan…" in the command palette.
 - The failed-task hint carries one action: hand off on quota, open the agent center otherwise. Hint and action follow the UI language.
+- Task properties keep long branch, model and dependency names on one line with the full value in a tooltip.
 - Accessibility: muted text and light-theme status colors reach WCAG AA (4.5:1), guarded by a test; unlabeled inputs fixed; the desktop smoke fails on controls without an accessible name.
+
+### Core
+- Sharper provider error classification: a missing file (bare `ENOENT`) is no longer reported as a missing CLI, and test names or modules mentioning "quota" or "rate limit" are not mistaken for limits; recognizes more real messages from Codex, Claude Code, Copilot, OpenCode and Gemini.
 
 ### Tooling
 - `npm run build:cli` bundles the CLI to `dist/cli.mjs` (also on `npm pack`); `bin/agentmesh.mjs` uses it when tsx is not installed.
