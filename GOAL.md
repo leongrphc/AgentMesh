@@ -139,7 +139,15 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 70. Masaüstü: iptal edilmiş / yarıda kesilmiş görevin "Ne yapmalı" notu (sınıflanmış hata yoksa) — yeniden sırala + devret odağı; i18n; smoke.
 - [x] 71. Masaüstü: Bağımlılık haritası (dag-view) düğümünde engelli görev için kök vurgusu ya da kenar rengi; saf fonksiyon testi.
 - [x] 72. README (tr/en): engel kökü / bekleyen bağımlılık özellikleri (masaüstü + CLI) kısa paragraf.
-- [ ] 73. Test: desktop/i18n.ts TR/EN sözlük denetimi (anahtarlar eşit, EN'de Türkçe harf yok, boş yok) — messages-dict testinin masaüstü eşi.
+- [x] 73. Test: desktop/i18n.ts TR/EN sözlük denetimi (anahtarlar eşit, EN'de Türkçe harf yok, boş yok) — messages-dict testinin masaüstü eşi.
+
+## Faz 2m backlog (2026-12-12 sabah)
+
+- [ ] 74. CHANGELOG: faz 2l (iptal/kesilmiş notu, harita kök vurgusu + renk düzeltmesi, README, sözlük testi).
+- [ ] 75. Test: masaüstü CSS'inde kullanılan her `var(--x)` tanımlı (tokens/app/dialogs/base ya da satır içi style); harita renk hatasının tekrarını önler.
+- [ ] 76. Masaüstü i18n: görev başlığı aksiyonları (Yeniden sıraya al, Çoğalt, Başka ajanla incelet, Değişiklikleri incele…) ve özellik paneli etiketleri (Durum, Ajan, Model, Dal, Bağımlılık, Bekleyenler, Kapsam, Kullanım).
+- [ ] 77. Masaüstü i18n: bağımlılık haritası metinleri (başlık, yakınlaştırma, kapat, "Görevi seç ve incele", kök etiketi).
+- [ ] 78. Smoke: İngilizce UI'de görev ayrıntısı ekran görüntüsü (tercih geçici; kullanıcı verisi yok) + DOM'da Türkçe harf kalmadığı denetimi (görev başlıkları/kullanıcı metni hariç alanlar).
 
 ## Açık sorular
 
@@ -148,6 +156,9 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 07:55 — Faz 2m (74–78) eklendi.
+- 2026-12-12 07:55 — #73 masaüstü sözlük testi: EN metinlerinde Türkçe harf yok (dil adı "Türkçe" hariç), yer tutucular eşleşiyor; anahtar/boş denetimi zaten preferences-i18n testindeydi; 275/275. Faz 2l bitti.
 
 - 2026-12-12 07:53 — #72 README (tr/en) özellik listesine "Neden bekliyor, ne engelliyor" maddesi.
 
