@@ -28,7 +28,7 @@ import { listProviderModels, type ModelOption } from "../adapters/model-catalog.
 import { buildPlanPrompt, parsePlan, projectConventions, projectOverview } from "./planner.js";
 import { describeEventEntry, describeOutputEntry, englishManagerNote, eventTaskId, type StructuredActivity } from "./event-text.js";
 import { exportPlan, planImport, type ImportPlan, type PlanFile } from "./plan-file.js";
-import { DEFAULT_MANAGER_ROUNDS, MANAGER_RETRY_NOTE, MAX_FINAL_ROUNDS, decisionObjects, failedTestFeedback, finalPrompt, managerPrompt, nextStep, parseFinal, parseVerdict } from "../core/manager.js";
+import { DEFAULT_MANAGER_ROUNDS, MANAGER_RETRY_NOTE, MAX_CONFLICT_ROUNDS, MAX_FINAL_ROUNDS, conflictFeedback, decisionObjects, failedTestFeedback, finalPrompt, managerPrompt, nextStep, parseFinal, parseVerdict } from "../core/manager.js";
 import { classifyProviderError } from "../core/provider-errors.js";
 import { blockingRoots } from "../core/task-deps.js";
 import { type RecentProject, forgetRecent, DEFAULT_ALLOWED_PATHS, folderConfig, commitWorkingChanges, hasUncommittedChanges, readRecent, rememberRecent, prepareRepository, repositoryKey } from "./folder-project.js";
@@ -97,6 +97,8 @@ export class DesktopService {
   private managerTask?: string;
   private managing = false;
   private readonly managerStuck = new Set<string>();
+  /** Times the manager handed a task's merge conflict back to its worker (manager mode). */
+  private readonly conflictRounds = new Map<string, number>();
   /** The goal given to `planGoal`, for the manager's final check, and how many final checks ran for it. */
   private managerGoal?: string;
   private finalRounds = 0;
@@ -714,6 +716,47 @@ export class DesktopService {
   /** True while a manager pass is reviewing or deciding (between runs). */
   get managerBusy(): boolean { return this.managing; }
 
+  /**
+   * Manager mode: a task whose result conflicts with accepted work. When the worker has resolved the conflict
+   * markers, the files are staged ("ready": review it normally). Otherwise the accepted work is merged into the
+   * task's workspace and the task goes back to its worker with the conflicting files ("handed"), at most
+   * MAX_CONFLICT_ROUNDS times; then, or when Git refuses, it is left to the user ("stuck").
+   */
+  private workerConflict(task: TaskRecord, managerId: string): "ready" | "handed" | "stuck" {
+    if (!this.engine || !task.mergeConflict || !task.worktree) return "stuck";
+    try {
+      let review = this.review(task.id);
+      if (!review.merge) return "stuck";
+      if (review.merge.active) {
+        const root = new WorktreeManager().reopen(this.config!.repoPath, task.worktree).path;
+        const marked = review.merge.unresolved.filter((path) => {
+          try { return /^(<{7}|>{7})(\s|$)/m.test(readFileSync(join(root, path), "utf8")); } catch { return false; }
+        });
+        if (!marked.length) {
+          for (const path of review.merge.unresolved) new WorktreeManager().stageResolution(this.config!.repoPath, task.worktree, path);
+          this.engine.refreshReview(task.id);
+          return "ready";
+        }
+      }
+      const rounds = this.conflictRounds.get(task.id) ?? 0;
+      if (rounds >= MAX_CONFLICT_ROUNDS) return "stuck";
+      if (!review.merge.active) {
+        this.engine.prepareMergeResolution(task.id, review.inspection.digest, review.merge.integrationCommit);
+        review = this.review(task.id);
+      }
+      const paths = review.merge?.unresolved.length ? review.merge.unresolved : task.mergeConflict.paths;
+      const feedback = conflictFeedback(paths);
+      this.conflictRounds.set(task.id, rounds + 1);
+      this.engine.recordManagerReview(task.id, { at: new Date().toISOString(), decision: "changes", agentId: task.agentId, feedback, by: managerId });
+      this.engine.requestChanges(task.id, feedback);
+      this.managerNote(task.id, `Yönetici: görev kabul edilmiş işle çakışıyor (${paths.join(", ")}); çözmesi için ${task.agentId} ajanına geri gönderildi`);
+      return "handed";
+    } catch (error) {
+      this.managerNote(task.id, `Yönetici çakışmayı ajana devredemedi: ${String(error)}`, true);
+      return "stuck";
+    }
+  }
+
   async managerPass(): Promise<void> {
     if (this.managing || this.running || !this.engine || !this.config) return;
     const settings = this.state().snapshot.project.settings;
@@ -755,11 +798,19 @@ export class DesktopService {
           continue;
         }
         if (task.status === "pending_review" && task.mergeConflict && !this.managerStuck.has(task.id)) {
-          this.managerStuck.add(task.id);
-          this.managerNote(task.id, `Yönetici: görev kabul edilmiş işle çakışıyor (${task.mergeConflict.paths.join(", ")}); çözüm incelemenizde bekliyor`, true);
-          continue;
+          // The worker resolves its own conflict with accepted work: once its files are free of markers they are
+          // staged and the result is reviewed like any other; otherwise it is sent back (twice at most).
+          const outcome = this.workerConflict(task, managerId);
+          if (outcome === "handed") { changed = true; continue; }
+          if (outcome === "stuck") {
+            this.managerStuck.add(task.id);
+            this.managerNote(task.id, `Yönetici: görev kabul edilmiş işle çakışıyor (${task.mergeConflict.paths.join(", ")}); çözüm incelemenizde bekliyor`, true);
+            continue;
+          }
         }
-        if (task.status !== "pending_review" || !task.review || task.mergeConflict || this.managerStuck.has(task.id)) continue;
+        const current = this.state().snapshot.tasks.find((item) => item.id === task.id) ?? task;
+        if (current !== task) Object.assign(task, current);
+        if (task.status !== "pending_review" || !task.review || this.managerStuck.has(task.id)) continue;
         let review: DesktopReview;
         try { review = this.review(task.id); }
         catch (error) {
@@ -809,9 +860,10 @@ export class DesktopService {
           }
           try { this.engine.approveTask(task.id, task.review!.digest); }
           catch (error) {
-            // A conflict with work accepted earlier needs a person (the review dialog resolves it); keep going with the rest.
-            this.managerStuck.add(task.id);
             const conflict = this.state().snapshot.tasks.find((item) => item.id === task.id)?.mergeConflict;
+            // A conflict with work accepted earlier goes back to the worker to resolve; failing that, to the user.
+            if (conflict && this.workerConflict(this.state().snapshot.tasks.find((item) => item.id === task.id)!, managerId) === "handed") { changed = true; continue; }
+            this.managerStuck.add(task.id);
             this.engine.recordManagerReview(task.id, { at: new Date().toISOString(), decision: "stuck", agentId: task.agentId, by: managerId,
               feedback: conflict ? `merge conflict: ${conflict.paths.join(", ")}` : String(error) });
             this.managerNote(task.id, conflict
@@ -819,6 +871,7 @@ export class DesktopService {
               : `Yönetici kabul etti ama birleştirilemedi: ${String(error)}`, true);
             continue;
           }
+          this.conflictRounds.delete(task.id);
           this.engine.recordManagerReview(task.id, { at: new Date().toISOString(), decision: "approve", agentId: task.agentId, by: managerId });
           this.refreshIntegration();
           this.managerNote(task.id, `Yönetici kabul etti (${round} düzeltme turu)`);

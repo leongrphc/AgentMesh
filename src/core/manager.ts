@@ -185,3 +185,17 @@ export function parseFinal(text: string | undefined): FinalVerdict | undefined {
   if (value.decision === "more" && !tasks.length) return { decision: "done", report, tasks: [] };
   return { decision: value.decision === "more" ? "more" : "done", report, tasks };
 }
+
+/** Times the manager sends a merge conflict back to the worker before leaving it to the user. */
+export const MAX_CONFLICT_ROUNDS = 2;
+
+/** Feedback for a worker whose result conflicts with work the manager already accepted. */
+export function conflictFeedback(paths: readonly string[]): string {
+  return [
+    "Your result conflicts with work that was already accepted on the integration branch.",
+    "That accepted work has been merged into your workspace; these files now contain Git conflict markers (<<<<<<<, =======, >>>>>>>):",
+    ...paths.map((path) => `- ${path}`),
+    "Resolve every conflict by editing the files: keep the accepted changes and your task's changes together where both are needed, and remove all markers.",
+    "Do not run git commit, git merge, git reset or git checkout; the merge is finished for you after review.",
+  ].join("\n");
+}

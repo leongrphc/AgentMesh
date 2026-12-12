@@ -239,26 +239,46 @@ test("a failed or unreadable manager answer is asked again once before the task 
   } finally { await g.cleanup(); }
 });
 
-test("a merge conflict on acceptance is left to the user and the pass goes on with the other tasks", async () => {
+function conflictFixture(resolve: (input: AgentExecution) => void) {
   const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }];
   const f = fixture(agents, (input) => {
     // "feature" and "clash" both write feature.txt differently; "other" writes its own file.
+    if (input.task.instruction.includes("conflict markers")) { resolve(input); return { summary: "resolved" }; }
     const file = input.task.id === "other" ? "other.txt" : "feature.txt";
     writeFileSync(join(input.workspaceRoot, file), `${input.task.id}\n`);
     return { summary: `wrote ${input.task.id}` };
   }, [{ id: "clash", dependsOn: [] }, { id: "other", dependsOn: [] }]);
+  // The fixture gives extra tasks their own file scope; widen "clash" to feature.txt so it can collide.
+  const clash = f.service.state().snapshot.tasks.find((task) => task.id === "clash")!;
+  f.service.updateTask({ ...clash, allowedPaths: ["feature.txt"] });
+  f.service.managerJudge = async (prompt) => prompt.includes("Final check") ? '{"decision": "done", "tasks": []}' : '{"decision": "approve"}';
+  f.service.updateSettings({ managerAgentId: "lead" });
+  return f;
+}
+
+test("a merge conflict with accepted work goes back to the worker, who resolves it; the manager then accepts", async () => {
+  const f = conflictFixture((input) => writeFileSync(join(input.workspaceRoot, "feature.txt"), "feature\nclash\n"));
   try {
-    // The fixture gives extra tasks their own file scope; widen "clash" to feature.txt so it can collide.
-    const clash = f.service.state().snapshot.tasks.find((task) => task.id === "clash")!;
-    f.service.updateTask({ ...clash, allowedPaths: ["feature.txt"] });
-    f.service.managerJudge = async (prompt) => prompt.includes("Final check") ? '{"decision": "done", "tasks": []}' : '{"decision": "approve"}';
-    f.service.updateSettings({ managerAgentId: "lead" });
     f.service.start();
-    await until(f.service, () => notes(f.service).some((text) => /çakışıyor/.test(text))
+    await until(f.service, () => f.service.state().snapshot.tasks.every((task) => task.status === "completed"), "all accepted");
+    const branch = f.git("branch", "--list", "--format=%(refname:short)", "agentmesh/integration-*");
+    assert.equal(f.git("show", `${branch}:feature.txt`).replace(/\r\n/g, "\n"), "feature\nclash", "the worker's resolution is integrated");
+    assert.ok(notes(f.service).some((text) => /çakışıyor \(feature\.txt\); çözmesi için worker ajanına geri gönderildi/.test(text)));
+    const conflicted = f.service.state().snapshot.tasks.find((task) => task.managerHistory?.some((entry) => /conflict markers/.test(entry.feedback ?? "")));
+    assert.ok(conflicted, "the hand-off is in the manager history");
+    assert.ok(!f.service.state().snapshot.tasks.some((task) => task.mergeConflict), "no conflict left");
+  } finally { await f.cleanup(); }
+});
+
+test("a worker that leaves the conflict markers gets two tries; then the conflict is left to the user and the rest goes on", async () => {
+  const f = conflictFixture(() => { /* leaves the markers in place */ });
+  try {
+    f.service.start();
+    await until(f.service, () => notes(f.service).some((text) => /çözüm incelemenizde bekliyor/.test(text))
       && f.service.state().snapshot.tasks.filter((task) => task.status === "completed").length === 2, "conflict left, others accepted");
-    const states = Object.fromEntries(f.service.state().snapshot.tasks.map((task) => [task.id, task.status]));
-    assert.equal(Object.values(states).filter((value) => value === "pending_review").length, 1);
-    assert.equal(states.other, "completed");
+    const left = f.service.state().snapshot.tasks.find((task) => task.status === "pending_review")!;
+    assert.ok(left.mergeConflict, "still conflicted");
+    assert.equal(notes(f.service).filter((text) => /geri gönderildi/.test(text)).length, 2, "two hand-offs");
     assert.ok(!notes(f.service).some((text) => /Yönetici durdu/.test(text)), "the pass did not stop");
   } finally { await f.cleanup(); }
 });
