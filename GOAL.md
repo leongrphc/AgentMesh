@@ -102,6 +102,13 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 48. CLI: `agentmesh task show <id>` için `--json` çıktısına `dependsOnStatus` (bağımlılıkların durumu) ve metin çıktısında bekleyen bağımlılık satırı + test.
 - [x] 49. README: `--json` hata sözleşmesi ve çıkış kodları (tr/en), docs/cli.md ile tutarlı.
 
+## Faz 2h backlog (2026-12-12 sabah)
+
+- [x] 50. CHANGELOG: faz 2g (`tasks --status`, sözlük testi, görev listesi ok tuşları, `task show` bağımlılık durumu, README).
+- [ ] 51. Completion: `--status` değerleri (virgülden sonra da) bash/pwsh/zsh; davranış testi (bash+pwsh).
+- [ ] 52. CLI `task show`: engellenmiş (blocked) görevde nedeni — hangi bağımlılık başarısız/iptal — ve `task retry <dep>` ipucu (tr/en) + test.
+- [ ] 53. docs/architecture.md: CLI ile masaüstünün paylaştığı DesktopService eylemleri (retryFailed, plan dışa/içe aktarma, settings) ve `--json` hata sözleşmesi.
+
 ## Açık sorular
 
 - `agentmesh watch` (madde 15) çekirdekte salt-okunur journal + `replayOnly` orkestratör gerektiriyor (docs/watch-design.md). Gece kuralı "büyük riskli değişiklik yok" nedeniyle uygulanmadı; onaylarsanız tasarıma göre yapılır.
@@ -110,6 +117,9 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 07:08 — #50 CHANGELOG faz 2g.
+
+- 2026-12-12 07:06 — Faz 2h (50–53) eklendi.
 - 2026-12-12 07:05 — #49 README (tr/en): `--json` hata sözleşmesi, çıkış kodları (docs/cli.md ile aynı), `tasks --status`. Faz 2g bitti.
 
 - 2026-12-12 07:02 — #48 `task show`: bağımlılıklar durum rozetiyle, sıradaki görevde 'Başlamak için bekliyor: …' (tr/en), `--json` dependsOnStatus (silinmişse missing); docs + test; 260/260.
