@@ -5,7 +5,7 @@
  * `agentmesh __ids` command, which prints one id per line and stays silent on any error.
  */
 
-import { SETTING_KEYS } from "./settings.js";
+import { BOOLEAN, SETTING_KEYS } from "./settings.js";
 
 export const SHELLS = ["powershell", "bash", "zsh"] as const;
 export type Shell = (typeof SHELLS)[number];
@@ -17,6 +17,8 @@ export interface CompletionSpec {
   taskIdSubcommands: string[];
   /** Keys offered after `settings set` (as `key=`) and `settings get|unset`. */
   settingKeys: readonly string[];
+  /** Keys whose value is true/false, completed after `key=`. */
+  settingBooleans: readonly string[];
   /** Commands whose positional argument is a file path. */
   fileCommands: string[];
   /** Flags whose value is a file path. */
@@ -27,6 +29,7 @@ export const SPEC: CompletionSpec = {
   globalFlags: ["--dir", "-C", "--data", "--lang", "--json", "--no-color", "--help", "--version"],
   taskIdSubcommands: ["show", "edit", "retry", "assign", "rm"],
   settingKeys: SETTING_KEYS,
+  settingBooleans: BOOLEAN,
   fileCommands: ["import"],
   fileFlags: ["--file", "--output", "-o"],
   commands: {
@@ -66,7 +69,15 @@ function bash(spec: CompletionSpec): string {
       ? `        if [[ $cword -eq 3 && " ${words(spec.taskIdSubcommands)} " == *" \${words[2]} "* ]]; then COMPREPLY=( $(compgen -W "$(_agentmesh_ids)" -- "$cur") ); return; fi\n`
       : entry.takesTaskId ? `        if [[ $cword -eq 2 && "$cur" != -* ]]; then COMPREPLY=( $(compgen -W "$(_agentmesh_ids)" -- "$cur") ); return; fi\n` : "";
     const settingsLine = name === "settings"
-      ? `        if [[ $cword -ge 3 && "\${words[2]}" == set ]]; then COMPREPLY=( $(compgen -W "${words(spec.settingKeys.map((key) => `${key}=`))}" -- "$cur") ); compopt -o nospace 2>/dev/null; return; fi\n`
+      ? `        if [[ $cword -ge 3 && "\${words[2]}" == set ]]; then\n`
+        + `          local key="" value="$cur" bools=" ${words(spec.settingBooleans)} "\n`
+        + `          if [[ "$prev" == "=" ]]; then key="\${words[cword-2]}"; elif [[ "$cur" == "=" ]]; then key="$prev"; value=""; elif [[ "$cur" == *=* ]]; then key="\${cur%%=*}"; value="\${cur#*=}"; fi\n`
+        + `          if [[ -n "$key" ]]; then\n`
+        + `            if [[ "$bools" == *" $key "* ]]; then COMPREPLY=( $(compgen -W "true false" -- "$value") ); [[ "$cur" == *?=* ]] && COMPREPLY=( "\${COMPREPLY[@]/#/$key=}" ); fi\n`
+        + `            return\n`
+        + `          fi\n`
+        + `        fi\n`
+        + `        if [[ $cword -ge 3 && "\${words[2]}" == set ]]; then COMPREPLY=( $(compgen -W "${words(spec.settingKeys.map((key) => `${key}=`))}" -- "$cur") ); compopt -o nospace 2>/dev/null; return; fi\n`
         + `        if [[ $cword -ge 3 && ( "\${words[2]}" == get || "\${words[2]}" == unset ) ]]; then COMPREPLY=( $(compgen -W "${words(spec.settingKeys)}" -- "$cur") ); return; fi\n`
       : "";
     const fileLine = spec.fileCommands.includes(name) ? `        if [[ "$cur" != -* ]]; then COMPREPLY=( $(compgen -f -- "$cur") ); return; fi\n` : "";
@@ -100,7 +111,7 @@ function zsh(spec: CompletionSpec): string {
     const parts: string[] = [];
     if (subs.length) parts.push(`(( CURRENT == 3 )) && [[ $cur != -* ]] && { compadd -- ${words(subs)}; return; }`);
     if (name === "settings") {
-      parts.push(`(( CURRENT >= 4 )) && [[ $words[3] == set ]] && { compadd -S '' -- ${words(spec.settingKeys.map((key) => `${key}=`))}; return; }`);
+      parts.push(`(( CURRENT >= 4 )) && [[ $words[3] == set ]] && { compadd -S '' -- ${words(spec.settingKeys.map((key) => `${key}=`))} ${words(spec.settingBooleans.flatMap((key) => [`${key}=true`, `${key}=false`]))}; return; }`);
       parts.push(`(( CURRENT >= 4 )) && [[ $words[3] == (get|unset) ]] && { compadd -- ${words(spec.settingKeys)}; return; }`);
     }
     if (spec.fileCommands.includes(name)) parts.push(`[[ $cur != -* ]] && { _files; return; }`);
@@ -140,6 +151,7 @@ ${table}
   $global = @(${quote(spec.globalFlags)})
   $taskIdSubs = @(${quote(spec.taskIdSubcommands)})
   $settingKeys = @(${quote(spec.settingKeys)})
+  $settingBooleans = @(${quote(spec.settingBooleans)})
   $fileCommands = @(${quote(spec.fileCommands)})
   $tokens = @($commandAst.CommandElements | Select-Object -Skip 1 | ForEach-Object { $_.ToString() })
   if ($wordToComplete -ne '' -and $tokens.Count -gt 0) { $tokens = @($tokens | Select-Object -SkipLast 1) }
@@ -164,7 +176,7 @@ ${table}
     if ($entry) {
       if ($wordToComplete -notlike '-*' -and $tokens.Count -eq 1 -and $entry.Subs.Count) { $candidates = $entry.Subs }
       elseif ($wordToComplete -notlike '-*' -and $tokens.Count -eq 1 -and $entry.Ids) { $candidates = & $ids }
-      elseif ($tokens[0] -eq 'settings' -and $tokens.Count -ge 2 -and $tokens[1] -eq 'set') { $candidates = @($settingKeys | ForEach-Object { "$_=" }) }
+      elseif ($tokens[0] -eq 'settings' -and $tokens.Count -ge 2 -and $tokens[1] -eq 'set') { $candidates = @($settingKeys | ForEach-Object { "$_=" }) + @($settingBooleans | ForEach-Object { "$_=true"; "$_=false" }) }
       elseif ($tokens[0] -eq 'settings' -and $tokens.Count -ge 2 -and $tokens[1] -in 'get', 'unset') { $candidates = $settingKeys }
       elseif ($wordToComplete -notlike '-*' -and $tokens[0] -in $fileCommands) {
         & $files | ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ProviderItem', $_) }

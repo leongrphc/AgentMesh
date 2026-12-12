@@ -52,6 +52,10 @@ test("bash completion offers setting keys and file paths", { skip: !hasBash }, (
     const complete = (line: string) => execFileSync("bash", ["-c", `cd "${dir.replace(/\\/g, "/")}"; source c.bash; COMP_WORDS=(${line}); COMP_CWORD=$(( \${#COMP_WORDS[@]} - 1 )); _agentmesh; echo "\${COMPREPLY[@]}"`], { encoding: "utf8" }).trim();
     assert.equal(complete("agentmesh settings set max"), "maxCostUsd= maxTokens=");
     assert.equal(complete("agentmesh settings unset auto"), "autoContinue autoReviewAgentId");
+    assert.equal(complete("agentmesh settings set autoContinue = t"), "true", "default COMP_WORDBREAKS splits on =");
+    assert.equal(complete("agentmesh settings set fullMode ="), "true false");
+    assert.equal(complete("agentmesh settings set autoContinue=f"), "autoContinue=false", "no split on =");
+    assert.equal(complete("agentmesh settings set maxTokens = 1"), "", "numbers are not guessed");
     assert.equal(complete("agentmesh import pl"), "plan.json");
     assert.equal(complete("agentmesh export --output pl"), "plan.json");
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -68,6 +72,7 @@ test("powershell completion offers setting keys and file paths", { skip: !hasPws
       `Set-Location '${dir}'; . ./c.ps1; (TabExpansion2 -inputScript '${line}' -cursorColumn ${line.length}).CompletionMatches.CompletionText -join ' '`], { encoding: "utf8" }).trim();
     assert.equal(complete("agentmesh settings set max"), "maxCostUsd= maxTokens=");
     assert.equal(complete("agentmesh settings get test"), "testCommand");
+    assert.equal(complete("agentmesh settings set autoContinue=t"), "autoContinue=true");
     assert.equal(complete("agentmesh import pl"), "plan.json");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

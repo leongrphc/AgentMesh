@@ -4,7 +4,7 @@ import type { ProjectSettings } from "../core/contracts.js";
 export const SETTING_KEYS = ["testCommand", "autoContinue", "fullMode", "maxCostUsd", "maxTokens", "taskTimeoutSec", "autoReviewAgentId"] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
-const BOOLEAN: SettingKey[] = ["autoContinue", "fullMode"];
+export const BOOLEAN: readonly SettingKey[] = ["autoContinue", "fullMode"];
 const NUMBER: SettingKey[] = ["maxCostUsd", "maxTokens", "taskTimeoutSec"];
 const INTEGER: SettingKey[] = ["maxTokens", "taskTimeoutSec"];
 
