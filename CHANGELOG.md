@@ -12,6 +12,8 @@ nothing here has been released yet (version `0.1.0`).
 - `agentmesh status` suggests `agentmesh task retry --failed` when two or more tasks failed or are blocked.
 - `agentmesh tasks --status failed,blocked` keeps only the given statuses (also in `--json`).
 - `agentmesh task show` prints each dependency with its status and, for a queued task, which ones it still waits on (`dependsOnStatus` in `--json`).
+- `agentmesh task show` on a blocked task names the failed task behind it, followed through blocked dependencies (`blockedBy` in `--json`), with the retry command.
+- Completion offers `--status` values, also after a comma (`failed,bl` → `failed,blocked`).
 - `agentmesh completion powershell|bash|zsh`: completion for commands, subcommands, flags and live task ids (hidden `agentmesh __ids`); `settings set` completes `key=` (and `true`/`false` for boolean settings), `settings get|unset` the keys, `import`/`--file`/`--output` file paths.
 - `agentmesh doctor` also shows which CLI build runs (tsx sources or `dist/cli.mjs`) and which desktop app `agentmesh ui` would open.
 - English output: `--lang tr|en`, `AGENTMESH_LANG`, then `LC_ALL`/`LANG` and the system locale. Every CLI string lives in `src/harness/messages.ts`.
@@ -49,6 +51,7 @@ nothing here has been released yet (version `0.1.0`).
 
 ### Docs
 - README documents the `--json` error contract and exit codes.
+- `docs/architecture.md` lists the actions the CLI and the desktop app share through `DesktopService`, and the `--json` error contract.
 - `docs/cli.md` troubleshooting table: project lock, missing repository, login, limits, missing CLI, timeouts, PATH, completion, language.
 
 ## Phase 1 (until 2026-12-12)
