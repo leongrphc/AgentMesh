@@ -36,6 +36,7 @@ const tr = {
 
   hintReview: (id: string) => `İncele: agentmesh review ${id} --diff   ·   onayla: agentmesh approve ${id}`,
   hintFailed: (id: string) => `Hatayı gör: agentmesh task show ${id}   ·   yeniden dene: agentmesh task retry ${id}`,
+  hintFailedMany: (n: number) => `${n} görev başarısız ya da engellendi. Hepsini yeniden dene: agentmesh task retry --failed   ·   ayrıntı: agentmesh tasks`,
   hintRun: "Çalıştır: agentmesh run",
   hintApply: (n: number) => `Projeye uygula: agentmesh apply  (${n} onaylı commit bekliyor)`,
   hintAdd: 'Görev ekle: agentmesh task add "Başlık" -m "Talimat"   ·   ya da: agentmesh plan "hedef"',
@@ -235,6 +236,7 @@ const en: Messages = {
 
   hintReview: (id) => `Review: agentmesh review ${id} --diff   ·   approve: agentmesh approve ${id}`,
   hintFailed: (id) => `See the error: agentmesh task show ${id}   ·   retry: agentmesh task retry ${id}`,
+  hintFailedMany: (n) => `${n} tasks failed or are blocked. Retry them all: agentmesh task retry --failed   ·   details: agentmesh tasks`,
   hintRun: "Run: agentmesh run",
   hintApply: (n) => `Apply to the project: agentmesh apply  (${n} approved commit(s) waiting)`,
   hintAdd: 'Add a task: agentmesh task add "Title" -m "Instruction"   ·   or: agentmesh plan "goal"',

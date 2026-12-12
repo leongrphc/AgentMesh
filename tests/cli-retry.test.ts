@@ -7,9 +7,11 @@ import { runCli } from "../src/harness/cli.js";
 import { SqliteJournal } from "../src/core/sqlite-journal.js";
 import { repositoryKey } from "../src/desktop/folder-project.js";
 
-async function cli(...argv: string[]) {
+async function cli(...argv: string[]) { return cliIn("tr", ...argv); }
+
+async function cliIn(lang: "tr" | "en", ...argv: string[]) {
   const out: string[] = [], err: string[] = [];
-  const code = await runCli(["--no-color", "--lang", "tr", ...argv], { out: (text = "") => { out.push(text); }, err: (text) => { err.push(text); } });
+  const code = await runCli(["--no-color", "--lang", lang, ...argv], { out: (text = "") => { out.push(text); }, err: (text) => { err.push(text); } });
   return { code, out: out.join("\n"), err: err.join("\n") };
 }
 
@@ -34,6 +36,10 @@ test("task retry --failed queues every failed or blocked task and nothing else",
       journal.append({ type: "task.failed", projectId: init.projectId, taskId: "uc", error: "spawn claude ENOENT" });
     } finally { journal.close(); }
 
+    const status = await cli(...base, "status");
+    assert.match(status.out, /2 görev başarısız ya da engellendi\. Hepsini yeniden dene: agentmesh task retry --failed/);
+    const statusEn = await cliIn("en", ...base, "status");
+    assert.match(statusEn.out, /2 tasks failed or are blocked\. Retry them all: agentmesh task retry --failed/);
     assert.equal((await cli(...base, "task", "retry", "bir", "--failed")).code, 2, "--failed takes no id");
     const retried = await cli(...base, "--json", "task", "retry", "--failed");
     assert.equal(retried.code, 0, retried.err);

@@ -173,6 +173,8 @@ function nextHint(state: DesktopState): string | undefined {
   const tasks = state.snapshot.tasks;
   const review = tasks.find((task) => task.status === "pending_review");
   if (review) return T.hintReview(review.id);
+  const retryable = tasks.filter((task) => task.status === "failed" || task.status === "blocked").length;
+  if (retryable > 1) return T.hintFailedMany(retryable);
   const failed = tasks.find((task) => task.status === "failed" || task.status === "needs_review");
   if (failed) return T.hintFailed(failed.id);
   if (tasks.some((task) => task.status === "pending")) return T.hintRun;
