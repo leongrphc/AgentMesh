@@ -200,7 +200,14 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 - [x] 110. `agentmesh goal --json`: plan, ilerleme ve sonuç satır satır JSON (betikler için); test.
 - [x] 111. Gerçek deneme 2: yöneticinin gerçekten düzeltme istediği zor bir görev (kenar durumları), sonuçları kaydet; bulunan sorunları düzelt.
 - [x] 113. Masaüstü: yönetici final raporu için şerit + rapor dialogu (Markdown); yöneticinin inceleme kartı "Yönetici değerlendirmesi" etiketiyle; smoke.
-- [ ] 112. CHANGELOG faz 3c + son durum özeti (README "Neler yeni").
+- [x] 112. CHANGELOG faz 3c + son durum özeti (README "Neler yeni").
+
+## Faz 3d backlog (2026-12-12 öğleden sonra)
+
+- [ ] 114. Yönetici raporu kalıcı: journal olayı (manager.report.recorded), anlık görüntüde son rapor; masaüstü yeniden açılınca şerit, `agentmesh report` komutu (CLI'den başlatılan işin raporunu sonra masaüstünde/CLI'de görmek için); test.
+- [ ] 115. Gerçek deneme 3: daha zayıf çalışan modeli + zor görev; yöneticinin gerçekten düzeltme istediği yolu gerçek ortamda gözle; bulguları düzelt.
+- [ ] 116. `agentmesh status` yönetici modu satırı + son rapor ipucu; test.
+- [ ] 117. CHANGELOG faz 3d + README "Neler yeni" kısa özet.
 
 ## Açık sorular
 
@@ -209,6 +216,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 12:10 — #112 CHANGELOG faz 3c. Faz 3c bitti; faz 3d (114–117) eklendi.
 
 - 2026-12-12 12:10 — #111 gerçek deneme 2: Claude planladı (2 görev), Codex gpt-6.1-sol ilk seferde doğru yaptı (yönetici düzeltme istemedi), final kontrol ayrıntılı rapor yazdı; 4 dk 20 sn, 0 müdahale; 61/61 test ve örnekler elle doğrulandı. Raporun işaret ettiği iki eksik (final istemde talimat 300 karakterde kesik, test sonucu yok) düzeltildi. Yönetici gerçekte düzeltme istemedi; o yol yalnız sahte ajanlı testlerle sınandı.
 
@@ -427,7 +436,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T12:10:20+03:00
+Heartbeat: 2026-12-12T12:10:39+03:00
 
 ## Durum
 
