@@ -514,7 +514,10 @@ const COMMANDS: Record<string, Handler> = {
       service.updateSettings({ ...state.snapshot.project.settings, fullMode: true });
     }
     const runnable = state.snapshot.tasks.filter((task) => task.status === "pending");
-    if (!runnable.length) {
+    // In manager mode, results left unreviewed (e.g. an interrupted run) are work too: an empty run ends in a manager pass.
+    const managerWork = !!state.snapshot.project.settings?.managerAgentId
+      && state.snapshot.tasks.some((task) => task.status === "pending_review" || task.status === "failed");
+    if (!runnable.length && !managerWork) {
       if (ctx.json) return emit(ctx, { started: false, reason: "no_pending_tasks", tasks: state.snapshot.tasks.map(taskSummary) });
       ctx.out(c.dim(T.nothingToRun));
       const hint = nextHint(state);
@@ -526,7 +529,8 @@ const COMMANDS: Record<string, Handler> = {
     const interactive = !allowAll && !ctx.json && !!process.stdin.isTTY;
     const started = Date.now();
     const before = new Map(state.snapshot.tasks.map((task) => [task.id, task.status]));
-    if (!ctx.json) ctx.out(`${c.accent("▶")} ${c.bold(T.nTasks(runnable.length))} ${T.starting} ${c.dim(`· ${T.parallelN(service.state().maxParallel)}${allowAll ? T.allAllowed : allowFiles ? T.filesOnly : interactive ? T.willAsk : T.denied}`)}\n`);
+    if (!ctx.json && !runnable.length) ctx.out(`${c.accent("▶")} ${T.managerResumes}\n`);
+    else if (!ctx.json) ctx.out(`${c.accent("▶")} ${c.bold(T.nTasks(runnable.length))} ${T.starting} ${c.dim(`· ${T.parallelN(service.state().maxParallel)}${allowAll ? T.allAllowed : allowFiles ? T.filesOnly : interactive ? T.willAsk : T.denied}`)}\n`);
 
     const asked = new Set<string>();
     const queue: PermissionRequest[] = [];

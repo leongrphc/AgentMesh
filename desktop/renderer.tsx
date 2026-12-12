@@ -376,6 +376,9 @@ function App() {
           { id: "workflow-presets", label: t(locale, "cmd.workflow-presets"), disabled: state.busy || pending, run: () => setPresetsOpen(true) },
           { id: "plan", label: t(locale, "cmd.plan"), disabled: state.busy || pending, run: () => setPlanning(true) },
           { id: "start", label: t(locale, "cmd.start"), disabled: state.busy || !ready || pending || !!contextPending, run: start },
+          { id: "manager-review", label: t(locale, "cmd.manager-review"),
+            disabled: !state.snapshot.project.settings?.managerAgentId || state.busy || pending || !tasks.some((item) => item.status === "pending_review" || item.status === "failed"),
+            run: () => void act(() => api.start()) },
           { id: "stop", label: t(locale, "cmd.stop"), disabled: !state.busy || pending, run: () => void act(() => api.cancel()) },
           { id: "retry-failed", label: t(locale, "cmd.retry-failed"), hint: t(locale, "cmdHint.retry-failed").replace("{n}", String(failedCount)), disabled: !failedCount || state.busy || pending, run: () => void act(async () => {
             const ids = await api.retryFailed();

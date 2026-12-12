@@ -183,3 +183,17 @@ test("goal: the manager plans, workers build, the manager accepts — from one c
     assert.match(report!.detail!, /API, UI and docs are in/);
   } finally { await service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
 });
+
+test("results left in review (e.g. an interrupted run) are reviewed by the next start, even with nothing new to run", async () => {
+  const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }];
+  const f = fixture(agents, writes("v2"));
+  try {
+    f.service.start();
+    await until(f.service, () => status(f.service).status === "pending_review", "waiting in review");
+    f.service.managerJudge = async () => '{"decision": "approve"}';
+    f.service.updateSettings({ managerAgentId: "lead" });
+    f.service.start();
+    await until(f.service, () => status(f.service).status === "completed", "reviewed later");
+    assert.deepEqual(f.calls, ["worker:feature"], "the worker did not run again");
+  } finally { await f.cleanup(); }
+});
