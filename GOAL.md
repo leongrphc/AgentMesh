@@ -79,7 +79,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## Faz 2e backlog (2026-12-12 gece)
 
 - [x] 33. CHANGELOG: faz 2d (completion anahtar/dosya, doctor satırları, smoke görsel kanıt, sorun giderme).
-- [ ] 34. Masaüstü görev özellikleri: uzun dal/model/kapsam değerleri taşıyor (smoke görüntüsünde dal kesik) → tek satır ellipsis + `title` ile tam değer; açık/koyu temada.
+- [x] 34. Masaüstü görev özellikleri: uzun dal/model/kapsam değerleri taşıyor (smoke görüntüsünde dal kesik) → tek satır ellipsis + `title` ile tam değer; açık/koyu temada.
 - [ ] 35. Sağlamlık: provider-errors sınıflandırıcısına gerçekçi örnek mesaj fikstürleri (Codex, Claude, Copilot, OpenCode, ağ/ECONNREFUSED/ETIMEDOUT, ENOENT spawn) ve yanlış pozitif örnekleri (normal çıktıdaki "limit" kelimesi) testi; bulunan yanlış sınıflamaları düzelt.
 - [ ] 36. CLI: `agentmesh task retry --failed` — başarısız/engellenmiş tüm görevleri tek seferde sıraya al (`--json` listesi); completion ve docs.
 - [ ] 37. README: `agentmesh doctor` yeni satırları ve docs/cli.md "Troubleshooting" bağlantısı (tr/en).
@@ -93,6 +93,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 04:22 — #34 görev özellikleri: dal/model/bağımlılık tek satır ellipsis + title, kapsam çipleri sarılır; smoke görüntüsünde dal artık kesik değil (yalnız koyu tema görsel denetlendi); 250/250, smoke yeşil.
 - 2026-12-12 04:19 — #33 CHANGELOG faz 2d.
 - 2026-12-12 04:19 — Faz 2e (33–38) eklendi.
 - 2026-12-12 04:19 — #32 docs/cli.md 'Troubleshooting' (kilit, depo yok, giriş, kota, CLI yok, zaman aşımı, PATH, completion, dil; iddialar koda karşı doğrulandı); 'Messages are in Turkish' düzeltildi. Faz 2d bitti.
@@ -136,7 +137,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T04:19:32+03:00
+Heartbeat: 2026-12-12T04:22:40+03:00
 
 ## Durum
 
