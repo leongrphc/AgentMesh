@@ -35,7 +35,10 @@ test("a project open in the desktop app gives a clear message instead of a lock 
     assert.match(tr.err, /masaüstü uygulamasında açık \(PID \d+\)\. Önce uygulamayı kapatın/);
     assert.doesNotMatch(tr.err, /\.lock/);
     const en = await run("--lang", "en", "--json", "status");
-    assert.match(JSON.parse(en.out).error, /open in the desktop app/);
+    assert.equal(en.out, "", "stdout stays clean for scripts");
+    assert.deepEqual(Object.keys(JSON.parse(en.err)), ["error", "code"]);
+    assert.match(JSON.parse(en.err).error, /open in the desktop app/);
+    assert.equal(JSON.parse(en.err).code, 1);
     writeFileSync(`${journal}.lock`, JSON.stringify({ pid: process.pid, owner: "cli" }));
     assert.match((await run("--lang", "en", "status")).err, /another agentmesh command/);
     rmSync(`${journal}.lock`);

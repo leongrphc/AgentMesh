@@ -46,3 +46,15 @@ test("format helpers use the active language", async () => {
   assert.equal(duration(65_000), "1 dk 5 sn");
   assert.match(statusBadge("pending_review"), /İnceleme bekliyor/);
 });
+
+test("--json failures are one object on stderr with the exit code; stdout stays empty", async () => {
+  const unknown = await cli("--lang", "en", "--json", "bogus");
+  assert.equal(unknown.code, 2);
+  assert.equal(unknown.out, "");
+  assert.deepEqual(JSON.parse(unknown.err), { error: "Unknown command: bogus. For commands: agentmesh help", code: 2 });
+  const badLang = await cli("--json", "--lang", "xx", "status");
+  assert.equal(badLang.code, 2);
+  assert.equal(JSON.parse(badLang.err).code, 2);
+  const plain = await cli("--lang", "en", "bogus");
+  assert.throws(() => JSON.parse(plain.err), "without --json errors stay human text");
+});

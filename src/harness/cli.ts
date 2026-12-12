@@ -121,7 +121,11 @@ export async function runCli(argv: readonly string[], io: CliIO = { out: (text =
   try {
     options = parseArgs(argv);
     if (langIndex >= 0 && !lang) throw new UsageError(T.badLang);
-  } catch (error) { io.err(c.red(`${T.error} ${(error as Error).message}`)); return 2; }
+  } catch (error) {
+    const message = (error as Error).message;
+    io.err(argv.includes("--json") ? jsonError(message, 2) : c.red(`${T.error} ${message}`));
+    return 2;
+  }
   if (has(options, "--no-color")) setColor(false);
   const json = has(options, "--json");
   if (json) setColor(false);
@@ -139,12 +143,17 @@ export async function runCli(argv: readonly string[], io: CliIO = { out: (text =
   } catch (error) {
     const message = safeLog(error instanceof JournalLockedError ? T.projectLocked(error.pid, error.owner)
       : error instanceof Error ? error.message : String(error));
-    if (json) io.out(JSON.stringify({ error: message }));
-    else io.err(`${c.red(T.error)} ${message}`);
-    return error instanceof UsageError ? 2 : 1;
+    const code = error instanceof UsageError ? 2 : 1;
+    io.err(json ? jsonError(message, code) : `${c.red(T.error)} ${message}`);
+    return code;
   } finally {
     await ctx.service?.close();
   }
+}
+
+/** With `--json`, failures go to stderr as one object (stdout stays parseable): code 2 = usage, 1 = failure. */
+function jsonError(message: string, code: 1 | 2): string {
+  return JSON.stringify({ error: message, code });
 }
 
 type Handler = (ctx: Context) => Promise<number | void> | number | void;

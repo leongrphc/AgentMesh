@@ -31,7 +31,7 @@ The app and the CLI see the same tasks. Do not run agents from both at the same 
 | Option | Meaning |
 | --- | --- |
 | `-C, --dir <dir>` | Project folder (default: current folder). |
-| `--json` | Machine-readable output. `run` and `demo` stream one JSON object per line (`activity`, `permission`) and end with a `result` object. |
+| `--json` | Machine-readable output. `run` and `demo` stream one JSON object per line (`activity`, `permission`) and end with a `result` object. An error that stops a command goes to stderr as one `{"error": "…", "code": 1\|2}` line (code = exit code: 2 usage, 1 failure); stdout gets no error text. |
 | `--data <dir>` | Data folder (see above). |
 | `--lang tr\|en` | Output language. Default: `AGENTMESH_LANG`, then `LC_ALL`/`LANG`, then the system locale; anything not Turkish is English. Activity and errors coming from agents and the core are shown as they are. |
 | `--no-color` | Plain output. `NO_COLOR` and `FORCE_COLOR` are honoured too. |
