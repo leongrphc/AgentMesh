@@ -15,7 +15,9 @@ export function PlanDialog({ state, api, onClose, onCreated, locale = "tr" }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [goal, setGoal] = useState("");
-  const [planner, setPlanner] = useState(state.agents[0]?.id ?? "");
+  const manager = state.snapshot.project.settings?.managerAgentId;
+  // In manager mode the manager plans by default: it will also judge the results.
+  const [planner, setPlanner] = useState(manager && state.agents.some((agent) => agent.id === manager) ? manager : state.agents[0]?.id ?? "");
   const [drafts, setDrafts] = useState<TaskDraft[]>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -44,6 +46,7 @@ export function PlanDialog({ state, api, onClose, onCreated, locale = "tr" }: {
     try {
       // Drafts arrive dependencies-first; dependencies on removed drafts are dropped.
       for (const draft of drafts) await api.createTask({ ...draft, dependsOn: draft.dependsOn.filter((id) => ids.has(id) || existing.has(id)) });
+      if (manager) await api.start();
       onCreated(drafts[0]!.id);
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
@@ -71,6 +74,7 @@ export function PlanDialog({ state, api, onClose, onCreated, locale = "tr" }: {
           </select>
         </label>
         <p className="form-help">{t(locale, "plan.readOnly")} {t(locale, state.snapshot.project.settings?.fullMode ? "plan.fullMode" : "plan.review")}</p>
+        {manager && <p className="form-help" data-testid="plan-manager-note">{t(locale, "plan.managerNote").replace("{manager}", manager)}</p>}
       </> : <ol className="plan-list">
         {drafts.map((draft, index) => <li key={draft.id} style={laneStyle(state, draft.agentId)}>
           <div className="plan-row">
@@ -97,7 +101,7 @@ export function PlanDialog({ state, api, onClose, onCreated, locale = "tr" }: {
       {busy && !drafts && <button type="button" onClick={() => void api.cancelPlan()}>{t(locale, "plan.cancel")}</button>}
       {!drafts
         ? <button className="primary" data-testid="make-plan" disabled={busy || !goal.trim() || !planner} onClick={() => void plan()}>{t(locale, busy ? "plan.making" : "plan.make")}</button>
-        : <button className="primary" data-testid="add-plan" disabled={busy || !drafts.length} onClick={() => void create()}>{busy ? t(locale, "form.adding") : t(locale, "plan.add").replace("{n}", String(drafts.length))}</button>}
+        : <button className="primary" data-testid="add-plan" disabled={busy || !drafts.length} onClick={() => void create()}>{busy ? t(locale, "form.adding") : t(locale, manager ? "plan.addManaged" : "plan.add").replace("{n}", String(drafts.length))}</button>}
     </footer>
   </dialog>;
 }
