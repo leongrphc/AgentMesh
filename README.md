@@ -115,6 +115,9 @@ Ajanlar Merkezi → **Proje ayarları → Yönetici modu** bölümünden bir **y
 5. Hepsi kabul edilince yönetici **final kontrolü** yapar: birleşik diff'e hedef açısından bakar; eksik varsa en çok 3 ek görev açar (en çok 2 final turu), yoksa kısa bir rapor yazar (etkinlik akışında ve `agentmesh goal`/`run` çıktısında).
 6. Her şey kabul edilince sonuç entegrasyon dalındadır; projenize uygulamak (**Projeme uygula**) size kalır. Full Mode da açıksa bu adım da otomatik olur.
 
+- Daha önce kabul edilmiş işle çakışan sonuç çalışana geri gönderilir. Çalışan çakışmayı çözünce sonuç normal şekilde incelenip kabul edilir. İki denemede çözülmezse görev size kalır; yönetici diğer görevlerle devam eder.
+- Entegrasyon alanı ilk kez kurulurken projede commit edilmemiş değişiklik varsa çalıştırma ve `agentmesh goal`, hiçbir şey başlamadan açık bir hatayla durur. Değişikliklerinizi commit edin ya da `git stash` ile saklayın.
+
 Tek komutla da başlatılabilir: `agentmesh goal "Kullanıcı ayarları sayfası ekle" --manager claude --workers codex --escalate claude` hedefi yöneticiye planlatır, görevleri ekler ve yönetici modunda çalıştırır.
 
 Ayrıntılı rehber: [docs/manager-mode.md](docs/manager-mode.md).
@@ -269,6 +272,9 @@ In the agent center, under **Project settings → Manager mode**, choose a **man
 4. If the worker is not accepted within the **round limit** (default 3) or hits a limit or login problem, the task moves to the **escalation agent**, which gets its own rounds. If that fails too, only that task waits for your review.
 5. Once all tasks are accepted, the manager runs a **final check** on the combined diff against the goal: missing work becomes up to 3 follow-up tasks (at most 2 final rounds); otherwise it writes a short report (in the activity feed and the `agentmesh goal`/`run` output).
 6. When everything is accepted, the result is on the integration branch; applying it to your project (**Apply to my project**) stays with you, or happens automatically when Full Mode is on as well.
+
+- A result that conflicts with previously accepted work goes back to the worker. Once the worker resolves the conflict, the result is reviewed and accepted as usual. If it remains unresolved after two attempts, the task stays with you; the manager continues with the other tasks.
+- When the integration area is first created, uncommitted changes in the project make both a run and `agentmesh goal` stop with a clear error before anything starts. Commit your changes or save them with `git stash`.
 
 It also runs from one command: `agentmesh goal "Add a user settings page" --manager claude --workers codex --escalate claude` has the manager plan the goal, adds the tasks and runs them in manager mode.
 

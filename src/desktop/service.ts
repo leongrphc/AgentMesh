@@ -298,6 +298,7 @@ export class DesktopService {
     if (this.state().snapshot.contextConflicts.some((conflict) => conflict.status === "pending")) throw new Error("Önce Ortak context sekmesindeki çakışmaları çözün");
     this.healthAbort?.abort(); this.healthAbort = undefined;
     if (!this.demo) this.uncommitted = hasUncommittedChanges(this.config.repoPath);
+    this.requireIntegrationArea();
     this.abort = new AbortController();
     // Defer execution so busy is visible before the first synchronous domain event.
     this.running = Promise.resolve().then(() => this.engine!.run(this.config!.projectId,
@@ -405,6 +406,21 @@ export class DesktopService {
    * plan the goal read-only and adds the tasks (all or nothing). Workers, when given, take the tasks the
    * planner gave to anyone else. The caller then starts the run; the manager takes it from there.
    */
+  /**
+   * Every task starts from the integration branch's worktree, which can only be created from a clean repository.
+   * Creating it here (once) turns that failure into one clear error before anything runs, instead of every task failing.
+   */
+  private requireIntegrationArea(): void {
+    if (this.demo || !this.config) return;
+    try { new WorktreeManager().integration(this.config.repoPath); }
+    catch (error) {
+      if (/ana depo temiz olmalı/.test(String(error))) {
+        throw new Error("Projede commit edilmemiş değişiklikler var; AgentMesh ilk çalıştırmada entegrasyon alanını temiz depodan kurar. Değişiklikleri commit edin ya da saklayın (git stash), sonra yeniden başlatın.");
+      }
+      throw error;
+    }
+  }
+
   async planGoal(goal: string, options: { managerAgentId: string; workers?: string[]; escalateAgentId?: string; maxRounds?: number; dryRun?: boolean;
     /** Model for the planned tasks (e.g. when the worker's default model is not on the account). */
     model?: string }): Promise<TaskDraft[]> {
@@ -413,6 +429,8 @@ export class DesktopService {
     for (const id of [options.managerAgentId, ...(options.workers ?? []), ...(options.escalateAgentId ? [options.escalateAgentId] : [])]) {
       if (!agents.includes(id)) throw new Error(`Bu projede böyle bir ajan yok: ${id} (${agents.join(", ")})`);
     }
+    // Before any model is asked: a run that cannot start (dirty repository) should not cost a plan.
+    if (!options.dryRun) this.requireIntegrationArea();
     const drafts = await this.planTasks(goal, options.managerAgentId);
     if (!drafts.length) throw new Error("Yönetici bu hedef için görev çıkarmadı");
     const workers = options.workers?.length ? options.workers : undefined;
