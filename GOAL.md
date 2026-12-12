@@ -147,7 +147,15 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 75. Test: masaüstü CSS'inde kullanılan her `var(--x)` tanımlı (tokens/app/dialogs/base ya da satır içi style); harita renk hatasının tekrarını önler.
 - [x] 76. Masaüstü i18n: görev başlığı aksiyonları (Yeniden sıraya al, Çoğalt, Başka ajanla incelet, Değişiklikleri incele…) ve özellik paneli etiketleri (Durum, Ajan, Model, Dal, Bağımlılık, Bekleyenler, Kapsam, Kullanım).
 - [x] 77. Masaüstü i18n: bağımlılık haritası metinleri (başlık, yakınlaştırma, kapat, "Görevi seç ve incele", kök etiketi).
-- [ ] 78. Smoke: İngilizce UI'de görev ayrıntısı ekran görüntüsü (tercih geçici; kullanıcı verisi yok) + DOM'da Türkçe harf kalmadığı denetimi (görev başlıkları/kullanıcı metni hariç alanlar).
+- [x] 78. Smoke: İngilizce UI'de görev ayrıntısı ekran görüntüsü (tercih geçici; kullanıcı verisi yok) + DOM'da Türkçe harf kalmadığı denetimi (görev başlıkları/kullanıcı metni hariç alanlar).
+
+## Faz 2n backlog (2026-12-12 sabah)
+
+- [ ] 79. CHANGELOG: faz 2m (CSS değişkeni testi, görev ayrıntısı/harita i18n, İngilizce smoke).
+- [ ] 80. Masaüstü i18n: kenar çubuğu (gezinme öğeleri, Filtrele, Tümü/Aktif/İnceleme/Hata, grup başlıkları, "N bağımlılık bekliyor", Paralel, arama yer tutucusu). desktop-task-en.png'de Türkçe kaldı.
+- [ ] 81. Masaüstü i18n: görev başlığı alanı (durum çipi, Genel/Kod/Akış sekmeleri) ve bildirim şeridi metinleri ("N görev yeniden sıraya alındı" vb.).
+- [ ] 82. Smoke İngilizce denetimini kenar çubuğu ve görev başlığına genişlet (80–81 bitince).
+- [ ] 83. docs: desktop i18n rehberi (docs/architecture.md'ye kısa bölüm: anahtar adlandırma, `t()`, testler, smoke denetimi).
 
 ## Açık sorular
 
@@ -156,6 +164,9 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 08:06 — Faz 2n (79–83) eklendi.
+- 2026-12-12 08:06 — #78 smoke: tercihlerden dil en (izole smoke profili), görev ayrıntısı/özellikler/aksiyonlarda Türkçe harf yok denetimi (çekirdek etkinlik satırları ve ajan çıktısı hariç), dist/desktop-task-en.png denetlendi, sonra tr diline dönülüyor. Görüntüde kenar çubuğu, sekmeler, başlık çipi ve bildirim şeridi hâlâ Türkçe → #80–81. Faz 2m bitti.
 
 - 2026-12-12 08:03 — #77 bağımlılık haritası i18n (başlık, yakınlaştırma, kapat, boş, kök etiketleri, alt bilgi); 276/276, smoke yeşil.
 
@@ -288,7 +299,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T08:01:21+03:00
+Heartbeat: 2026-12-12T08:06:54+03:00
 
 ## Durum
 
