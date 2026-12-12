@@ -157,7 +157,15 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 82. Smoke İngilizce denetimini kenar çubuğu ve görev başlığına genişlet (80–81 bitince).
 - [x] 84. Masaüstü i18n: komut paleti komut etiketleri ve ipuçları (renderer.tsx palet listesi).
 - [x] 85. Çekirdek etkinlik metinleri (src/desktop/event-text.ts / orkestratör olay metinleri) UI diliyle: masaüstünde olay türünden yerelleştirilmiş metin; CLI'de --lang ile aynı. Riskliyse yalnız tasarım notu.
-- [ ] 83. docs: desktop i18n rehberi (docs/architecture.md'ye kısa bölüm: anahtar adlandırma, `t()`, testler, smoke denetimi).
+- [x] 83. docs: desktop i18n rehberi (docs/architecture.md'ye kısa bölüm: anahtar adlandırma, `t()`, testler, smoke denetimi).
+
+## Faz 2o backlog (2026-12-12 sabah)
+
+- [ ] 86. CHANGELOG: faz 2n (kenar çubuğu, başlık/şeritler, palet, olay satırları i18n; genişletilmiş İngilizce smoke; i18n belgesi).
+- [ ] 87. Masaüstü i18n: kalan dialoglar — görev formu, inceleme dialogu, ajan merkezi, proje ayarları, plan dialogu, depolama paneli; her biri ayrı commit olabilir. Smoke İngilizce denetimini açılan dialoglara genişlet.
+- [ ] 88. Masaüstü i18n: ajan çıktı satırları (describeOutputEntry: "Model turu başladı" vb.) için de `textEn`.
+- [ ] 89. `STATUS_LABEL` (desktop/status.ts) kalan kullanımlarını `t(locale, task.*)` ile değiştir; kullanılmıyorsa kaldır.
+- [ ] 90. README (tr/en): arayüz dili tercihi (masaüstü tercihleri, CLI --lang) tek paragraf.
 
 ## Açık sorular
 
@@ -166,6 +174,9 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 08:24 — Faz 2o (86–90) eklendi.
+- 2026-12-12 08:24 — #83 docs/architecture.md "Arayüz dili" bölümü (masaüstü sözlüğü, olay satırları textEn, CLI, testler, smoke). Faz 2n bitti.
 
 - 2026-12-12 08:24 — #85 alan olayı satırları UI diliyle: ana süreç Türkçe metnin yanında `textEn` üretiyor (journal metin tutmuyor, yalnız olay), etkinlik akışı ve son etkinlik dile göre seçiyor; süre s/min; ajan çıktı satırları (Model turu vb.) hâlâ Türkçe; CLI etkilenmedi; 278/278, smoke yeşil, görüntü denetlendi.
 
@@ -313,7 +324,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T08:24:11+03:00
+Heartbeat: 2026-12-12T08:24:28+03:00
 
 ## Durum
 
