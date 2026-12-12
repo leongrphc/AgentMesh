@@ -215,7 +215,11 @@ body.resizing, body.resizing * { cursor: row-resize !important; user-select: non
 .task-props .clip { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dep-list { list-style: none; display: grid; gap: 4px; width: 100%; }
 .dep-list li { display: flex; align-items: center; gap: 7px; min-width: 0; }
-.dep-list .stop { width: 11px; height: 11px; }
+.dep-list .stop { width: 11px; height: 11px; flex-shrink: 0; }
+.dep-link { display: flex; align-items: center; justify-content: flex-start; gap: 7px; min-width: 0; width: calc(100% + 8px);
+  height: auto; padding: 1px 4px; margin: 0 -4px; font: inherit; color: inherit; text-align: left; white-space: nowrap;
+  background: none; border: 0; border-radius: var(--r-sm); flex-shrink: 1; }
+button.dep-link:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
 .path-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .path-chips code { max-width: 100%; overflow-wrap: anywhere; padding: 1px 6px; font-size: var(--fs-xs); color: var(--text-2); background: var(--bg-hover); border-radius: var(--r-sm); }
 .usage-line { font: var(--fs-xs)/1.5 var(--mono); color: var(--text-2); font-variant-numeric: tabular-nums; }

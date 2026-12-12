@@ -69,8 +69,16 @@ function Handoff({ task, state, api, pending, act }: { task: TaskRecord; state: 
   </form>;
 }
 
+/** A related task in the property list: a button that selects it when navigation is available. */
+function DepLink({ dep, onSelectTask }: { dep: TaskRecord; onSelectTask?: (id: string) => void }) {
+  const body = <><span className={`stop ${dep.status}`} aria-hidden /><span className="clip">{dep.title}</span></>;
+  if (!onSelectTask) return <span className="dep-link" title={dep.title}>{body}</span>;
+  return <button type="button" className="dep-link" title={dep.title} data-task-id={dep.id}
+    aria-label={`Göreve git: ${dep.title} (${STATUS_LABEL[dep.status]})`} onClick={() => onSelectTask(dep.id)}>{body}</button>;
+}
+
 /** Right-hand property list, Linear style: one fact per row. */
-export function TaskProperties({ task, state, api, pending, act }: { task: TaskRecord; state: DesktopState; api: DesktopAPI; pending: boolean; act: Act }) {
+export function TaskProperties({ task, state, api, pending, act, onSelectTask }: { task: TaskRecord; state: DesktopState; api: DesktopAPI; pending: boolean; act: Act; onSelectTask?: (id: string) => void }) {
   const { tasks } = state.snapshot;
   const agent = state.agents.find((item) => item.id === task.agentId);
   const deps = task.dependsOn.map((id) => tasks.find((other) => other.id === id)).filter((item): item is TaskRecord => !!item);
@@ -83,9 +91,9 @@ export function TaskProperties({ task, state, api, pending, act }: { task: TaskR
       <dt>Model</dt><dd>{(task.model ?? agent?.model) ? <span className="clip" title={task.model ?? agent?.model}>{task.model ?? agent?.model}</span> : <span className="muted">Sağlayıcı varsayılanı</span>}</dd>
       {task.worktree && <><dt>Dal</dt><dd><code className="branch clip" title={`${task.worktree.branch}\n${task.worktree.path}`}>{task.worktree.branch}</code></dd></>}
       <dt>Bağımlılık</dt><dd>{deps.length ? <ul className="dep-list">{deps.map((dep) => <li key={dep.id} style={taskLaneStyle(state, dep.id)}>
-        <span className={`stop ${dep.status}`} aria-hidden /><span className="clip" title={dep.title}>{dep.title}</span></li>)}</ul> : <span className="muted">Bağımsız</span>}</dd>
+        <DepLink dep={dep} onSelectTask={onSelectTask} /></li>)}</ul> : <span className="muted">Bağımsız</span>}</dd>
       {!!dependents.length && <><dt>Bekleyenler</dt><dd><ul className="dep-list">{dependents.map((dep) => <li key={dep.id}>
-        <span className={`stop ${dep.status}`} aria-hidden /><span className="clip" title={dep.title}>{dep.title}</span></li>)}</ul></dd></>}
+        <DepLink dep={dep} onSelectTask={onSelectTask} /></li>)}</ul></dd></>}
       <dt>Kapsam</dt><dd><div className="path-chips">{task.allowedPaths.map((path) => <code key={path} title={path}>{path}</code>)}</div></dd>
       {task.usage && <><dt>Kullanım</dt><dd className="usage-line" title="Bu görevin tüm çalıştırmalarının toplamı">
         {formatDuration(task.usage.durationMs)}
