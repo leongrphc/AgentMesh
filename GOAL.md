@@ -168,6 +168,20 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 89. `STATUS_LABEL` (desktop/status.ts) kalan kullanımlarını `t(locale, task.*)` ile değiştir; kullanılmıyorsa kaldır.
 - [ ] 90. README (tr/en): arayüz dili tercihi (masaüstü tercihleri, CLI --lang) tek paragraf.
 
+## Faz 3 backlog — yönetici modu ve otonomi (2026-12-12 gündüz, kullanıcı 15:50'ye kadar onayladı)
+
+Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur sınırı 3 → yedek ajan → kullanıcı; projeye uygulama kullanıcıda (Full Mode açıksa otomatik). PR #1'e push serbest (kullanıcı onayladı).
+
+- [ ] 91. Bütçe: yönetici incelemelerinin süresi/token/maliyeti kayda girsin (şu an bütçe korumasına sayılmıyor); görev kullanımına "yönetici" olarak eklensin + test.
+- [ ] 92. `agentmesh goal "<hedef>" --manager <ajan> [--workers a,b] [--escalate x]`: yönetici planlar, görevleri ekler, yönetici moduyla çalıştırır, sonunda özet; tamamen otonom tek komut + test (sahte ajan).
+- [ ] 93. Masaüstü: "Hedefi planlat" dialogunda yönetici modu açıkken "Planı kabul et ve yöneticiye bırak" tek adım; plan dialogu yönetici ajanı planlayıcı olarak önersin.
+- [ ] 94. Yönetici final kontrolü: tüm görevler kabul edilince yönetici bütün diff'e bakar; eksik varsa en fazla N ek görev açar (ayar), yoksa "bitti" raporu (Markdown) yazar; test.
+- [ ] 95. `task edit --model/--agent` başarısız/iptal görevde de çalışsın (çalışmayan görev); deneme sırasında eksikti + test.
+- [ ] 96. Bildirimler UI diline uysun (inceleme bulgusu 5); yönetici olayları için bildirim ("yönetici karar veremedi", "iş bitti").
+- [ ] 97. #88 ajan çıktı satırları textEn; #90 README dil paragrafı.
+- [ ] 98. Görev ayrıntısında yönetici geçmişi: her tur için karar + geri bildirim listesi (şu an yalnız son karar); CLI `task show`'da da.
+- [ ] 99. CHANGELOG + docs faz 3.
+
 ## Açık sorular
 
 - (yok) — `agentmesh watch` kullanıcı onayıyla 2026-12-12 yapıldı.
@@ -176,9 +190,11 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
 
+- 2026-12-12 11:05 — Faz 3 açıldı (91–99). Önceki: yönetici modu, gerçek ajan denemesi (Codex çalışan, Claude yönetici; 2 görev, 0 müdahale, 16/16 test), denemeden çıkan 4 düzeltme. Kullanıcı saat 15:50 sonuna kadar kesintisiz geliştirme istedi.
+
 - 2026-12-12 09:38 — Kullanıcı onayıyla `agentmesh watch` (madde 15): SqliteJournal.openReadOnly (kilitsiz, yazma hata), Orchestrator replayOnly (kurtarma yok, emit hata), watch komutu (--interval/--once/--json), completion, docs, CHANGELOG; 6 yeni test.
 
-- 2026-12-12 09:09 — Kullanıcı isteğiyle hedef kapatıldı (STATUS: DONE). #88 ve #90 açık kaldı; sonraki adımlar kullanıcının onayına bırakıldı.
+- 2026-12-12 09:09 — Kullanıcı isteğiyle hedef kapatıldı (STATUS: IN_PROGRESS). #88 ve #90 açık kaldı; sonraki adımlar kullanıcının onayına bırakıldı.
 
 - 2026-12-12 09:00 — #87 bitti: editör + terminal i18n; İngilizce smoke 9 dialog + kod görünümünü denetliyor; masaüstünde Türkçe kalan yalnız şablonların Türkçe varsayılan verisi. 278/278, smoke yeşil. Oturum bağlam için burada temiz kapatıldı; sonraki çalıştırma #88'den sürer.
 
@@ -349,8 +365,8 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T09:09:25+03:00
+Heartbeat: 2026-12-12T11:05:40+03:00
 
 ## Durum
 
-STATUS: DONE
+STATUS: IN_PROGRESS
