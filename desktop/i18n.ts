@@ -554,6 +554,11 @@ const EN: Record<I18nKey, string> = {
 
 export const DICTIONARY: Record<LocalePreference, Record<I18nKey, string>> = { tr: TR, en: EN };
 
+/** An activity line in the UI language: domain events carry an English twin, agent output does not. */
+export function activityText(event: { text: string; textEn?: string }, locale: LocalePreference): string {
+  return locale === "en" && event.textEn ? event.textEn : event.text;
+}
+
 export function t(locale: LocalePreference, key: I18nKey): string {
   return DICTIONARY[locale]?.[key] ?? TR[key];
 }

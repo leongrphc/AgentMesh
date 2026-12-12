@@ -170,13 +170,13 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
     };
     (await wait(() => [...document.querySelectorAll('.task-row')].find(e => e.textContent.includes('Smoke bekleyen')), 'görev satırı')).click();
     await wait(() => document.querySelector('.task-detail [data-testid=waiting-on]')?.textContent.includes('Waiting to start'), 'İngilizce bekleme notu');
-    // Core activity lines (.mini-feed) and agent error output are not UI text; task titles are user text without Turkish letters here.
+    // Agent error output and instructions are not UI text; task titles are user text without Turkish letters here.
     // A notice raised before the switch keeps the language it was written in: dismiss it first.
     document.querySelector('.banners .banner.ok .icon-button')?.click();
     await wait(() => !document.querySelector('.banners .banner.ok'), 'bildirim kapandı');
     const parts = [...document.querySelectorAll('.sidebar, .toolbar, .task-view-head, .banners, .task-detail, .task-props')].map(node => {
       const copy = node.cloneNode(true);
-      copy.querySelectorAll('.mini-feed, .task-error, .block-body').forEach(child => child.remove());
+      copy.querySelectorAll('.task-error, .block-body').forEach(child => child.remove());
       return copy.textContent + ' ' + [...copy.querySelectorAll('[aria-label],[title]')].map(e => (e.getAttribute('aria-label') ?? '') + ' ' + (e.getAttribute('title') ?? '')).join(' ');
     }).join(' ');
     await new Promise(resolve => { const timer = setTimeout(resolve, 500); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(); })); });

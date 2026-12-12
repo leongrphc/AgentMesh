@@ -5,7 +5,7 @@ import { taskLaneStyle } from "./lanes.js";
 import { SafeMarkdown } from "./markdown.js";
 import { Messages } from "./messages.js";
 import type { LocalePreference } from "./preferences.js";
-import { t } from "./i18n.js";
+import { activityText, t } from "./i18n.js";
 
 type Tab = "events" | "context" | "messages";
 
@@ -45,7 +45,7 @@ export function Activity({ state, api, taskId, tab, onTab, locale = "tr" }: {
             {event.tool && <span className={`ev-badge kind-${event.kind ?? "event"}`}>{event.tool}</span>}
           </span>
           <div className="event-msg">
-            <p><SafeMarkdown text={event.text} /></p>
+            <p><SafeMarkdown text={activityText(event, locale)} /></p>
             {event.detail && <details className="ev-detail">
               <summary>{locale === "en" ? "Details" : "Ayrıntı"}</summary>
               <pre>{event.detail}</pre>

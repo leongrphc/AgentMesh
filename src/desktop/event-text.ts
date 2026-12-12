@@ -4,13 +4,15 @@ export type ActivityKind = "event" | "tool" | "command" | "file" | "text" | "err
 
 export interface StructuredActivity {
   text: string;
+  /** English line for domain events; agent output has none and shows `text` in both languages. */
+  textEn?: string;
   kind?: ActivityKind;
   tool?: string;
   target?: string;
   detail?: string;
 }
 
-const DOMAIN_LABELS: Partial<Record<DomainEvent["type"], string>> = {
+export const DOMAIN_LABELS: Partial<Record<DomainEvent["type"], string>> = {
   "project.created": "Proje oluşturuldu",
   "project.agents.configured": "Ajan ayarları kaydedildi",
   "project.parallelism.updated": "Paralel ajan sayısı değişti",
@@ -45,20 +47,61 @@ const DOMAIN_LABELS: Partial<Record<DomainEvent["type"], string>> = {
   "message.delivery": "Mesaj teslim edildi",
 };
 
-export function describeEvent(event: DomainEvent): string {
+/** English twins of DOMAIN_LABELS, for the desktop UI in English (the journal keeps no text, only events). */
+export const DOMAIN_LABELS_EN: Partial<Record<DomainEvent["type"], string>> = {
+  "project.created": "Project created",
+  "project.agents.configured": "Agent settings saved",
+  "project.parallelism.updated": "Parallel agent count changed",
+  "project.settings.updated": "Project settings updated",
+  "task.created": "Task added",
+  "task.updated": "Task updated",
+  "task.deleted": "Task deleted",
+  "task.worktree.prepared": "Separate workspace (worktree) prepared",
+  "task.worktree.removed": "Workspace of the finished task cleaned up",
+  "task.started": "Agent started working",
+  "task.context.prepared": "Shared context package prepared",
+  "task.session.saved": "Agent session saved",
+  "task.review.requested": "Changes are waiting for your review",
+  "task.review.approved": "Changes approved and merged",
+  "task.cross_review.recorded": "Cross-agent review finished",
+  "task.merge.conflicted": "The merge ran into a conflict",
+  "task.merge.prepared": "Conflict resolution prepared",
+  "task.completed": "Task completed",
+  "task.failed": "Task failed",
+  "task.blocked": "Task blocked",
+  "task.cancelled": "Task cancelled",
+  "task.interrupted": "Task interrupted",
+  "task.retried": "Task requeued",
+  "task.reassigned": "Task handed to another agent",
+  "task.changes.requested": "Changes requested in review; the task went back to the agent",
+  "permission.requested": "The agent asks for permission",
+  "permission.resolved": "Permission decided",
+  "context.updated": "Shared context updated",
+  "context.conflict.created": "Shared context has a conflict",
+  "context.conflict.resolved": "Context conflict resolved",
+  "message.sent": "Agent message sent",
+  "message.delivery": "Message delivered",
+};
+
+export type EventLocale = "tr" | "en";
+
+export function describeEvent(event: DomainEvent, locale: EventLocale = "tr"): string {
+  const en = locale === "en";
   if (event.type === "task.usage.recorded") {
     const cost = event.usage?.costUsd !== undefined ? ` · ${formatCost(event.usage.costUsd)}` : "";
-    const tokens = event.usage?.inputTokens || event.usage?.outputTokens ? ` · ${formatTokens((event.usage.inputTokens ?? 0) + (event.usage.outputTokens ?? 0))} token` : "";
-    return `Ajan çalışması bitti: ${formatDuration(event.durationMs)}${cost}${tokens}`;
+    const tokens = event.usage?.inputTokens || event.usage?.outputTokens ? ` · ${formatTokens((event.usage.inputTokens ?? 0) + (event.usage.outputTokens ?? 0))} ${en ? "tokens" : "token"}` : "";
+    return `${en ? "Agent run finished" : "Ajan çalışması bitti"}: ${formatDuration(event.durationMs, locale)}${cost}${tokens}`;
   }
-  if (event.type === "task.reassigned") return `Görev ${event.previousAgentId} ajanından ${event.agentId} ajanına devredildi`;
+  if (event.type === "task.reassigned") return en
+    ? `Task handed from ${event.previousAgentId} to ${event.agentId}`
+    : `Görev ${event.previousAgentId} ajanından ${event.agentId} ajanına devredildi`;
   if (event.type === "permission.resolved") {
-    const verb = event.decision === "allow_once" ? "İzin verildi" : "İzin reddedildi";
-    const src = event.source === "rule" ? "kural" : event.source === "full_mode" ? "Full Mode" : event.source === "user" ? "kullanıcı" : event.source;
+    const verb = event.decision === "allow_once" ? (en ? "Allowed" : "İzin verildi") : (en ? "Denied" : "İzin reddedildi");
+    const src = event.source === "rule" ? (en ? "rule" : "kural") : event.source === "full_mode" ? "Full Mode" : event.source === "user" ? (en ? "user" : "kullanıcı") : event.source;
     const reason = event.reason ? `: ${clip(event.reason, 200)}` : "";
     return `${verb} (${src})${reason}`;
   }
-  const label = DOMAIN_LABELS[event.type] ?? event.type;
+  const label = (en ? DOMAIN_LABELS_EN : DOMAIN_LABELS)[event.type] ?? event.type;
   const error = "error" in event && typeof event.error === "string" ? event.error : undefined;
   return error ? `${label}: ${clip(error, 300)}` : label;
 }
@@ -68,9 +111,10 @@ export function eventTaskId(event: DomainEvent): string | undefined {
   return event.type === "task.created" || event.type === "task.updated" ? event.task.id : undefined;
 }
 
-export function formatDuration(ms: number): string {
+export function formatDuration(ms: number, locale: EventLocale = "tr"): string {
   const seconds = Math.round(ms / 1000);
-  return seconds < 60 ? `${seconds} sn` : `${Math.floor(seconds / 60)} dk ${seconds % 60} sn`;
+  const [s, m] = locale === "en" ? ["s", "min"] : ["sn", "dk"];
+  return seconds < 60 ? `${seconds} ${s}` : `${Math.floor(seconds / 60)} ${m} ${seconds % 60} ${s}`;
 }
 
 export function formatCost(usd: number): string {
@@ -104,6 +148,10 @@ function parseLine(text: string): Record<string, unknown> | undefined {
  * (MCP startup, hooks, streaming deltas, account notices) that only clutters the activity feed.
  */
 export function describeEventEntry(event: DomainEvent): StructuredActivity {
+  return { ...describeEventParts(event), textEn: describeEvent(event, "en") };
+}
+
+function describeEventParts(event: DomainEvent): StructuredActivity {
   const text = describeEvent(event);
   if (event.type === "task.failed") {
     return { text, kind: "error", tool: "ERR", ...(event.error.length > 140 ? { detail: event.error.slice(0, 1200) } : {}) };

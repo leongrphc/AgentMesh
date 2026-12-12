@@ -3,7 +3,7 @@ import type { TaskRecord } from "../src/core/contracts.js";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
 import { classifyProviderError, providerName } from "../src/core/provider-errors.js";
 import { blockingRoots, waitingOn } from "../src/core/task-deps.js";
-import { t } from "./i18n.js";
+import { activityText, t } from "./i18n.js";
 import type { LocalePreference } from "./preferences.js";
 import { formatCost, formatDuration, formatTokens } from "../src/desktop/event-text.js";
 import { ContextPackages } from "./context-packages.js";
@@ -84,7 +84,7 @@ export function TaskProperties({ task, state, api, pending, act, onSelectTask, l
         <DepLink dep={dep} onSelectTask={onSelectTask} locale={locale} /></li>)}</ul></dd></>}
       <dt>{t(locale, "props.scope")}</dt><dd><div className="path-chips">{task.allowedPaths.map((path) => <code key={path} title={path}>{path}</code>)}</div></dd>
       {task.usage && <><dt>{t(locale, "props.usage")}</dt><dd className="usage-line" title={t(locale, "props.usageTitle")}>
-        {formatDuration(task.usage.durationMs)}
+        {formatDuration(task.usage.durationMs, locale)}
         {task.usage.costUsd !== undefined && <> · {formatCost(task.usage.costUsd)}</>}
         {(task.usage.inputTokens || task.usage.outputTokens) ? <> · {formatTokens((task.usage.inputTokens ?? 0) + (task.usage.outputTokens ?? 0))} {t(locale, "props.tokens")}</> : null}
         {task.usage.runs > 1 && <> · {t(locale, "props.runs").replace("{n}", String(task.usage.runs))}</>}
@@ -162,7 +162,7 @@ export function TaskDetail({ task, state, api, onOpenAgents, onSelectTask, local
       <h4>{t(locale, "detail.recent")}</h4>
       <ol className="mini-feed">{recent.map((event, index) => <li key={`${event.at}-${index}`}>
         <time>{new Date(event.at).toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit" })}</time>
-        <span>{event.text.split("\n")[0]}</span>
+        <span>{activityText(event, locale).split("\n")[0]}</span>
       </li>)}</ol>
     </article>}
 

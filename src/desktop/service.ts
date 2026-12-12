@@ -924,6 +924,7 @@ function sanitizeActivity(at: string, taskId: string | undefined, entry: Structu
     at,
     ...(taskId ? { taskId } : {}),
     text: safeLog(entry.text),
+    ...(entry.textEn ? { textEn: safeLog(entry.textEn) } : {}),
     ...(entry.kind ? { kind: entry.kind } : {}),
     ...(entry.tool ? { tool: entry.tool } : {}),
     ...(entry.target ? { target: safeLog(entry.target) } : {}),
