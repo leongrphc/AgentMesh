@@ -130,3 +130,45 @@ test("any worker failure goes to the escalation agent once, and its blocked depe
     assert.ok(notes(f.service).some((text) => /worker görevi bitiremedi \(model\); görev senior/.test(text)));
   } finally { await f.cleanup(); }
 });
+
+test("goal: the manager plans, workers build, the manager accepts — from one call, no user", async () => {
+  const root = mkdtempSync(join(tmpdir(), "mesh-goal-"));
+  const repo = join(root, "repo");
+  const git = (...args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
+  execFileSync("git", ["init", "-b", "main", repo]);
+  git("config", "user.name", "Test"); git("config", "user.email", "test@example.invalid");
+  writeFileSync(join(repo, "initial.txt"), "initial\n"); git("add", "."); git("commit", "-m", "initial");
+  const agents: AgentConfig[] = [{ id: "codex", provider: "codex" }, { id: "claude", provider: "claude" }];
+  const calls: string[] = [];
+  const service = new DesktopService(join(root, "data"), {
+    adapters: (agent) => ({ id: agent.id, provider: "test", connection: "cli", async execute(input) {
+      calls.push(`${agent.id}:${input.task.id}`);
+      writeFileSync(join(input.workspaceRoot, `${input.task.id}.txt`), "done\n");
+      return { summary: `built ${input.task.id}` };
+    } }),
+    conversation: async (agent, prompt) => {
+      calls.push(`${agent.id}:${prompt.includes("lead engineer") ? "review" : "plan"}`);
+      return prompt.includes("lead engineer") ? '{"decision": "approve"}'
+        : JSON.stringify({ tasks: [
+          { id: "api", title: "API", instruction: "Build the API", agentId: "claude", allowedPaths: ["api.txt"] },
+          { id: "ui", title: "UI", instruction: "Build the UI", agentId: "claude", dependsOn: ["api"], allowedPaths: ["ui.txt"] },
+        ] });
+    },
+  });
+  try {
+    const config = join(root, "config.json");
+    writeFileSync(config, JSON.stringify({ projectId: "p", repoPath: repo, agents, tasks: [] }));
+    service.openConfig(config);
+    await assert.rejects(service.planGoal("Ship it", { managerAgentId: "nobody" }), /nobody/);
+    const dry = await service.planGoal("Ship it", { managerAgentId: "claude", workers: ["codex"], dryRun: true });
+    assert.deepEqual(dry.map((draft) => [draft.id, draft.agentId]), [["api", "codex"], ["ui", "codex"]]);
+    assert.equal(service.state().snapshot.tasks.length, 0, "a dry run adds nothing");
+
+    const drafts = await service.planGoal("Ship it", { managerAgentId: "claude", workers: ["codex"] });
+    assert.equal(drafts.length, 2);
+    assert.equal(service.state().snapshot.project.settings?.managerAgentId, "claude");
+    service.start();
+    await until(service, () => service.state().snapshot.tasks.every((task) => task.status === "completed"), "goal done");
+    assert.deepEqual(calls, ["claude:plan", "claude:plan", "codex:api", "claude:review", "codex:ui", "claude:review"]);
+  } finally { await service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+});

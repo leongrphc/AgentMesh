@@ -107,7 +107,11 @@ export class DesktopService {
   /**
    * `adapters` replaces how agents are built (tests run real worktrees with scripted workers, no provider).
    */
-  constructor(private readonly dataRoot: string, private readonly options: { adapters?: (agent: AgentConfig) => AgentAdapter } = {}) {}
+  constructor(private readonly dataRoot: string, private readonly options: {
+    adapters?: (agent: AgentConfig) => AgentAdapter;
+    /** Read-only conversations (planning, manager reviews) in tests, instead of the provider. */
+    conversation?: (agent: AgentConfig, prompt: string) => Promise<string>;
+  } = {}) {}
 
   subscribe(listener: (state: DesktopState) => void) {
     this.listeners.add(listener);
@@ -362,13 +366,11 @@ export class DesktopService {
     }
     const agent = this.config.agents.find((item) => item.id === agentId);
     if (!agent) throw new Error(`Bu projede böyle bir ajan yok: ${agentId}`);
-    const adapter = agent.provider === "codex"
-      ? new CodexAppServerAdapter(agent.id, { model: agent.model, codexHome: agent.codexHome, conversationOnly: true })
-      : agent.provider === "copilot"
-        ? new CopilotSdkAdapter(agent.id, { model: agent.model, conversationOnly: true, readOnlyTools: true })
-      : agent.provider === "claude" || agent.provider === "antigravity"
-        ? new HeadlessCliAdapter(agent.id, agent.provider, { model: agent.model, conversationOnly: true, readOnlyTools: true })
-        : undefined;
+    if (this.options.conversation) {
+      const prompt = buildPlanPrompt(text, this.config.agents, projectOverview(this.config.repoPath), snapshot.tasks);
+      return parsePlan(await this.options.conversation(agent, prompt), this.config.agents, snapshot.tasks);
+    }
+    const adapter = conversationAdapter(agent);
     if (!adapter) throw new Error("Planlama şimdilik Claude, Codex, Copilot ve Antigravity ajanlarıyla yapılabilir.");
     const abort = new AbortController();
     this.planAbort = abort;
@@ -386,6 +388,36 @@ export class DesktopService {
   }
 
   cancelPlan(): void { this.planAbort?.abort(); }
+
+  /**
+   * Autonomous start (`agentmesh goal`): turns manager mode on with the given agents, lets the manager
+   * plan the goal read-only and adds the tasks (all or nothing). Workers, when given, take the tasks the
+   * planner gave to anyone else. The caller then starts the run; the manager takes it from there.
+   */
+  async planGoal(goal: string, options: { managerAgentId: string; workers?: string[]; escalateAgentId?: string; maxRounds?: number; dryRun?: boolean }): Promise<TaskDraft[]> {
+    if (!this.config || !this.engine) throw new Error("Önce proje açın");
+    const agents = this.config.agents.map((agent) => agent.id);
+    for (const id of [options.managerAgentId, ...(options.workers ?? []), ...(options.escalateAgentId ? [options.escalateAgentId] : [])]) {
+      if (!agents.includes(id)) throw new Error(`Bu projede böyle bir ajan yok: ${id} (${agents.join(", ")})`);
+    }
+    const drafts = await this.planTasks(goal, options.managerAgentId);
+    if (!drafts.length) throw new Error("Yönetici bu hedef için görev çıkarmadı");
+    const workers = options.workers?.length ? options.workers : undefined;
+    let next = 0;
+    for (const draft of drafts) if (workers && !workers.includes(draft.agentId)) draft.agentId = workers[next++ % workers.length]!;
+    if (options.dryRun) return drafts;
+    const current = this.state().snapshot.project.settings ?? {};
+    this.updateSettings({ ...current, managerAgentId: options.managerAgentId,
+      ...(options.escalateAgentId ? { managerEscalateAgentId: options.escalateAgentId } : {}),
+      ...(options.maxRounds ? { managerMaxRounds: options.maxRounds } : {}) });
+    const created: string[] = [];
+    try { for (const draft of drafts) { this.createTask(draft); created.push(draft.id); } }
+    catch (error) {
+      for (const id of created.reverse()) { try { this.deleteTask(id); } catch { /* best effort */ } }
+      throw error;
+    }
+    return drafts;
+  }
 
   updateSettings(settings: import("../core/contracts.js").ProjectSettings): void {
     if (!this.config || !this.engine) throw new Error("Önce proje açın");
@@ -760,6 +792,11 @@ export class DesktopService {
   /** The manager's raw answer: the injected judge, a stub in the demo, otherwise the agent read-only. */
   private async askManager(managerId: string, prompt: string, task: { id: string; title: string }): Promise<{ text: string; usage?: AgentUsage }> {
     if (this.managerJudge) return { text: await this.managerJudge(prompt, task) };
+    if (this.options.conversation) {
+      const agent = this.config!.agents.find((item) => item.id === managerId);
+      if (!agent) throw new Error(`Yönetici ajan bu projede yok: ${managerId}`);
+      return { text: await this.options.conversation(agent, prompt) };
+    }
     if (this.demo) return { text: '{"decision": "approve", "feedback": ""}' };
     const agent = this.config!.agents.find((item) => item.id === managerId);
     if (!agent) throw new Error(`Yönetici ajan bu projede yok: ${managerId}`);

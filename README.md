@@ -111,6 +111,8 @@ Ajanlar Merkezi → **Proje ayarları → Yönetici modu** bölümünden bir **y
 4. Çalışan **tur sınırında** (varsayılan 3) kabul alamazsa ya da limit/giriş sorununa takılırsa görev **yedek ajana** geçer. Yedek ajanın da kendi tur hakkı vardır. O da alamazsa yalnız o görev incelemenizde bekler.
 5. Her şey kabul edilince sonuç entegrasyon dalındadır; projenize uygulamak (**Projeme uygula**) size kalır. Full Mode da açıksa bu adım da otomatik olur.
 
+Tek komutla da başlatılabilir: `agentmesh goal "Kullanıcı ayarları sayfası ekle" --manager claude --workers codex --escalate claude` hedefi yöneticiye planlatır, görevleri ekler ve yönetici modunda çalıştırır.
+
 Yönetici modunda araç izinleri Full Mode'daki gibi otomatik verilir. Yönetici salt okunur çalışır, dosya değiştirmez. Yöneticiyi ve yedek ajanı işe göre siz seçersiniz; daha güçlü bir modeli yönetici yapmanız önerilir.
 
 ### Nasıl çalışır?
@@ -257,6 +259,8 @@ In the agent center, under **Project settings → Manager mode**, choose a **man
 3. When AgentMesh's own test run fails or files outside the scope changed, the task goes back without asking the manager.
 4. If the worker is not accepted within the **round limit** (default 3) or hits a limit or login problem, the task moves to the **escalation agent**, which gets its own rounds. If that fails too, only that task waits for your review.
 5. When everything is accepted, the result is on the integration branch; applying it to your project (**Apply to my project**) stays with you, or happens automatically when Full Mode is on as well.
+
+It also runs from one command: `agentmesh goal "Add a user settings page" --manager claude --workers codex --escalate claude` has the manager plan the goal, adds the tasks and runs them in manager mode.
 
 In manager mode tool permissions are allowed as in Full Mode. The manager works read-only and changes no files. You choose the manager and the escalation agent for the job; a stronger model as manager is recommended.
 

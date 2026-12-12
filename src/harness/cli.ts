@@ -63,7 +63,8 @@ interface Options {
 }
 
 const VALUE_FLAGS = new Set(["-C", "--dir", "--data", "--agent", "-a", "--after", "--paths", "--id", "-m", "--message", "--model",
-  "-n", "--parallel", "--task", "--reviewer", "--timeout", "--lang", "--title", "--file", "--output", "--status", "--interval"]);
+  "-n", "--parallel", "--task", "--reviewer", "--timeout", "--lang", "--title", "--file", "--output", "--status", "--interval",
+  "--manager", "--workers", "--escalate", "--rounds"]);
 const ALIASES: Record<string, string> = { "-o": "--output", "-C": "--dir", "-a": "--agent", "-m": "--message", "-n": "--limit", "-y": "--yes", "-h": "--help", "-v": "--version", "-f": "--follow" };
 
 export function parseArgs(argv: readonly string[]): Options {
@@ -447,6 +448,42 @@ const COMMANDS: Record<string, Handler> = {
       ctx.out(c.dim(indent(truncate(draft.instruction.replace(/\s+/g, " "), 160), "      ")));
     }
     ctx.out(create ? `\n${c.green("✓")} ${T.tasksAdded} ${c.dim("agentmesh run")}` : `\n  ${c.dim(T.addWithYes)}`);
+  },
+
+  /**
+   * Autonomous run: the manager plans the goal, workers build, the manager reviews and sends work back
+   * until it is right. The user gives the goal and, at most, applies the result.
+   */
+  async goal(ctx) {
+    const goal = ctx.options.positional.join(" ").trim();
+    if (!goal) throw new UsageError(T.goalRequired);
+    const state = open(ctx);
+    const settings = state.snapshot.project.settings;
+    const agents = state.agents.map((agent) => agent.id);
+    const manager = str(ctx.options, "--manager") ?? settings?.managerAgentId;
+    if (!manager) throw new UsageError(T.goalNeedsManager(agents.join(", ")));
+    const rounds = str(ctx.options, "--rounds");
+    const maxRounds = rounds === undefined ? undefined : Number(rounds);
+    if (maxRounds !== undefined && (!Number.isInteger(maxRounds) || maxRounds < 1 || maxRounds > 10)) throw new UsageError(T.roundsRange);
+    const workers = list(str(ctx.options, "--workers"));
+    const escalate = str(ctx.options, "--escalate");
+    for (const id of [manager, ...workers, ...(escalate ? [escalate] : [])]) {
+      if (!agents.includes(id)) throw new UsageError(T.agentNotFound(id, agents.join(", ")));
+    }
+    const dryRun = has(ctx.options, "--dry-run");
+    if (!ctx.json) ctx.err(c.dim(T.planning(manager)));
+    const drafts = await ctx.service!.planGoal(goal, { managerAgentId: manager, workers, escalateAgentId: escalate, maxRounds, dryRun });
+    if (ctx.json && dryRun) return emit(ctx, { created: false, manager, tasks: drafts });
+    if (!ctx.json) {
+      ctx.out(`${c.bold(T.plan)} ${c.dim(T.nTasks(drafts.length))}  ${c.dim(T.goalManager(manager))}`);
+      for (const draft of drafts) ctx.out(`  ${c.accent("•")} ${c.bold(draft.id)}  ${truncate(draft.title, 60)} ${c.dim(`· ${draft.agentId}${draft.dependsOn.length ? ` · ← ${draft.dependsOn.join(", ")}` : ""}`)}`);
+    }
+    if (dryRun) { ctx.out(`\n  ${c.dim(T.goalDryRun)}`); return; }
+    // Hand over to run: it waits for the manager's passes and prints the result. Reopen so it owns the project.
+    await ctx.service!.close();
+    ctx.service = undefined;
+    ctx.options.flags.set("--yes", true);
+    return COMMANDS.run!(ctx);
   },
 
   async run(ctx) {
