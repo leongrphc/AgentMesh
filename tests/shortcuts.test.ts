@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchShortcut, SHORTCUTS, shortcutKeys } from "../desktop/shortcuts.js";
+import { matchShortcut, SHORTCUTS, shortcutKeys, stepIndex } from "../desktop/shortcuts.js";
 
 const key = (k: string, mods: Partial<{ ctrl: boolean; meta: boolean; shift: boolean; alt: boolean }> = {}) =>
   ({ key: k, ctrlKey: !!mods.ctrl, metaKey: !!mods.meta, shiftKey: !!mods.shift, altKey: !!mods.alt });
@@ -28,4 +28,18 @@ test("every shortcut has keys and a label; mac shows ⌘", () => {
   assert.deepEqual(shortcutKeys("search", false), ["Ctrl", "Shift", "F"]);
   assert.deepEqual(shortcutKeys("search", true), ["⌘", "⇧", "F"]);
   assert.equal(new Set(SHORTCUTS.map((item) => item.keys.join("+"))).size, SHORTCUTS.length, "no two shortcuts share keys");
+});
+
+test("task list arrows step without wrapping; Home/End jump; other keys do nothing", () => {
+  assert.equal(stepIndex(3, 0, "ArrowDown"), 1);
+  assert.equal(stepIndex(3, 2, "ArrowDown"), undefined, "stays on the last row");
+  assert.equal(stepIndex(3, 1, "ArrowUp"), 0);
+  assert.equal(stepIndex(3, 0, "ArrowUp"), undefined, "stays on the first row");
+  assert.equal(stepIndex(3, -1, "ArrowDown"), 0, "from outside the rows down goes to the first");
+  assert.equal(stepIndex(3, -1, "ArrowUp"), 2, "and up to the last");
+  assert.equal(stepIndex(3, 1, "Home"), 0);
+  assert.equal(stepIndex(3, 1, "End"), 2);
+  assert.equal(stepIndex(3, 2, "End"), undefined);
+  assert.equal(stepIndex(0, -1, "ArrowDown"), undefined);
+  assert.equal(stepIndex(3, 1, "Enter"), undefined);
 });

@@ -375,6 +375,23 @@ async function createWindow() {
       writeFileSync(join(root, "desktop-shortcuts.png"), (await window.capturePage()).toPNG());
       await window.webContents.executeJavaScript(`(() => { document.querySelector('dialog.shortcut-dialog [aria-label="Kapat"]').click(); })()`);
       await window.webContents.executeJavaScript(`(async () => {
+        const rows = () => [...document.querySelectorAll('.task-list .task-row')];
+        const selectedIndex = () => rows().findIndex(row => row.classList.contains('selected'));
+        const press = async (key) => {
+          document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        };
+        const start = selectedIndex();
+        if (start < 0 || rows().length < 2) throw new Error('Klavye gezinmesi için seçili görev yok');
+        rows()[start].focus();
+        const [go, back] = start < rows().length - 1 ? ['ArrowDown', 'ArrowUp'] : ['ArrowUp', 'ArrowDown'];
+        await press(go);
+        const moved = selectedIndex();
+        if (moved === start || document.activeElement !== rows()[moved]) throw new Error('Ok tuşu görev seçimini taşımadı');
+        await press(back);
+        if (selectedIndex() !== start) throw new Error('Ok tuşu ile geri dönülemedi');
+      })()`);
+      await window.webContents.executeJavaScript(`(async () => {
         document.querySelector('[data-testid="view-code"]').click();
         await new Promise(resolve => { const timer = setTimeout(resolve, 400); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(); })); });
       })()`);
@@ -465,7 +482,7 @@ async function createWindow() {
       }
       await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Ajan merkezini kapat"]').click()`);
       await mergeSmoke(window, service);
-      console.log("Desktop smoke başarılı: sandbox, preload, Monaco, gerçek PTY ve demo görevleri doğrulandı");
+      console.log("Desktop smoke başarılı: sandbox, preload, Monaco, gerçek PTY, demo görevleri ve görev listesi klavye gezinmesi doğrulandı");
       app.quit();
     } catch (error) {
       console.error(error);

@@ -6,6 +6,7 @@ import { Icon } from "./icons.js";
 import { t } from "./i18n.js";
 import { laneStyle } from "./lanes.js";
 import type { LocalePreference } from "./preferences.js";
+import { stepIndex } from "./shortcuts.js";
 import { groupTasks, STATUS_LABEL } from "./status.js";
 
 type Act = (action: () => Promise<unknown>) => void;
@@ -156,7 +157,15 @@ export function Sidebar({ state, api, selected, pending, guard, act, onSelect, o
         <button type="button" className="ghost small" data-testid="retry-failed" disabled={disabled}
           onClick={() => act(() => api.retryFailed())}><Icon.Play />Başarısızları yeniden sıraya al ({retryable})</button>
       </div>}
-      <div className="task-list">
+      <div className="task-list" onKeyDown={(event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const rows = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(".task-row")];
+        const next = stepIndex(rows.length, rows.indexOf(document.activeElement as HTMLButtonElement), event.key);
+        if (next === undefined) return;
+        event.preventDefault();
+        rows[next]!.focus();
+        rows[next]!.click();
+      }}>
         {!tasks.length && <div className="task-list-empty">
           <p>Henüz görev yok.</p>
           <button type="button" className="ghost small" disabled={disabled} onClick={onCreate}><Icon.Plus />Görev oluştur</button>
