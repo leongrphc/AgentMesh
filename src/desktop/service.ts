@@ -769,6 +769,8 @@ export class DesktopService {
       }
       // 2. Ask the manager about the rest, several at once (up to the parallel agent count).
       const queue = items.filter((item) => item.ask);
+      // The project summary (file list, README, rules) is read once per pass, not once per review.
+      const project = queue.length ? this.projectSummary() : "";
       const limit = Math.max(1, this.state().maxParallel);
       const inFlight = new Set<string>();
       const showing = () => { this.managerTask = inFlight.size ? [...inFlight].join(", ") : undefined; this.publish(); };
@@ -776,7 +778,7 @@ export class DesktopService {
         for (let item = queue.shift(); item; item = queue.shift()) {
           if (this.running || !this.engine || signal.aborted) return;
           inFlight.add(item.task.id); showing();
-          try { item.verdict = await this.judgeTask(managerId, item.task, item.review, item.round, maxRounds, signal); }
+          try { item.verdict = await this.judgeTask(managerId, item.task, item.review, item.round, maxRounds, signal, project); }
           catch (error) {
             if (signal.aborted) return;
             this.managerNote(item.task.id, `Yönetici incelemesi yapılamadı: ${String(error)}`, true);
@@ -864,10 +866,10 @@ export class DesktopService {
    * One manager review: asks (again once when the call fails or the answer has no verdict), records the
    * cost and keeps the reasoning on the task. Undefined when there is still no verdict.
    */
-  private async judgeTask(managerId: string, task: TaskRecord, review: DesktopReview, round: number, maxRounds: number, signal?: AbortSignal) {
+  private async judgeTask(managerId: string, task: TaskRecord, review: DesktopReview, round: number, maxRounds: number, signal?: AbortSignal, project?: string) {
     const prompt = managerPrompt({ task, changedPaths: review.inspection.changedPaths, diff: review.inspection.trackedDiff,
       newFiles: review.inspection.untrackedPreviews, tests: task.tests, round, maxRounds, previousFeedback: task.feedback?.text,
-      project: [projectOverview(this.config!.repoPath), projectConventions(this.config!.repoPath)].filter(Boolean).join("\n\n") });
+      project: project ?? this.projectSummary() });
     let answer = "";
     let verdict: ReturnType<typeof parseVerdict>;
     for (let attempt = 0; attempt < 2 && !verdict; attempt++) {
@@ -943,6 +945,11 @@ export class DesktopService {
     this.managerNote(undefined, `Yönetici final kontrolü: eksikler var, ${added.length} ek görev açıldı (${added.join(", ")})`, false, verdict.report);
     try { this.start(); } catch (error) { this.managerNote(undefined, `Ek görevler başlatılamadı: ${String(error)}`, true); return false; }
     return true;
+  }
+
+  /** File list, README and the project's rules for agents, for the manager's prompts. */
+  private projectSummary(): string {
+    return [projectOverview(this.config!.repoPath), projectConventions(this.config!.repoPath)].filter(Boolean).join("\n\n");
   }
 
   private managerNote(taskId: string | undefined, text: string, error = false, detail?: string) {
