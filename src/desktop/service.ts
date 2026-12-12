@@ -100,6 +100,10 @@ export class DesktopService {
   /** The goal given to `planGoal`, for the manager's final check, and how many final checks ran for it. */
   private managerGoal?: string;
   private finalRounds = 0;
+  /** Stop (cancel) and close abort a manager pass too, so nothing is accepted or started after them. */
+  private managerAbort = new AbortController();
+  /** Set while the manager's own follow-up tasks are added, which must not reset the final-check count. */
+  private addingFollowUps = false;
   /**
    * Produces the manager's raw answer for a prompt. Real agents by default; tests and the demo
    * replace it so no model is called.
@@ -137,6 +141,7 @@ export class DesktopService {
       health: this.health, checkingAgents: !!this.healthAbort, testingProvider: this.testingProvider,
       crossReviewing: this.crossReviewingTask,
       ...(this.managerTask ? { managerReviewing: this.managerTask } : {}),
+      ...(this.managing ? { managerBusy: true } : {}),
       ...(snapshot.project.managerReport ? { managerReport: snapshot.project.managerReport } : {}),
       maxParallel: snapshot.project.maxParallel ?? this.config.maxParallel ?? 2 });
   }
@@ -331,7 +336,7 @@ export class DesktopService {
 
   cancel(taskId?: string): void {
     if (taskId) this.engine!.cancelTask(this.requireTask(taskId));
-    else this.abort?.abort();
+    else { this.abort?.abort(); this.managerAbort.abort(); }
   }
 
   retry(taskId: string): void {
@@ -476,6 +481,8 @@ export class DesktopService {
   }
 
   createTask(draft: TaskDraft): void {
+    // New work from the user (not the manager's follow-ups) is a new job: it gets its own final checks.
+    if (!this.addingFollowUps) this.finalRounds = 0;
     if (this.running) throw new Error("Görev eklemeden önce çalışmayı durdurun");
     if (!draft || typeof draft !== "object" || Array.isArray(draft)) throw new Error("Geçersiz görev");
     const task = { id: draft.id, title: draft.title, instruction: draft.instruction, agentId: draft.agentId,
@@ -713,6 +720,8 @@ export class DesktopService {
     const managerId = settings?.managerAgentId;
     if (!managerId) return;
     this.managing = true;
+    if (this.managerAbort.signal.aborted) this.managerAbort = new AbortController();
+    const signal = this.managerAbort.signal;
     let changed = false;
     try {
       const maxRounds = settings.managerMaxRounds ?? DEFAULT_MANAGER_ROUNDS;
@@ -744,7 +753,13 @@ export class DesktopService {
           continue;
         }
         if (task.status !== "pending_review" || !task.review || task.mergeConflict || this.managerStuck.has(task.id)) continue;
-        const review = this.review(task.id);
+        let review: DesktopReview;
+        try { review = this.review(task.id); }
+        catch (error) {
+          this.managerStuck.add(task.id);
+          this.managerNote(task.id, `Yönetici sonucu okuyamadı: ${String(error)}; görev incelemenizde bekliyor`, true);
+          continue;
+        }
         const testFeedback = failedTestFeedback(task.tests);
         const verdict = testFeedback ? { decision: "changes" as const, feedback: testFeedback }
           : review.inspection.violations.length ? { decision: "changes" as const,
@@ -759,10 +774,11 @@ export class DesktopService {
       const showing = () => { this.managerTask = inFlight.size ? [...inFlight].join(", ") : undefined; this.publish(); };
       const worker = async () => {
         for (let item = queue.shift(); item; item = queue.shift()) {
-          if (this.running || !this.engine) return;
+          if (this.running || !this.engine || signal.aborted) return;
           inFlight.add(item.task.id); showing();
-          try { item.verdict = await this.judgeTask(managerId, item.task, item.review, item.round, maxRounds); }
+          try { item.verdict = await this.judgeTask(managerId, item.task, item.review, item.round, maxRounds, signal); }
           catch (error) {
+            if (signal.aborted) return;
             this.managerNote(item.task.id, `Yönetici incelemesi yapılamadı: ${String(error)}`, true);
             this.managerStuck.add(item.task.id);
             item.ask = false; item.verdict = undefined; item.round = -1;
@@ -772,11 +788,16 @@ export class DesktopService {
       await Promise.all(Array.from({ length: Math.min(limit, queue.length) }, worker));
       // 3. Apply the decisions in task order, so merges into the integration branch stay deterministic.
       for (const { task, round, review, verdict, byAgentmesh } of items) {
+        if (signal.aborted) break;
         if (this.running || !this.engine) return;
         if (round < 0) continue;
         const next = nextStep(verdict, task, round, maxRounds, escalate);
         if (next.action === "approve") {
-          if (!review.canApprove) { this.managerStuck.add(task.id); this.managerNote(task.id, "Yönetici kabul etti ama inceleme onaylanabilir durumda değil; karar sizde", true); continue; }
+          if (!review.canApprove) {
+            // An open terminal only blocks for now: close it and ask the manager again. Anything else needs the user.
+            if (this.terminals.active) { this.managerNote(task.id, "Yönetici kabul etti; terminal sekmeleri açık olduğu için birleştirilmedi. Terminalleri kapatıp yöneticiye yeniden inceletin.", true); continue; }
+            this.managerStuck.add(task.id); this.managerNote(task.id, "Yönetici kabul etti ama inceleme onaylanabilir durumda değil; karar sizde", true); continue;
+          }
           try { this.engine.approveTask(task.id, task.review!.digest); }
           catch (error) {
             // A conflict with work accepted earlier needs a person (the review dialog resolves it); keep going with the rest.
@@ -811,7 +832,7 @@ export class DesktopService {
         changed = true;
       }
       // Tasks blocked only by work that is now queued again can run once their dependencies finish.
-      for (const task of this.state().snapshot.tasks) {
+      for (const task of signal.aborted ? [] : this.state().snapshot.tasks) {
         if (task.status !== "blocked" || !this.engine) continue;
         const tasks = this.state().snapshot.tasks;
         if (!blockingRoots(task, tasks).length) { this.engine.retryTask(task.id); changed = true; }
@@ -822,6 +843,7 @@ export class DesktopService {
       this.managing = false;
       this.publish();
     }
+    if (signal.aborted) { this.managerNote(undefined, "Yönetici durduruldu"); return; }
     const snapshot = this.state().snapshot;
     const runnable = snapshot.tasks.some((task) => task.status === "pending"
       && task.dependsOn.every((id) => snapshot.tasks.find((other) => other.id === id)?.status === "completed"));
@@ -842,7 +864,7 @@ export class DesktopService {
    * One manager review: asks (again once when the call fails or the answer has no verdict), records the
    * cost and keeps the reasoning on the task. Undefined when there is still no verdict.
    */
-  private async judgeTask(managerId: string, task: TaskRecord, review: DesktopReview, round: number, maxRounds: number) {
+  private async judgeTask(managerId: string, task: TaskRecord, review: DesktopReview, round: number, maxRounds: number, signal?: AbortSignal) {
     const prompt = managerPrompt({ task, changedPaths: review.inspection.changedPaths, diff: review.inspection.trackedDiff,
       newFiles: review.inspection.untrackedPreviews, tests: task.tests, round, maxRounds, previousFeedback: task.feedback?.text,
       project: [projectOverview(this.config!.repoPath), projectConventions(this.config!.repoPath)].filter(Boolean).join("\n\n") });
@@ -851,7 +873,8 @@ export class DesktopService {
     for (let attempt = 0; attempt < 2 && !verdict; attempt++) {
       const started = Date.now();
       try {
-        const reply = await this.askManager(managerId, attempt ? `${prompt}\n\n${MANAGER_RETRY_NOTE}` : prompt, task);
+        if (signal?.aborted) throw new Error("Yönetici durduruldu");
+        const reply = await this.askManager(managerId, attempt ? `${prompt}\n\n${MANAGER_RETRY_NOTE}` : prompt, task, signal);
         this.engine!.recordManagerUsage(task.id, Date.now() - started, reply.usage);
         answer = reply.text;
         verdict = parseVerdict(answer);
@@ -886,7 +909,8 @@ export class DesktopService {
     let verdict;
     try {
       const started = Date.now();
-      const { text, usage } = await this.askManager(managerId, finalPrompt({ goal: this.managerGoal, tasks, stat, diff, round: this.finalRounds }), { id: "final", title: "Final" });
+      const { text, usage } = await this.askManager(managerId, finalPrompt({ goal: this.managerGoal, tasks, stat, diff, round: this.finalRounds }), { id: "final", title: "Final" }, this.managerAbort.signal);
+      if (this.managerAbort.signal.aborted) return false;
       const last = tasks.at(-1)!;
       this.engine.recordManagerUsage(last.id, Date.now() - started, usage);
       verdict = parseFinal(text);
@@ -910,8 +934,10 @@ export class DesktopService {
       let id = item.id, n = 2;
       while (taken.has(id)) id = `${item.id}-${n++}`;
       taken.add(id);
+      this.addingFollowUps = true;
       try { this.createTask({ id, title: item.title, instruction: item.instruction, agentId: worker, dependsOn: [], allowedPaths: item.allowedPaths }); added.push(id); }
       catch (error) { this.managerNote(undefined, `Ek görev eklenemedi (${item.title}): ${String(error)}`, true); }
+      finally { this.addingFollowUps = false; }
     }
     if (!added.length) return false;
     this.managerNote(undefined, `Yönetici final kontrolü: eksikler var, ${added.length} ek görev açıldı (${added.join(", ")})`, false, verdict.report);
@@ -927,7 +953,7 @@ export class DesktopService {
   }
 
   /** The manager's raw answer: the injected judge, a stub in the demo, otherwise the agent read-only. */
-  private async askManager(managerId: string, prompt: string, task: { id: string; title: string }): Promise<{ text: string; usage?: AgentUsage }> {
+  private async askManager(managerId: string, prompt: string, task: { id: string; title: string }, signal?: AbortSignal): Promise<{ text: string; usage?: AgentUsage }> {
     if (this.managerJudge) return { text: await this.managerJudge(prompt, task) };
     if (this.options.conversation) {
       const agent = this.config!.agents.find((item) => item.id === managerId);
@@ -940,7 +966,8 @@ export class DesktopService {
     const adapter = conversationAdapter(agent);
     if (!adapter) throw new Error("Yönetici Claude, Codex, Copilot ya da Antigravity ajanı olmalı");
     const result = await adapter.execute({
-      workspaceRoot: this.config!.repoPath, context: {}, inbox: [], signal: AbortSignal.timeout(5 * 60 * 1000),
+      workspaceRoot: this.config!.repoPath, context: {}, inbox: [],
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5 * 60 * 1000)]) : AbortSignal.timeout(5 * 60 * 1000),
       task: { id: `${task.id}-manager-review`, projectId: this.config!.projectId, agentId: agent.id, title: "Yönetici incelemesi",
         instruction: prompt, dependsOn: [], allowedPaths: [] },
     });
@@ -1226,7 +1253,7 @@ export class DesktopService {
     await this.terminals.closeAll();
     for (const root of this.providerTerminalRoots.values()) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     this.providerTerminalRoots.clear();
-    this.healthAbort?.abort(); this.healthAbort = undefined; this.abort?.abort(); await this.running;
+    this.healthAbort?.abort(); this.healthAbort = undefined; this.abort?.abort(); this.managerAbort.abort(); await this.running;
     this.maintainJournal();
     this.journal?.close(); this.journal = undefined; this.journalPath = undefined;
   }

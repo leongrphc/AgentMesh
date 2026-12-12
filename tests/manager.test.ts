@@ -87,3 +87,9 @@ test("final verdict with nested task objects and a fenced JSON block", async () 
   assert.equal(final?.report, "## Report\nMissing docs.");
   assert.equal(final?.tasks[0]?.instruction, "Write {x} docs");
 });
+
+test("verdict keys may come in any order", async () => {
+  const { parseFinal } = await import("../src/core/manager.js");
+  assert.deepEqual(parseVerdict('ok\n{"feedback": "Handle null", "decision": "changes"}'), { decision: "changes", feedback: "Handle null" });
+  assert.equal(parseFinal('Report.\n{"tasks": [], "decision": "done"}')?.report, "Report.");
+});

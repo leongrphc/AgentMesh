@@ -64,9 +64,10 @@ export function managerPrompt(input: ManagerReviewInput): string {
  */
 export function decisionObjects(text: string): Array<{ raw: string; index: number }> {
   const found: Array<{ raw: string; index: number }> = [];
-  for (const match of text.matchAll(/\{\s*"decision"\s*:/g)) {
+  // Every "{" may open the verdict, whatever the key order; only objects that parse with a "decision" key count.
+  for (let start = text.lastIndexOf("{"); start >= 0; start = start ? text.lastIndexOf("{", start - 1) : -1) {
     let depth = 0, inString = false, escaped = false;
-    for (let i = match.index; i < text.length; i++) {
+    for (let i = start; i < text.length; i++) {
       const char = text[i]!;
       if (inString) {
         if (escaped) escaped = false;
@@ -76,10 +77,17 @@ export function decisionObjects(text: string): Array<{ raw: string; index: numbe
       }
       if (char === '"') inString = true;
       else if (char === "{") depth++;
-      else if (char === "}" && --depth === 0) { found.push({ raw: text.slice(match.index, i + 1), index: match.index }); break; }
+      else if (char === "}" && --depth === 0) {
+        const raw = text.slice(start, i + 1);
+        try {
+          const value = JSON.parse(raw) as unknown;
+          if (value && typeof value === "object" && !Array.isArray(value) && "decision" in value) found.push({ raw, index: start });
+        } catch { /* not JSON: a brace in prose or code */ }
+        break;
+      }
     }
   }
-  return found.reverse();
+  return found;
 }
 
 export function parseVerdict(text: string | undefined): ManagerVerdict | undefined {

@@ -79,6 +79,8 @@ export interface DesktopState {
   crossReviewing?: string;
   /** Task the manager agent is reviewing right now (manager mode). */
   managerReviewing?: string;
+  /** A manager pass is running (reviewing, deciding or checking the whole job). */
+  managerBusy?: boolean;
   /** The manager's last final report for the job (manager mode). */
   managerReport?: { at: string; agentId: string; text: string };
   events: ActivityEvent[];

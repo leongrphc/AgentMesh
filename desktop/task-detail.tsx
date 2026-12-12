@@ -37,7 +37,7 @@ export function TaskActions({ task, state, api, pending, act, onReview, onEdit, 
       {t(locale, state.crossReviewing === task.id ? "action.crossReviewing" : "action.crossReview")}
     </button>}
     {state.snapshot.project.settings?.managerAgentId && task.status === "pending_review" && !task.mergeConflict
-      && <button data-testid="manager-review-task" disabled={pending || state.busy || !!state.managerReviewing}
+      && <button data-testid="manager-review-task" disabled={pending || state.busy || !!state.managerBusy}
         onClick={() => act(() => api.managerReview(task.id))}>{t(locale, "detail.managerReviewAgain")}</button>}
     {task.worktree && task.status !== "running" && <button className={task.status === "pending_review" ? "primary" : ""} disabled={pending} onClick={onReview}>{t(locale, "action.review")}</button>}
   </div>;

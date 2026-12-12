@@ -315,3 +315,45 @@ test("with Full Mode on too, the accepted job is applied to the project after th
     assert.equal(f.git("status", "--porcelain"), "", "the folder is clean after applying");
   } finally { await f.cleanup(); }
 });
+
+test("Stop during a manager review accepts nothing and starts nothing; it is not left to the user either", async () => {
+  const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }];
+  const f = fixture(agents, writes("v2"));
+  try {
+    let release!: () => void;
+    const asked = new Promise<void>((resolve) => {
+      f.service.managerJudge = async () => { resolve(); await new Promise<void>((done) => { release = done; }); return '{"decision": "approve"}'; };
+    });
+    f.service.updateSettings({ managerAgentId: "lead" });
+    f.service.start();
+    await asked;
+    f.service.cancel();
+    release();
+    await until(f.service, () => !f.service.state().managerBusy, "pass ended");
+    assert.equal(status(f.service).status, "pending_review", "nothing accepted after Stop");
+    assert.ok(notes(f.service).some((text) => /Yönetici durduruldu/.test(text)));
+    assert.ok(!notes(f.service).some((text) => /incelemenizde bekliyor|yapılamadı/.test(text)));
+    f.service.managerJudge = async (prompt) => prompt.includes("Final check") ? '{"decision": "done", "tasks": []}' : '{"decision": "approve"}';
+    f.service.managerReview();
+    await until(f.service, () => status(f.service).status === "completed", "reviewed when asked again");
+  } finally { await f.cleanup(); }
+});
+
+test("a result whose worktree is gone is left to the user and the others are still reviewed", async () => {
+  const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }];
+  const f = fixture(agents, (input) => {
+    writeFileSync(join(input.workspaceRoot, input.task.id === "feature" ? "feature.txt" : `${input.task.id}.txt`), "ok\n");
+    return { summary: "ok" };
+  }, [{ id: "other", dependsOn: [] }]);
+  try {
+    f.service.start();
+    await until(f.service, () => f.service.state().snapshot.tasks.every((task) => task.status === "pending_review"), "both in review");
+    rmSync(status(f.service).worktree!.path, { recursive: true, force: true });
+    f.service.managerJudge = async (prompt) => prompt.includes("Final check") ? '{"decision": "done", "tasks": []}' : '{"decision": "approve"}';
+    f.service.updateSettings({ managerAgentId: "lead" });
+    f.service.managerReview();
+    await until(f.service, () => f.service.state().snapshot.tasks.find((task) => task.id === "other")?.status === "completed", "other accepted");
+    assert.ok(notes(f.service).some((text) => /sonucu okuyamadı/.test(text)));
+    assert.ok(!notes(f.service).some((text) => /Yönetici durdu:/.test(text)));
+  } finally { await f.cleanup(); }
+});
