@@ -49,7 +49,9 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
       for (let i = 0; i < 200; i++) { const value = find(); if (value) return value; await new Promise(r => setTimeout(r, 50)); }
       throw new Error('Ne yapmalı smoke zaman aşımı: ' + label);
     };
-    (await wait(() => [...document.querySelectorAll('.task-row')].find(e => e.textContent.includes('Smoke bekleyen')), 'engellenmiş görev satırı')).click();
+    const blockedRow = await wait(() => [...document.querySelectorAll('.task-row')].find(e => e.textContent.includes('Smoke bekleyen')), 'engellenmiş görev satırı');
+    if (!blockedRow.querySelector('.blocked-root')?.textContent.includes('Smoke kota')) throw new Error('Kenar çubuğu engel kökünü göstermiyor: ' + blockedRow.textContent);
+    blockedRow.click();
     (await wait(() => document.querySelector('[data-testid="view-overview"]'), 'genel bakış sekmesi')).click();
     const blocked = await wait(() => { const node = document.querySelector('.task-detail [data-testid=blocked-by]'); return node?.offsetParent && node; }, 'Engelleyen notu');
     if (!blocked.textContent.includes('Smoke kota')) throw new Error('Engelleyen notu kökü göstermiyor: ' + blocked.textContent);
@@ -99,7 +101,9 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
     await wait(async () => (await window.agentmesh.state()).snapshot.tasks.every(task => task.status === 'pending'), 'görev sırada');
     await wait(() => !document.querySelector('[data-testid=retry-failed]'), 'düğme gizlendi');
     [...document.querySelectorAll('.segmented button')].find(e => e.textContent === 'Tümü')?.click();
-    (await wait(() => [...document.querySelectorAll('.task-row')].find(e => e.textContent.includes('Smoke bekleyen')), 'bekleyen görev satırı')).click();
+    const waitingRow = await wait(() => [...document.querySelectorAll('.task-row')].find(e => e.textContent.includes('Smoke bekleyen')), 'bekleyen görev satırı');
+    await wait(() => !waitingRow.querySelector('.blocked-root') && waitingRow.querySelector('.waits')?.textContent === '1 bağımlılık bekliyor', 'kenar çubuğunda bekleme notu');
+    waitingRow.click();
     const waiting = await wait(() => { const node = document.querySelector('.task-detail [data-testid=waiting-on]'); return node?.offsetParent && node; }, 'Başlamak için bekliyor notu');
     if (!waiting.textContent.includes('Smoke kota')) throw new Error('Bekleme notu bağımlılığı göstermiyor: ' + waiting.textContent);
     if (document.querySelector('.task-detail [data-testid=blocked-by]')) throw new Error('Sıradaki görevde Engelleyen notu kaldı');

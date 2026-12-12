@@ -119,6 +119,7 @@ body.resizing, body.resizing * { cursor: row-resize !important; user-select: non
 .task-title small { display: flex; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .task-title .waits { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; }
 .task-title .waits::before { content: "·"; margin: 0 5px; }
+.task-title .blocked-root { color: var(--danger); }
 .task-title small .agent-name { color: var(--text-3); font-weight: 400; }
 .task-row.selected .task-title small .agent-name, .task-row:hover .task-title small .agent-name { color: var(--lane); }
 .task-row .status { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

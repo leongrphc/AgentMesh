@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { TaskRecord } from "../src/core/contracts.js";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
 import { budgetUsage } from "../src/core/budget.js";
+import { blockingRoots, waitingOn } from "../src/core/task-deps.js";
 import { formatCost, formatTokens } from "../src/desktop/event-text.js";
 import { Icon } from "./icons.js";
 import { t } from "./i18n.js";
@@ -178,14 +179,16 @@ export function Sidebar({ state, api, selected, pending, guard, act, onSelect, o
             </button>
             {!closed && group.tasks.map((task) => {
               const ask = asking(task);
-              const waits = task.dependsOn.filter((id) => tasks.find((other) => other.id === id)?.status !== "completed").length;
+              const roots = task.status === "blocked" ? blockingRoots(task, tasks) : [];
+              const waits = task.status === "pending" ? waitingOn(task, tasks).length : 0;
               return <button key={task.id} type="button" style={laneStyle(state, task.agentId)}
                 className={`task-row ${selected?.id === task.id ? "selected" : ""}`} onClick={() => onSelect(task.id)}
                 aria-current={selected?.id === task.id ? "true" : undefined}>
                 <span className={`stop ${ask ? "asking" : task.status}`} aria-hidden />
                 <span className="task-title">
                   <strong>{task.title}</strong>
-                  <small><span className="agent-name">@{task.agentId}</span>{waits ? <span className="waits">{waits} bağımlılık bekliyor</span> : null}</small>
+                  <small><span className="agent-name">@{task.agentId}</span>{roots.length ? <span className="waits blocked-root" title={`Engelleyen: ${roots.map((root) => root.title).join(", ")}`}>⊘ {roots.map((root) => root.title).join(", ")}</span>
+                    : waits ? <span className="waits">{waits} bağımlılık bekliyor</span> : null}</small>
                 </span>
                 {ask && <span className="row-flag">İzin</span>}
                 <span className={`status ${ask ? "asking" : task.status}`}>{ask ? t(locale, "task.asking") : STATUS_LABEL[task.status]}</span>
