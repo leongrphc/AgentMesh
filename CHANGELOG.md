@@ -33,6 +33,7 @@ nothing here has been released yet (version `0.1.0`).
 - `agentmesh task show` explains failed tasks: missing CLI, login, quota/rate limit, timeout or network, with the provider's login command.
 
 ### Desktop
+- **Manager mode**: a manager agent you choose reviews every finished task (instruction, diff, new files, tests) and sends it back to the worker with feedback or accepts it into the integration branch, until all work is accepted. Round limit (default 3), one escalation agent with its own rounds, failed tests and out-of-scope changes go back without a manager call, limit/login failures move to the escalation agent; only tasks it cannot settle wait for the user. Settings in Project settings and `agentmesh settings` (`managerAgentId`, `managerMaxRounds`, `managerEscalateAgentId`); `agentmesh run` waits for the manager.
 - A cancelled or interrupted task gets a "What to do" note with the hand-off action; its next-step line no longer asks to read an error it does not have.
 - The dependency map highlights the root cause of blocked work (heavier red frame, "root" label) and draws the edges that hold tasks back dashed. Its node colors were broken (they pointed at CSS variables that no longer existed) and are fixed.
 - A blocked task's row in the sidebar names its root (`⊘ <title>`) instead of counting dependencies.

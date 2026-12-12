@@ -101,6 +101,23 @@ Tablo görünümü (`src/harness/usage.ts`) ve metinler arayüzde kalır; yeni t
 
 Yeni metin eklerken: anahtarı iki sözlüğe birlikte ekleyin; testler eksik ya da Türkçe kalmış İngilizceyi yakalar.
 
+## Yönetici modu
+
+Saf karar mantığı `src/core/manager.ts`'te (`managerPrompt`, `parseVerdict`, `failedTestFeedback`, `nextStep`); döngü
+`DesktopService.managerPass()`'te, çünkü worktree, adaptör ve çalıştırma döngüsüne ihtiyaç duyar.
+
+- Her `start()` bitişinde ayar varsa `managerPass` çalışır: incelemedeki her görev için önce AgentMesh testleri ve kapsam
+  ihlali (yöneticiye sormadan geri gönder), sonra yönetici ajan salt okunur, konuşma kipinde (`conversationAdapter`) çağrılır.
+- Yanıtın son JSON satırı karar: `approve` → `approveTask` (entegrasyon dalı), `changes` → `requestChanges` (aynı çalışan,
+  aynı worktree). Okunamayan yanıt asla onay sayılmaz; görev kullanıcıya kalır.
+- Tur = görevin `feedback.round`'u. Sınırda bir kez `managerEscalateAgentId`'ye devir (`reassignTask`), onun da kendi
+  turları var; sonra görev "stuck" olur ve incelemede bekler. Kota/giriş/CLI hatasıyla düşen görev de yedeğe geçer.
+- Bir şey değiştiyse ve çalışabilir görev varsa `start()` yeniden çağrılır; onun bitişi bir sonraki geçişi tetikler.
+  `agentmesh run` `managerBusy` bitene kadar bekler.
+- Orkestratörde yönetici varken izinler Full Mode gibi otomatik verilir, ama Full Mode'un kalite bakmadan onaylaması
+  devre dışıdır. Projeye uygulama yalnız Full Mode da açıksa otomatiktir.
+- Testler sağlayıcı çağırmaz: `DesktopService` `adapters` seçeneği betikli çalışanlar, `managerJudge` sahte yönetici alır.
+
 ## Neden Electron?
 
 Windows'ta Codex/OpenCode CLI süreçlerini çalıştırmak, PTY sunmak, Node SDK'larını kullanmak ve Monaco editörü sunmak doğal bir eşleşme. Electron main process arka plan servisinden ayrılır; renderer'a doğrudan shell veya API anahtarı erişimi verilmez. Tauri gelecekte alternatif olarak değerlendirilebilir.
