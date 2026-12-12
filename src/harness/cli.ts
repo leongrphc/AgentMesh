@@ -522,7 +522,8 @@ const COMMANDS: Record<string, Handler> = {
     process.on("SIGINT", onSigint);
     try {
       service.start();
-      while (service.state().busy) await new Promise((done) => setTimeout(done, 250));
+      // In manager mode a run ends, the manager reviews, and the next run starts by itself: wait for all of it.
+      while (service.state().busy || service.managerBusy) await new Promise((done) => setTimeout(done, 250));
     } finally {
       process.off("SIGINT", onSigint);
       unsubscribe();

@@ -12,6 +12,9 @@ export function ProjectSettings({ state, api, locale = "tr" }: { state: DesktopS
   const [maxTokens, setMaxTokens] = useState(current.maxTokens !== undefined ? String(current.maxTokens) : "");
   const [taskTimeoutSec, setTaskTimeoutSec] = useState(current.taskTimeoutSec !== undefined ? String(current.taskTimeoutSec) : "");
   const [autoReviewAgentId, setAutoReviewAgentId] = useState(current.autoReviewAgentId ?? "");
+  const [managerAgentId, setManagerAgentId] = useState(current.managerAgentId ?? "");
+  const [managerMaxRounds, setManagerMaxRounds] = useState(String(current.managerMaxRounds ?? 3));
+  const [managerEscalateAgentId, setManagerEscalateAgentId] = useState(current.managerEscalateAgentId ?? "");
   const [rules, setRules] = useState<PermissionRule[]>(() => current.permissionRules ?? []);
   const [ruleKind, setRuleKind] = useState<PermissionRule["kind"]>("command");
   const [ruleAction, setRuleAction] = useState<PermissionRuleAction>("allow");
@@ -22,6 +25,7 @@ export function ProjectSettings({ state, api, locale = "tr" }: { state: DesktopS
   const parsedCost = maxCostUsd.trim() ? Number(maxCostUsd.trim()) : undefined;
   const parsedTokens = maxTokens.trim() ? Number(maxTokens.trim()) : undefined;
   const parsedTimeout = taskTimeoutSec.trim() ? Number(taskTimeoutSec.trim()) : undefined;
+  const parsedRounds = managerAgentId ? Number(managerMaxRounds) : undefined;
 
   const changed = testCommand.trim() !== (current.testCommand ?? "")
     || autoContinue !== !!current.autoContinue
@@ -29,6 +33,9 @@ export function ProjectSettings({ state, api, locale = "tr" }: { state: DesktopS
     || parsedTokens !== current.maxTokens
     || parsedTimeout !== current.taskTimeoutSec
     || (autoReviewAgentId || undefined) !== current.autoReviewAgentId
+    || (managerAgentId || undefined) !== current.managerAgentId
+    || (managerAgentId ? parsedRounds !== (current.managerMaxRounds ?? 3) : false)
+    || ((managerAgentId && managerEscalateAgentId) || undefined) !== current.managerEscalateAgentId
     || JSON.stringify(rules) !== JSON.stringify(current.permissionRules ?? []);
 
   function addRule() {
@@ -51,6 +58,9 @@ export function ProjectSettings({ state, api, locale = "tr" }: { state: DesktopS
           maxTokens: parsedTokens,
           taskTimeoutSec: parsedTimeout,
           autoReviewAgentId: autoReviewAgentId || undefined,
+          managerAgentId: managerAgentId || undefined,
+          managerMaxRounds: managerAgentId ? parsedRounds : undefined,
+          managerEscalateAgentId: managerAgentId ? managerEscalateAgentId || undefined : undefined,
           permissionRules: rules.length ? rules : undefined,
         });
         setMessage(t(locale, "settings.saved"));
@@ -118,6 +128,32 @@ export function ProjectSettings({ state, api, locale = "tr" }: { state: DesktopS
         </select>
         <span className="form-help">{t(locale, "settings.autoReviewHelp")}</span>
       </label>
+
+      <fieldset className="perm-rules-box manager-box">
+        <legend>{t(locale, "manager.title")}</legend>
+        <label>{t(locale, "manager.agent")}
+          <select aria-label={t(locale, "manager.agent")} value={managerAgentId} disabled={state.busy || saving}
+            onChange={(e) => setManagerAgentId(e.target.value)} data-testid="manager-agent">
+            <option value="">{t(locale, "manager.off")}</option>
+            {state.agents.map((agent) => <option key={agent.id} value={agent.id}>@{agent.id} ({agent.provider})</option>)}
+          </select>
+          <span className="form-help">{t(locale, "manager.help")}</span>
+        </label>
+        {managerAgentId && <div className="settings-grid">
+          <label>{t(locale, "manager.rounds")}
+            <input type="number" min="1" max="10" step="1" value={managerMaxRounds} disabled={state.busy || saving}
+              onChange={(e) => setManagerMaxRounds(e.target.value)} />
+          </label>
+          <label>{t(locale, "manager.escalate")}
+            <select aria-label={t(locale, "manager.escalate")} value={managerEscalateAgentId} disabled={state.busy || saving}
+              onChange={(e) => setManagerEscalateAgentId(e.target.value)}>
+              <option value="">{t(locale, "manager.escalateNone")}</option>
+              {state.agents.map((agent) => <option key={agent.id} value={agent.id}>@{agent.id} ({agent.provider})</option>)}
+            </select>
+          </label>
+        </div>}
+        {managerAgentId && <span className="form-help">{t(locale, "manager.escalateHelp")}</span>}
+      </fieldset>
 
       <label className="check-row">
         <input type="checkbox" checked={autoContinue} disabled={state.busy || saving} onChange={(event) => setAutoContinue(event.target.checked)} />

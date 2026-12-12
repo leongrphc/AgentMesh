@@ -1,12 +1,14 @@
 /** `agentmesh settings`: read and change project settings from the terminal (the orchestrator validates ranges). */
 import type { ProjectSettings } from "../core/contracts.js";
 
-export const SETTING_KEYS = ["testCommand", "autoContinue", "fullMode", "maxCostUsd", "maxTokens", "taskTimeoutSec", "autoReviewAgentId"] as const;
+export const SETTING_KEYS = ["testCommand", "autoContinue", "fullMode", "maxCostUsd", "maxTokens", "taskTimeoutSec", "autoReviewAgentId",
+  "managerAgentId", "managerMaxRounds", "managerEscalateAgentId"] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
 export const BOOLEAN: readonly SettingKey[] = ["autoContinue", "fullMode"];
-const NUMBER: SettingKey[] = ["maxCostUsd", "maxTokens", "taskTimeoutSec"];
-const INTEGER: SettingKey[] = ["maxTokens", "taskTimeoutSec"];
+const NUMBER: SettingKey[] = ["maxCostUsd", "maxTokens", "taskTimeoutSec", "managerMaxRounds"];
+const INTEGER: SettingKey[] = ["maxTokens", "taskTimeoutSec", "managerMaxRounds"];
+const AGENT: SettingKey[] = ["autoReviewAgentId", "managerAgentId", "managerEscalateAgentId"];
 
 export class SettingError extends Error {}
 
@@ -40,7 +42,7 @@ export function changeSettings(current: ProjectSettings | undefined, assignments
       const value = Number(raw.trim().replace(",", "."));
       if (!Number.isFinite(value) || (INTEGER.includes(key) && !Number.isInteger(value))) throw new SettingError(`${key}: ${INTEGER.includes(key) ? "integer" : "number"}`);
       next[key] = value;
-    } else if (key === "autoReviewAgentId") {
+    } else if (AGENT.includes(key)) {
       if (!agents.includes(raw.trim())) throw new SettingError(`${key}: ${agents.join(", ")}`);
       next[key] = raw.trim();
     } else next[key] = raw.trim();

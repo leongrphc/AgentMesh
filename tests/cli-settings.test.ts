@@ -14,6 +14,10 @@ test("setting changes parse types, remove empty values and reject unknown keys",
   assert.throws(() => changeSettings({}, ["maxTokens=1.5"], [], []), /integer/);
   assert.throws(() => changeSettings({}, ["autoContinue=maybe"], [], []), /true\/false/);
   assert.throws(() => changeSettings({}, ["autoReviewAgentId=nobody"], [], ["claude"]), /claude/);
+  assert.deepEqual(changeSettings({}, ["managerAgentId=claude", "managerMaxRounds=2", "managerEscalateAgentId=codex"], [], ["claude", "codex"]),
+    { managerAgentId: "claude", managerMaxRounds: 2, managerEscalateAgentId: "codex" });
+  assert.throws(() => changeSettings({}, ["managerMaxRounds=1.5"], [], []), /integer/);
+  assert.throws(() => changeSettings({}, ["managerAgentId=ghost"], [], ["claude"]), /claude/);
   assert.throws(() => changeSettings({}, ["noequals"], [], []), /key=value/);
 });
 

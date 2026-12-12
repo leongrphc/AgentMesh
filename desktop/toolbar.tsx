@@ -32,9 +32,10 @@ export function Toolbar({ state, api, task, pending, ready, blocked, act, onStar
     {state.demo && <span className="tag">Demo</span>}
 
     <div className="toolbar-actions">
-      <span className={`run-state ${state.busy ? "live" : ""}`} role="status">
+      <span className={`run-state ${state.busy || state.managerReviewing ? "live" : ""}`} role="status">
         <span className="run-dot" />
-        {state.busy ? `${running} ${t(locale, "status.runningSuffix")}` : t(locale, "status.idle")}
+        {state.managerReviewing ? t(locale, "manager.reviewing").replace("{task}", state.managerReviewing)
+          : state.busy ? `${running} ${t(locale, "status.runningSuffix")}` : t(locale, "status.idle")}
       </span>
       <button type="button" className="icon-button" data-testid="worktree-search" disabled={!task} onClick={onSearch}
         title={t(locale, "bar.searchTitle")} aria-label={t(locale, "bar.search")}><Icon.Search /></button>

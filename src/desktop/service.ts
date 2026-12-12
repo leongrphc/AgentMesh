@@ -644,6 +644,9 @@ export class DesktopService {
    * changed, the next run starts by itself, and its end triggers the next pass. The user is only
    * needed for tasks the manager could not get accepted (they stay in review, with a note).
    */
+  /** True while a manager pass is reviewing or deciding (between runs). */
+  get managerBusy(): boolean { return this.managing; }
+
   async managerPass(): Promise<void> {
     if (this.managing || this.running || !this.engine || !this.config) return;
     const settings = this.state().snapshot.project.settings;
