@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -299,5 +299,19 @@ test("asking the manager again reviews a task it had left to the user", async ()
     assert.throws(() => f.service.managerReview("ghost"), /Geçersiz görev/);
     f.service.managerReview("feature");
     await until(f.service, () => status(f.service).status === "completed", "accepted when asked again");
+  } finally { await f.cleanup(); }
+});
+
+test("with Full Mode on too, the accepted job is applied to the project after the final check", async () => {
+  const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }];
+  const f = fixture(agents, writes("v2"));
+  try {
+    f.service.managerJudge = async (prompt) => prompt.includes("Final check") ? 'Done.\n{"decision": "done", "tasks": []}' : '{"decision": "approve"}';
+    f.service.updateSettings({ managerAgentId: "lead", fullMode: true });
+    f.service.start();
+    await until(f.service, () => f.service.state().integrationPending === 0 && status(f.service).status === "completed"
+      && existsSync(join(f.repo, "feature.txt")), "applied");
+    assert.equal(readFileSync(join(f.repo, "feature.txt"), "utf8").replace(/\r\n/g, "\n"), "v2\n");
+    assert.equal(f.git("status", "--porcelain"), "", "the folder is clean after applying");
   } finally { await f.cleanup(); }
 });
