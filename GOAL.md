@@ -184,7 +184,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 
 ## Faz 3b backlog (2026-12-12 gündüz)
 
-- [ ] 100. Sağlamlık: yönetici modu açıkken inceleme bekleyen görev kaldıysa (süreç kesildi vb.) `agentmesh run`/`goal` ve masaüstü "başlat" çalıştırılabilir görev olmasa da yönetici geçişini yapsın; palette "Yöneticiye incelet"; test.
+- [x] 100. Sağlamlık: yönetici modu açıkken inceleme bekleyen görev kaldıysa (süreç kesildi vb.) `agentmesh run`/`goal` ve masaüstü "başlat" çalıştırılabilir görev olmasa da yönetici geçişini yapsın; palette "Yöneticiye incelet"; test.
 - [ ] 101. Yönetici istemine proje bağlamı: README/AGENTS.md/CLAUDE.md özeti ve dosya listesi (planlayıcıdaki projectOverview), başarısız test çıktısı; test.
 - [ ] 102. Yönetici çağrısı zaman aşımı/hatası: bir kez yeniden dene, sonra "karar sizde"; test.
 - [ ] 103. `agentmesh usage` ve masaüstü kullanım: yönetici maliyetini ayrı göster (managerReviews); test.
@@ -200,6 +200,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 11:35 — #100 yönetici modunda bekleyen inceleme/başarısız görev varsa run boş çalışmayla yönetici geçişini tetikliyor (önce erken çıkıyordu); palette "Yöneticiye incelet"; test; 300/300.
 
 - 2026-12-12 11:33 — #99 CHANGELOG + mimari (faz 3). Faz 3 bitti; faz 3b (100–107) eklendi.
 
@@ -392,7 +394,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T11:33:50+03:00
+Heartbeat: 2026-12-12T11:35:59+03:00
 
 ## Durum
 
