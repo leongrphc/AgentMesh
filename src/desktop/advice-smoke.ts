@@ -99,6 +99,10 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
     await wait(async () => (await window.agentmesh.state()).snapshot.tasks.every(task => task.status === 'pending'), 'görev sırada');
     await wait(() => !document.querySelector('[data-testid=retry-failed]'), 'düğme gizlendi');
     [...document.querySelectorAll('.segmented button')].find(e => e.textContent === 'Tümü')?.click();
+    (await wait(() => [...document.querySelectorAll('.task-row')].find(e => e.textContent.includes('Smoke bekleyen')), 'bekleyen görev satırı')).click();
+    const waiting = await wait(() => { const node = document.querySelector('.task-detail [data-testid=waiting-on]'); return node?.offsetParent && node; }, 'Başlamak için bekliyor notu');
+    if (!waiting.textContent.includes('Smoke kota')) throw new Error('Bekleme notu bağımlılığı göstermiyor: ' + waiting.textContent);
+    if (document.querySelector('.task-detail [data-testid=blocked-by]')) throw new Error('Sıradaki görevde Engelleyen notu kaldı');
   })()`);
-  console.log("Ne yapmalı smoke başarılı: kota hatası sınıflandı, devret aksiyonu odağı taşıdı, paletten yeniden sıraya alındı");
+  console.log("Ne yapmalı smoke başarılı: kota hatası sınıflandı, devret aksiyonu odağı taşıdı, Engelleyen/bekleyen notları köke gidiyor, paletten yeniden sıraya alındı");
 }

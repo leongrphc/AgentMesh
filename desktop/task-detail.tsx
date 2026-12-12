@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { TaskRecord } from "../src/core/contracts.js";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
 import { classifyProviderError, providerName } from "../src/core/provider-errors.js";
-import { blockingRoots } from "../src/core/task-deps.js";
+import { blockingRoots, waitingOn } from "../src/core/task-deps.js";
 import { t } from "./i18n.js";
 import type { LocalePreference } from "./preferences.js";
 import { formatCost, formatDuration, formatTokens } from "../src/desktop/event-text.js";
@@ -101,6 +101,18 @@ export function TaskProperties({ task, state, api, pending, act }: { task: TaskR
   </aside>;
 }
 
+/** Tasks this one depends on that keep it from starting, each with a jump to it. */
+function DependencyNote({ kind, tasks, locale, onSelectTask }: { kind: "blocked" | "waiting"; tasks: readonly TaskRecord[]; locale: LocalePreference; onSelectTask?: (id: string) => void }) {
+  return <div className={`note dep-note ${kind === "blocked" ? "warn" : ""}`} role="note" data-testid={kind === "blocked" ? "blocked-by" : "waiting-on"}>
+    <b>{t(locale, `${kind}.title`)}</b><p>{t(locale, `${kind}.body`)}</p>
+    <ul className="dep-roots">{tasks.map((dep) => <li key={dep.id}>
+      <span className={`status ${dep.status}`}>{STATUS_LABEL[dep.status]}</span>
+      <span className="clip" title={dep.title}>{dep.title}</span>
+      {onSelectTask && <button type="button" className="small" aria-label={`${t(locale, "blocked.go")}: ${dep.title}`} onClick={() => onSelectTask(dep.id)}>{t(locale, "blocked.go")}</button>}
+    </li>)}</ul>
+  </div>;
+}
+
 /** Main column of the overview tab: what happened and what to do next. */
 export function TaskDetail({ task, state, api, onOpenAgents, onSelectTask, locale = "tr" }: { task: TaskRecord; state: DesktopState; api: DesktopAPI; onOpenAgents?: () => void; onSelectTask?: (id: string) => void; locale?: LocalePreference }) {
   const { project } = state.snapshot;
@@ -112,19 +124,15 @@ export function TaskDetail({ task, state, api, onOpenAgents, onSelectTask, local
     .replace("{name}", providerName(provider) ?? t(locale, "advice.agent"))
     .replace("{command}", advice.command ? `: ${locale === "en" ? advice.command.replace("(sonra /login)", "(then /login)") : advice.command}` : "");
   const roots = task.status === "blocked" ? blockingRoots(task, state.snapshot.tasks) : [];
+  const waiting = task.status === "pending" ? waitingOn(task, state.snapshot.tasks)
+    .map((id) => state.snapshot.tasks.find((other) => other.id === id)).filter((item): item is TaskRecord => !!item) : [];
   return <section className="task-detail" aria-label="Seçili görev">
     {hint && <p className={`next-step ${task.status}`}>{hint}</p>}
     {task.feedback && !task.feedback.addressed && <div className="note warn"><b>Geri bildiriminiz ({task.feedback.round}. tur)</b><p className="feedback-note">{task.feedback.text}</p></div>}
     {task.handoff && <p className="handoff-note">{task.handoff.from} ajanından devralındı · {new Date(task.handoff.at).toLocaleString("tr-TR")}</p>}
     {task.error && <pre className="task-error">{task.error}</pre>}
-    {!!roots.length && <div className="note warn blocked-by" role="note" data-testid="blocked-by">
-      <b>{t(locale, "blocked.title")}</b><p>{t(locale, "blocked.body")}</p>
-      <ul className="blocked-roots">{roots.map((root) => <li key={root.id}>
-        <span className={`status ${root.status}`}>{STATUS_LABEL[root.status]}</span>
-        <span className="clip" title={root.title}>{root.title}</span>
-        {onSelectTask && <button type="button" className="small" aria-label={`${t(locale, "blocked.go")}: ${root.title}`} onClick={() => onSelectTask(root.id)}>{t(locale, "blocked.go")}</button>}
-      </li>)}</ul>
-    </div>}
+    {!!roots.length && <DependencyNote kind="blocked" tasks={roots} locale={locale} onSelectTask={onSelectTask} />}
+    {!!waiting.length && <DependencyNote kind="waiting" tasks={waiting} locale={locale} onSelectTask={onSelectTask} />}
     {advice && <div className="note warn error-advice" role="note">
       <b>{t(locale, "advice.title")}</b><p>{adviceText}</p>
       {(() => {

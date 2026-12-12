@@ -242,11 +242,11 @@ body.resizing, body.resizing * { cursor: row-resize !important; user-select: non
 .feedback-note { white-space: pre-wrap; color: var(--text-2); }
 .error-advice p { color: var(--text-2); line-height: 1.5; }
 .error-advice button { justify-self: start; margin-top: 4px; }
-.blocked-by p { color: var(--text-2); line-height: 1.5; }
-.blocked-roots { list-style: none; display: grid; gap: 6px; margin-top: 4px; }
-.blocked-roots li { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text); }
-.blocked-roots .clip { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.blocked-roots button { flex-shrink: 0; }
+.dep-note p { color: var(--text-2); line-height: 1.5; }
+.dep-roots { list-style: none; display: grid; gap: 6px; margin-top: 4px; }
+.dep-roots li { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text); }
+.dep-roots .clip { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dep-roots button { flex-shrink: 0; }
 
 .block { display: grid; gap: 8px; }
 .block h4, .test-reports h3 { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
