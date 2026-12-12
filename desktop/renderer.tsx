@@ -359,7 +359,7 @@ function App() {
         onCreated={async (firstId) => { setPresetsOpen(false); setState(await api.state()); setSelected(firstId); }} />}
       {planning && <PlanDialog state={state} api={api} onClose={() => setPlanning(false)}
         onCreated={async (id) => { setPlanning(false); setState(await api.state()); setSelected(id); }} />}
-      {agentCenter && <AgentCenter state={state} api={api} onOpenStorage={() => setStorageOpen(true)} onClose={() => setAgentCenter(false)} />}
+      {agentCenter && <AgentCenter locale={locale} state={state} api={api} onOpenStorage={() => setStorageOpen(true)} onClose={() => setAgentCenter(false)} />}
       {integrationOpen && <IntegrationPanel state={state} api={api} locale={locale}
         onChanged={async () => setState(await api.state())} onClose={() => setIntegrationOpen(false)} />}
       {storageOpen && <StoragePanel state={state} api={api}

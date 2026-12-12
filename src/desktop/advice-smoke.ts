@@ -204,6 +204,7 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
         [...document.querySelectorAll('.task-row')].find(e => e.textContent.includes('Smoke kota')).click();
         (await wait(() => [...document.querySelectorAll('.detail-actions button')].find(e => e.textContent === 'Review changes'), 'Review changes')).click();
       }, selector: 'dialog[aria-labelledby=review-title][open]' },
+      { name: 'agent center', open: () => document.querySelector('[data-testid=agent-center]').click(), selector: 'dialog[aria-labelledby=agent-center-title][open]' },
     ];
     for (const item of dialogs) {
       await item.open();

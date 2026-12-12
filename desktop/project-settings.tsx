@@ -1,11 +1,10 @@
 import { useState } from "react";
 import type { PermissionRule, PermissionRuleAction } from "../src/core/permissions.js";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
+import { t } from "./i18n.js";
+import type { LocalePreference } from "./preferences.js";
 
-const ACTION_LABEL: Record<PermissionRuleAction, string> = { allow: "Otomatik izin", ask: "Daima sor", deny: "Engelle" };
-const KIND_LABEL: Record<PermissionRule["kind"], string> = { any: "Tümü", command: "Komut", file: "Dosya" };
-
-export function ProjectSettings({ state, api }: { state: DesktopState; api: DesktopAPI }) {
+export function ProjectSettings({ state, api, locale = "tr" }: { state: DesktopState; api: DesktopAPI; locale?: LocalePreference }) {
   const current = state.snapshot.project.settings ?? {};
   const [testCommand, setTestCommand] = useState(current.testCommand ?? "");
   const [autoContinue, setAutoContinue] = useState(!!current.autoContinue);
@@ -40,7 +39,7 @@ export function ProjectSettings({ state, api }: { state: DesktopState; api: Desk
   }
 
   return <section className="provider-test project-settings" aria-labelledby="project-settings-title">
-    <h3 id="project-settings-title">Proje ayarları</h3>
+    <h3 id="project-settings-title">{t(locale, "settings.title")}</h3>
     <form onSubmit={async (event) => {
       event.preventDefault(); setSaving(true); setMessage("");
       try {
@@ -54,79 +53,79 @@ export function ProjectSettings({ state, api }: { state: DesktopState; api: Desk
           autoReviewAgentId: autoReviewAgentId || undefined,
           permissionRules: rules.length ? rules : undefined,
         });
-        setMessage("Kaydedildi.");
+        setMessage(t(locale, "settings.saved"));
       } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
       finally { setSaving(false); }
     }}>
-      <label>Test komutu
+      <label>{t(locale, "settings.testCommand")}
         <input name="testCommand" value={testCommand} maxLength={1000} disabled={state.busy || saving}
-          placeholder="ör. npm ci && npm test" onChange={(event) => setTestCommand(event.target.value)} />
-        <span className="form-help">Her görev bittiğinde AgentMesh bu komutu görevin çalışma alanında kendisi çalıştırır ve sonucu incelemede “Doğrulandı” olarak gösterir. Boş bırakılırsa çalıştırılmaz.</span>
+          placeholder={t(locale, "settings.testPlaceholder")} onChange={(event) => setTestCommand(event.target.value)} />
+        <span className="form-help">{t(locale, "settings.testHelp")}</span>
       </label>
 
       <div className="settings-grid">
-        <label>Maks. maliyet (USD)
+        <label>{t(locale, "settings.maxCost")}
           <input type="number" step="0.01" min="0.01" max="10000" value={maxCostUsd} disabled={state.busy || saving}
-            placeholder="Sınırsız" onChange={(e) => setMaxCostUsd(e.target.value)} />
+            placeholder={t(locale, "settings.unlimited")} onChange={(e) => setMaxCostUsd(e.target.value)} />
         </label>
-        <label>Maks. token bütçesi
+        <label>{t(locale, "settings.maxTokens")}
           <input type="number" step="1000" min="1" max="1000000000" value={maxTokens} disabled={state.busy || saving}
-            placeholder="Sınırsız" onChange={(e) => setMaxTokens(e.target.value)} />
+            placeholder={t(locale, "settings.unlimited")} onChange={(e) => setMaxTokens(e.target.value)} />
         </label>
-        <label>Görev zaman aşımı (sn)
+        <label>{t(locale, "settings.timeout")}
           <input type="number" step="10" min="10" max="86400" value={taskTimeoutSec} disabled={state.busy || saving}
-            placeholder="Sınırsız" onChange={(e) => setTaskTimeoutSec(e.target.value)} />
+            placeholder={t(locale, "settings.unlimited")} onChange={(e) => setTaskTimeoutSec(e.target.value)} />
         </label>
       </div>
 
       <fieldset className="perm-rules-box">
-        <legend>İzin kuralları (Full Mode önceliği)</legend>
+        <legend>{t(locale, "settings.rules")}</legend>
         {!!rules.length && <ul className="perm-rule-list">
           {rules.map((rule) => <li key={rule.id}>
-            <span className={`perm-rule-badge ${rule.action}`}>{ACTION_LABEL[rule.action]}</span>
-            <span className="perm-rule-kind">{KIND_LABEL[rule.kind]}</span>
+            <span className={`perm-rule-badge ${rule.action}`}>{t(locale, `rule.${rule.action}`)}</span>
+            <span className="perm-rule-kind">{t(locale, `rule.${rule.kind}`)}</span>
             <code>{rule.pattern}</code>
             <button type="button" className="small" disabled={state.busy || saving}
-              aria-label="Kuralı sil" onClick={() => setRules((prev) => prev.filter((item) => item.id !== rule.id))}>×</button>
+              aria-label={t(locale, "settings.deleteRule")} onClick={() => setRules((prev) => prev.filter((item) => item.id !== rule.id))}>×</button>
           </li>)}
         </ul>}
         <div className="perm-rule-add">
-          <select aria-label="Kural türü" value={ruleKind} disabled={state.busy || saving}
+          <select aria-label={t(locale, "settings.ruleKind")} value={ruleKind} disabled={state.busy || saving}
             onChange={(e) => setRuleKind(e.target.value as PermissionRule["kind"])}>
-            <option value="command">Komut</option>
-            <option value="file">Dosya</option>
-            <option value="any">Tümü</option>
+            <option value="command">{t(locale, "rule.command")}</option>
+            <option value="file">{t(locale, "rule.file")}</option>
+            <option value="any">{t(locale, "rule.any")}</option>
           </select>
-          <select aria-label="Kural eylemi" value={ruleAction} disabled={state.busy || saving}
+          <select aria-label={t(locale, "settings.ruleAction")} value={ruleAction} disabled={state.busy || saving}
             onChange={(e) => setRuleAction(e.target.value as PermissionRuleAction)}>
-            <option value="allow">Otomatik izin</option>
-            <option value="ask">Daima sor</option>
-            <option value="deny">Engelle</option>
+            <option value="allow">{t(locale, "rule.allow")}</option>
+            <option value="ask">{t(locale, "rule.ask")}</option>
+            <option value="deny">{t(locale, "rule.deny")}</option>
           </select>
-          <input value={rulePattern} aria-label="Kural deseni" maxLength={300} disabled={state.busy || saving}
-            placeholder="ör. *npm test* veya *git push*"
+          <input value={rulePattern} aria-label={t(locale, "settings.rulePattern")} maxLength={300} disabled={state.busy || saving}
+            placeholder={t(locale, "settings.rulePlaceholder")}
             onChange={(e) => setRulePattern(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRule(); } }} />
-          <button type="button" className="small" disabled={state.busy || saving || !rulePattern.trim()} onClick={addRule}>Kural ekle</button>
+          <button type="button" className="small" disabled={state.busy || saving || !rulePattern.trim()} onClick={addRule}>{t(locale, "settings.addRule")}</button>
         </div>
       </fieldset>
 
-      <label>Otomatik çapraz inceleme ajanı
-        <select aria-label="Otomatik çapraz inceleme ajanı" value={autoReviewAgentId} disabled={state.busy || saving}
+      <label>{t(locale, "settings.autoReview")}
+        <select aria-label={t(locale, "settings.autoReview")} value={autoReviewAgentId} disabled={state.busy || saving}
           onChange={(e) => setAutoReviewAgentId(e.target.value)}>
-          <option value="">Kapalı (yalnızca elle tetiklenir)</option>
+          <option value="">{t(locale, "settings.autoReviewOff")}</option>
           {state.agents.map((agent) => <option key={agent.id} value={agent.id}>@{agent.id} ({agent.provider})</option>)}
         </select>
-        <span className="form-help">Seçilirse incelemeye düşen görevler ikinci ajan tarafından salt okunur incelenir (Full Mode kapalıyken).</span>
+        <span className="form-help">{t(locale, "settings.autoReviewHelp")}</span>
       </label>
 
       <label className="check-row">
         <input type="checkbox" checked={autoContinue} disabled={state.busy || saving} onChange={(event) => setAutoContinue(event.target.checked)} />
-        <span><b>Otomatik devam</b> · Onayladığınızda ya da değişiklik istediğinizde, başlamaya hazır görevler beklemeden başlar.</span>
+        <span><b>{t(locale, "settings.autoContinue")}</b> · {t(locale, "settings.autoContinueHelp")}</span>
       </label>
       <div className="provider-test-actions">
         <small role="status">{message}</small>
-        <button className="primary" disabled={state.busy || saving || !changed}>{saving ? "Kaydediliyor…" : "Ayarları kaydet"}</button>
+        <button className="primary" disabled={state.busy || saving || !changed}>{t(locale, saving ? "form.saving" : "settings.save")}</button>
       </div>
     </form>
   </section>;
