@@ -152,7 +152,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## Faz 2n backlog (2026-12-12 sabah)
 
 - [x] 79. CHANGELOG: faz 2m (CSS değişkeni testi, görev ayrıntısı/harita i18n, İngilizce smoke).
-- [ ] 80. Masaüstü i18n: kenar çubuğu (gezinme öğeleri, Filtrele, Tümü/Aktif/İnceleme/Hata, grup başlıkları, "N bağımlılık bekliyor", Paralel, arama yer tutucusu). desktop-task-en.png'de Türkçe kaldı.
+- [x] 80. Masaüstü i18n: kenar çubuğu (gezinme öğeleri, Filtrele, Tümü/Aktif/İnceleme/Hata, grup başlıkları, "N bağımlılık bekliyor", Paralel, arama yer tutucusu). desktop-task-en.png'de Türkçe kaldı.
 - [ ] 81. Masaüstü i18n: görev başlığı alanı (durum çipi, Genel/Kod/Akış sekmeleri) ve bildirim şeridi metinleri ("N görev yeniden sıraya alındı" vb.).
 - [ ] 82. Smoke İngilizce denetimini kenar çubuğu ve görev başlığına genişlet (80–81 bitince).
 - [ ] 83. docs: desktop i18n rehberi (docs/architecture.md'ye kısa bölüm: anahtar adlandırma, `t()`, testler, smoke denetimi).
@@ -164,6 +164,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 08:10 — #80 kenar çubuğu i18n (proje menüsü, gezinme, filtreler, grup başlıkları, satır notları, ajan şeridi, paralel, depolama; 51 anahtar); 276/276, smoke yeşil. İngilizce görsel denetim #82 ile.
 
 - 2026-12-12 08:07 — #79 CHANGELOG faz 2m.
 
@@ -301,7 +303,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T08:06:54+03:00
+Heartbeat: 2026-12-12T08:07:51+03:00
 
 ## Durum
 
