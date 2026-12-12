@@ -123,7 +123,15 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 60. Masaüstü görev özellikleri panelinde bağımlılık ve "Bekleyenler" satırları tıklanabilir (göreve gider; klavyeyle de); smoke.
 - [x] 61. Masaüstü `nextStep`: bağımlılık bekleyen sıradaki görev için "Hazır" yerine "Bağımlılıkları bekliyor" cümlesi (waitingOn) + saf fonksiyon testi.
 - [x] 62. CLI `tasks` metin çıktısı: engellenmiş satırda kök neden (`⊘ model`) kısa notu; test.
-- [ ] 63. docs/architecture.md: src/core/task-deps.ts ve src/core/budget.ts ortak çekirdek yardımcıları.
+- [x] 63. docs/architecture.md: src/core/task-deps.ts ve src/core/budget.ts ortak çekirdek yardımcıları.
+
+## Faz 2k backlog (2026-12-12 sabah)
+
+- [ ] 64. CHANGELOG: faz 2j (özellik bağlantıları, sonraki adım cümlesi, `tasks` ⊘ kök, mimari tablo).
+- [ ] 65. Masaüstü kenar çubuğu görev satırı: engelli görevin alt satırında "1 bağımlılık bekliyor" yerine "⊘ <kök başlığı>" (blockingRoots); smoke.
+- [ ] 66. Masaüstü next-step.ts ve DependencyNote metinleri UI dili İngilizceyken İngilizce (desktop/i18n.ts); test.
+- [ ] 67. CLI `task show`: iptal edilmiş / inceleme gereken görevde de ne yapmalı ipucu (retry/assign komutu) + test.
+- [ ] 68. CLI `status --json`: `blocked` dizisi (her engelli görev için kök kimlikleri) betikler için; docs + test.
 
 ## Açık sorular
 
@@ -132,6 +140,9 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 07:37 — Faz 2k (64–68) eklendi.
+- 2026-12-12 07:37 — #63 docs/architecture.md: ortak çekirdek yardımcıları tablosu (provider-errors, budget, task-deps; koda karşı doğrulandı), eski "birleştirilmedi" notu kaldırıldı. Faz 2j bitti.
 
 - 2026-12-12 07:37 — #62 `tasks`/`status` listesinde engelli satır sonunda `⊘ kök` (filtreli listede de tüm projeye göre); docs + test; 269/269.
 
@@ -231,7 +242,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T07:37:07+03:00
+Heartbeat: 2026-12-12T07:37:25+03:00
 
 ## Durum
 
