@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { TaskRecord } from "../src/core/contracts.js";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
+import { budgetUsage } from "../src/core/budget.js";
 import { formatCost, formatTokens } from "../src/desktop/event-text.js";
 import { Icon } from "./icons.js";
 import { t } from "./i18n.js";
@@ -115,10 +116,8 @@ export function Sidebar({ state, api, selected, pending, guard, act, onSelect, o
   const disabled = state.busy || pending;
 
   const used = tasks.map((task) => task.usage).filter((usage) => !!usage);
-  const cost = used.reduce((sum, usage) => sum + (usage.costUsd ?? 0), 0);
-  const tokenTotal = used.reduce((sum, usage) => sum + (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0), 0);
   const settings = state.snapshot.project.settings;
-  const budgetRatio = Math.max(settings?.maxCostUsd ? cost / settings.maxCostUsd : 0, settings?.maxTokens ? tokenTotal / settings.maxTokens : 0);
+  const { costUsd: cost, tokens: tokenTotal, level: budgetState } = budgetUsage(tasks, settings);
 
   return <aside className="sidebar" aria-label="Gezinme">
     <div className="sidebar-head">
@@ -216,7 +215,7 @@ export function Sidebar({ state, api, selected, pending, guard, act, onSelect, o
           </select>
         </label>
         {(cost > 0 || tokenTotal > 0 || settings?.maxCostUsd !== undefined || settings?.maxTokens !== undefined) && <span
-          className={`usage-meter ${budgetRatio >= 1 ? "over" : budgetRatio >= .8 ? "near" : ""}`} title="Bu projedeki tüm ajan çalışmalarının toplamı">
+          className={`usage-meter ${budgetState === "ok" ? "" : budgetState}`} title="Bu projedeki tüm ajan çalışmalarının toplamı">
           {used.some((usage) => usage.costUsd !== undefined) || settings?.maxCostUsd !== undefined
             ? `${formatCost(cost)}${settings?.maxCostUsd !== undefined ? ` / ${formatCost(settings.maxCostUsd)}` : ""}`
             : `${formatTokens(tokenTotal)} tok`}

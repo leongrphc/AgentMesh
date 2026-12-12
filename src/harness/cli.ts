@@ -23,6 +23,7 @@ import { changeSettings, SettingError, settingRows } from "./settings.js";
 import { parsePlan, PlanError } from "../desktop/plan-file.js";
 import { cliSource, devElectron, findLauncher } from "./launcher.js";
 import { costText, tokenText, usageReport, type UsageRow } from "./usage.js";
+import { budgetLevel } from "../core/budget.js";
 import { c, colorDiff, duration, setColor, statusBadge, table, TASK_GROUPS, time, truncate, STATUSES } from "./format.js";
 import { detectLang, LANGS, normalizeLang, setLang, T, type Lang } from "./messages.js";
 
@@ -210,7 +211,8 @@ function nextHint(state: DesktopState): string | undefined {
 /** 20-cell bar: green under 80 %, yellow from 80 %, red at the limit. */
 function budgetBar(pct: number, width = 20) {
   const filled = Math.max(0, Math.min(width, Math.round((pct / 100) * width)));
-  const paint = pct >= 100 ? c.red : pct >= 80 ? c.yellow : c.green;
+  const level = budgetLevel(pct / 100);
+  const paint = level === "over" ? c.red : level === "near" ? c.yellow : c.green;
   return paint("\u2588".repeat(filled)) + c.dim("\u2591".repeat(width - filled));
 }
 

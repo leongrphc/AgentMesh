@@ -38,7 +38,7 @@ test("agentmesh settings get, set and unset through the orchestrator", async () 
     assert.equal(rejected.code, 1, "the orchestrator's range check applies");
     const status = await run("status");
     assert.match(status.out, /Budget · Cost\s+\S+\s+0%\s+\$0\.00 \/ \$3\.00/, "status shows the budget once a limit is set");
-    assert.deepEqual(JSON.parse((await run("--json", "status")).out).budget, { maxCostUsd: 3, costPercent: 0 });
+    assert.deepEqual(JSON.parse((await run("--json", "status")).out).budget, { maxCostUsd: 3, costPercent: 0, level: "ok" });
     const unset = await run("--json", "settings", "unset", "maxCostUsd");
     assert.equal(JSON.parse(unset.out).maxCostUsd, undefined);
     assert.doesNotMatch((await run("status")).out, /Budget/, "no limit, no budget line");

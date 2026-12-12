@@ -23,7 +23,7 @@ test("usage report sums per agent and in total, and computes budget percentages"
   assert.deepEqual([claude.tasks, claude.runs, claude.durationMs, claude.costUsd, claude.inputTokens], [2, 3, 90_000, 0.75, 1500]);
   assert.equal(report.total.tasks, 3);
   assert.equal(report.total.inputTokens + report.total.outputTokens, 6100);
-  assert.deepEqual(report.budget, { maxCostUsd: 1, costPercent: 75, maxTokens: 10_000, tokenPercent: 61 });
+  assert.deepEqual(report.budget, { maxCostUsd: 1, costPercent: 75, maxTokens: 10_000, tokenPercent: 61, level: "ok" });
   assert.deepEqual(usageReport([], undefined).budget, {});
 });
 
