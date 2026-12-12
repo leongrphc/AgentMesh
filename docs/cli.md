@@ -121,6 +121,10 @@ project, every agent's CLI and login. `agentmesh task show <id>` explains a fail
 | `agentmesh` is not recognized | Run `npm link` in the checkout, or use `npm run agentmesh -- <command>`. A global install without dev dependencies needs `dist/cli.mjs` (`npm run build:cli`). |
 | Completion does nothing | Reload the profile (`. $PROFILE`, or open a new shell) after appending the script; in zsh the `_agentmesh` file must be on `$fpath` before `compinit`. |
 | Output in the wrong language | `--lang tr` or `--lang en`, or set `AGENTMESH_LANG` once in the profile. |
+| Task failed: "model is not supported" / unusable model | The agent's default model is not on the account. `agentmesh task edit <id> --model <m>` (also for a task that already ran) then `agentmesh task retry <id>`; for a whole job `agentmesh goal … --model <m>`. In manager mode the escalation agent takes such a task over by itself. |
+| Manager mode: a task "waits for your review" | `agentmesh task show <id>` lists the manager history and why (no readable verdict twice, rounds used up, merge conflict, unreadable result). Review it yourself (`review`, `approve`, `changes`), or ask the manager again: `agentmesh run` (a new process forgets what was left to you) or *Let the manager review* in the app. |
+| Manager mode: Stop | Stop (or Ctrl+C in `run`/`goal`) also stops the manager: nothing is accepted or started afterwards. `agentmesh run` continues later, reviewing what was left waiting. |
+| Manager mode costs more than expected | Every review and the final check are model calls; `agentmesh usage` shows them on the manager's row. Lower `managerMaxRounds`, use a cheaper worker model, or set `maxCostUsd`. |
 
 ## Legacy config mode
 
