@@ -367,44 +367,44 @@ function App() {
       {dagOpen && <DagView state={state} selectedId={task?.id} onSelect={select} onClose={() => setDagOpen(false)} locale={locale} />}
       {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
       {prefsOpen && <PreferencesDialog prefs={prefs} onChange={updatePrefs} onClose={() => setPrefsOpen(false)} />}
-      {paletteMode && <CommandPalette state={state} api={api} taskId={task?.id} initialMode={paletteMode}
+      {paletteMode && <CommandPalette state={state} api={api} taskId={task?.id} initialMode={paletteMode} locale={locale}
         onClose={() => setPaletteMode(undefined)}
         onSelectTask={select}
         onOpenFile={(path) => { if (task) { setView("code"); setOpenTarget({ taskId: task.id, path, seq: (openTarget?.seq ?? 0) + 1 }); } }}
         actions={[
-          { id: "new-task", label: "Yeni görev oluştur", shortcut: shortcutKeys("newTask"), disabled: state.busy || pending, run: () => setCreating(true) },
-          { id: "workflow-presets", label: "İş akışı şablonları", disabled: state.busy || pending, run: () => setPresetsOpen(true) },
-          { id: "plan", label: "Hedefi ajanlara planlat", disabled: state.busy || pending, run: () => setPlanning(true) },
-          { id: "start", label: "Ajanları başlat", disabled: state.busy || !ready || pending || !!contextPending, run: start },
-          { id: "stop", label: "Çalışan ajanları durdur", disabled: !state.busy || pending, run: () => void act(() => api.cancel()) },
-          { id: "retry-failed", label: "Başarısızları yeniden sıraya al", hint: `${failedCount} başarısız ya da engellenmiş görev`, disabled: !failedCount || state.busy || pending, run: () => void act(async () => {
+          { id: "new-task", label: t(locale, "cmd.new-task"), shortcut: shortcutKeys("newTask"), disabled: state.busy || pending, run: () => setCreating(true) },
+          { id: "workflow-presets", label: t(locale, "cmd.workflow-presets"), disabled: state.busy || pending, run: () => setPresetsOpen(true) },
+          { id: "plan", label: t(locale, "cmd.plan"), disabled: state.busy || pending, run: () => setPlanning(true) },
+          { id: "start", label: t(locale, "cmd.start"), disabled: state.busy || !ready || pending || !!contextPending, run: start },
+          { id: "stop", label: t(locale, "cmd.stop"), disabled: !state.busy || pending, run: () => void act(() => api.cancel()) },
+          { id: "retry-failed", label: t(locale, "cmd.retry-failed"), hint: t(locale, "cmdHint.retry-failed").replace("{n}", String(failedCount)), disabled: !failedCount || state.busy || pending, run: () => void act(async () => {
             const ids = await api.retryFailed();
             setNotice(t(locale, "notice.requeued").replace("{n}", String(ids.length)));
           }) },
-          { id: "review", label: "Seçili görevi incele", disabled: !task?.worktree || task.status === "running", run: () => { if (task) openReview(task.id); } },
-          { id: "view-overview", label: "Görünüm: Genel", run: () => setView("overview") },
-          { id: "view-code", label: "Görünüm: Kod ve terminal", run: () => setView("code") },
-          { id: "view-activity", label: "Görünüm: Akış, ortak bilgi ve mesajlar", run: () => setView("activity") },
-          { id: "integration-pr", label: "Entegrasyon geçmişi ve PR özeti", run: () => setIntegrationOpen(true) },
-          { id: "export-plan", label: "Planı dışa aktar…", hint: "Görev listesini JSON olarak kaydet; durum ve raporlar hariç", disabled: !tasks.length || pending, run: () => void act(async () => {
+          { id: "review", label: t(locale, "cmd.review"), disabled: !task?.worktree || task.status === "running", run: () => { if (task) openReview(task.id); } },
+          { id: "view-overview", label: t(locale, "cmd.view-overview"), run: () => setView("overview") },
+          { id: "view-code", label: t(locale, "cmd.view-code"), run: () => setView("code") },
+          { id: "view-activity", label: t(locale, "cmd.view-activity"), run: () => setView("activity") },
+          { id: "integration-pr", label: t(locale, "cmd.integration-pr"), run: () => setIntegrationOpen(true) },
+          { id: "export-plan", label: t(locale, "cmd.export-plan"), hint: t(locale, "cmdHint.export-plan"), disabled: !tasks.length || pending, run: () => void act(async () => {
             const result = await api.exportPlan();
             if (result) setNotice(t(locale, "notice.exported").replace("{n}", String(result.tasks)).replace("{path}", result.path));
           }) },
-          { id: "import-plan", label: "Plan içe aktar…", hint: "Bir plan dosyasındaki görevleri ekle", disabled: state.busy || pending, run: () => void act(async () => {
+          { id: "import-plan", label: t(locale, "cmd.import-plan"), hint: t(locale, "cmdHint.import-plan"), disabled: state.busy || pending, run: () => void act(async () => {
             const result = await api.importPlan();
             if (!result) return;
             const renamed = Object.entries(result.renamed).map(([from, to]) => `${from} → ${to}`);
             const reassigned = Object.entries(result.reassigned).map(([from, to]) => t(locale, "notice.agentRenamed").replace("{from}", from).replace("{to}", to));
             setNotice(`${t(locale, "notice.imported").replace("{n}", String(result.tasks.length))}${[...renamed, ...reassigned].length ? ` ${[...renamed, ...reassigned].join(", ")}.` : ""}`);
           }) },
-          { id: "dag-view", label: "Bağımlılık haritası (DAG)", disabled: !tasks.length, run: () => setDagOpen(true) },
-          { id: "storage", label: "Depolama ve bakım tanısı", run: () => setStorageOpen(true) },
-          { id: "search", label: "Çalışma alanında ara", shortcut: shortcutKeys("search"), disabled: !task, run: () => setSearchOpen(true) },
-          { id: "agents", label: "Ajan merkezi ve bağlantılar", run: () => setAgentCenter(true) },
-          { id: "prefs", label: "Tema, yazı boyutu ve dil tercihleri", run: () => setPrefsOpen(true) },
-          { id: "toggle-sidebar", label: "Kenar çubuğunu aç/kapat", shortcut: shortcutKeys("sidebar"), run: () => setSidebar((v) => !v) },
-          { id: "toggle-panel", label: "Terminali aç/kapat", shortcut: shortcutKeys("terminal"), run: () => { setView("code"); setTerminal((v) => !v); } },
-          { id: "shortcuts", label: "Klavye kısayolları", shortcut: shortcutKeys("help"), run: () => setHelpOpen(true) },
+          { id: "dag-view", label: t(locale, "cmd.dag-view"), disabled: !tasks.length, run: () => setDagOpen(true) },
+          { id: "storage", label: t(locale, "cmd.storage"), run: () => setStorageOpen(true) },
+          { id: "search", label: t(locale, "cmd.search"), shortcut: shortcutKeys("search"), disabled: !task, run: () => setSearchOpen(true) },
+          { id: "agents", label: t(locale, "cmd.agents"), run: () => setAgentCenter(true) },
+          { id: "prefs", label: t(locale, "cmd.prefs"), run: () => setPrefsOpen(true) },
+          { id: "toggle-sidebar", label: t(locale, "cmd.toggle-sidebar"), shortcut: shortcutKeys("sidebar"), run: () => setSidebar((v) => !v) },
+          { id: "toggle-panel", label: t(locale, "cmd.toggle-panel"), shortcut: shortcutKeys("terminal"), run: () => { setView("code"); setTerminal((v) => !v); } },
+          { id: "shortcuts", label: t(locale, "cmd.shortcuts"), shortcut: shortcutKeys("help"), run: () => setHelpOpen(true) },
         ]} />}
       {searchOpen && task && <SearchPanel api={api} taskId={task.id} onClose={() => setSearchOpen(false)}
         onOpenMatch={(path, line, column) => { setView("code"); setOpenTarget({ taskId: task.id, path, line, column, seq: (openTarget?.seq ?? 0) + 1 }); }} />}

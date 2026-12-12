@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
-import { STATUS_LABEL } from "./status.js";
+import { t } from "./i18n.js";
+import type { LocalePreference } from "./preferences.js";
 import { Keys } from "./shortcut-help.js";
 import "./styles/dialogs.css";
 
@@ -16,8 +17,9 @@ export interface PaletteAction {
   run: () => void;
 }
 
-export function CommandPalette({ state, api, taskId, initialMode, actions, onSelectTask, onOpenFile, onClose }: {
+export function CommandPalette({ state, api, taskId, initialMode, actions, onSelectTask, onOpenFile, onClose, locale = "tr" }: {
   state: DesktopState;
+  locale?: LocalePreference;
   api: DesktopAPI;
   taskId?: string;
   initialMode: PaletteMode;
@@ -67,7 +69,7 @@ export function CommandPalette({ state, api, taskId, initialMode, actions, onSel
           id: `file:${path}`,
           title: path.split("/").pop() ?? path,
           subtitle: path,
-          meta: "dosya",
+          meta: t(locale, "palette.file"),
           keys: undefined as string[] | undefined,
           run: () => { onOpenFile(path); onClose(); },
         }));
@@ -84,9 +86,9 @@ export function CommandPalette({ state, api, taskId, initialMode, actions, onSel
       }));
     const taskEntries = state.snapshot.tasks.map((task) => ({
       id: `task:${task.id}`,
-      title: `Göreve geç: ${task.title}`,
+      title: t(locale, "palette.goToTask").replace("{title}", task.title),
       subtitle: `@${task.agentId} · ${task.id}`,
-      meta: STATUS_LABEL[task.status],
+      meta: t(locale, `task.${task.status}`),
       keys: undefined as string[] | undefined,
       run: () => { onSelectTask(task.id); onClose(); },
     }));
@@ -95,7 +97,7 @@ export function CommandPalette({ state, api, taskId, initialMode, actions, onSel
     return all
       .filter((item) => item.title.toLowerCase().includes(trimmed) || (item.subtitle ?? "").toLowerCase().includes(trimmed))
       .slice(0, 60);
-  }, [actions, effectiveMode, files, onClose, onOpenFile, onSelectTask, state.snapshot.tasks, trimmed]);
+  }, [actions, effectiveMode, files, locale, onClose, onOpenFile, onSelectTask, state.snapshot.tasks, trimmed]);
 
   useEffect(() => { setCursor(0); }, [trimmed, effectiveMode]);
 
@@ -112,23 +114,23 @@ export function CommandPalette({ state, api, taskId, initialMode, actions, onSel
     }
   }
 
-  return <dialog className="palette-dialog" ref={dialog} aria-label="Komut paleti ve hızlı dosya açıcı"
+  return <dialog className="palette-dialog" ref={dialog} aria-label={t(locale, "palette.label")}
     onCancel={onClose} onKeyDown={onKeyDown}>
     <div className="palette-head">
       <span className="palette-prefix" aria-hidden>{effectiveMode === "commands" ? ">" : "⌘"}</span>
       <input ref={inputRef} value={query}
-        placeholder={effectiveMode === "commands" ? "Komut veya görev ara… (dosya için sekme değiştirin)" : "Dosya adı veya yolu yazın…"}
-        aria-label="Komut veya dosya ara"
+        placeholder={t(locale, effectiveMode === "commands" ? "palette.placeholderCommands" : "palette.placeholderFiles")}
+        aria-label={t(locale, "palette.search")}
         onChange={(e) => setQuery(e.target.value)} />
       <div className="palette-tabs">
-        <button type="button" className={mode === "commands" ? "on" : ""} onClick={() => setMode("commands")}>Komutlar</button>
-        <button type="button" className={mode === "files" ? "on" : ""} disabled={!taskId} onClick={() => setMode("files")}>Dosyalar</button>
+        <button type="button" className={mode === "commands" ? "on" : ""} onClick={() => setMode("commands")}>{t(locale, "palette.commands")}</button>
+        <button type="button" className={mode === "files" ? "on" : ""} disabled={!taskId} onClick={() => setMode("files")}>{t(locale, "palette.files")}</button>
       </div>
     </div>
     {fileError && <p className="file-error" role="alert">{fileError}</p>}
     <ul className="palette-list" role="listbox">
-      {mode === "files" && loadingFiles && <li className="empty">Dosyalar taranıyor…</li>}
-      {!loadingFiles && !items.length && <li className="empty">Eşleşen öğe bulunamadı.</li>}
+      {mode === "files" && loadingFiles && <li className="empty">{t(locale, "palette.scanning")}</li>}
+      {!loadingFiles && !items.length && <li className="empty">{t(locale, "palette.noMatch")}</li>}
       {items.map((item, idx) => <li key={item.id} role="option" aria-selected={idx === cursor}>
         <button type="button" className={`palette-item ${idx === cursor ? "active" : ""}`}
           onMouseEnter={() => setCursor(idx)} onClick={item.run}>
