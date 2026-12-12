@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { createHash } from "node:crypto";
 import { DesktopService } from "../src/desktop/service.js";
+import { worktreesRoot } from "../src/core/worktrees.js";
 import type { AgentAdapter, AgentExecution, AgentResult } from "../src/core/contracts.js";
 import type { AgentConfig } from "../src/core/config.js";
 
@@ -384,11 +386,26 @@ test("a result whose worktree is gone is left to the user and the others are sti
   } finally { await f.cleanup(); }
 });
 
-test("a task that fails before any agent runs (dirty repository) is not handed on; the note says to fix the environment", async () => {
-  const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }, { id: "senior", provider: "claude" }];
+test("a dirty repository stops the run before anything starts, with a clear error; no task fails", async () => {
+  const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }];
   const f = fixture(agents, writes("v2"));
   try {
     writeFileSync(join(f.repo, "initial.txt"), "edited but not committed\n");
+    f.service.updateSettings({ managerAgentId: "lead" });
+    assert.throws(() => f.service.start(), /commit edilmemiş değişiklikler var/);
+    await assert.rejects(f.service.planGoal("anything", { managerAgentId: "lead" }), /commit edilmemiş değişiklikler var/, "no plan is paid for");
+    assert.deepEqual(f.calls, []);
+    assert.equal(status(f.service).status, "pending");
+  } finally { await f.cleanup(); }
+});
+
+test("a task that fails before any agent runs is not handed on; the note says to fix the environment", async () => {
+  const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }, { id: "senior", provider: "claude" }];
+  const f = fixture(agents, writes("v2"));
+  try {
+    // Something already sits where the task's worktree goes, so preparing it fails before the worker runs.
+    const blocker = join(worktreesRoot(f.repo), createHash("sha256").update("feature").digest("hex").slice(0, 16));
+    mkdirSync(blocker, { recursive: true });
     f.service.managerJudge = async () => '{"decision": "approve"}';
     f.service.updateSettings({ managerAgentId: "lead", managerEscalateAgentId: "senior" });
     f.service.start();
