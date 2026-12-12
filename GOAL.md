@@ -164,7 +164,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 86. CHANGELOG: faz 2n (kenar çubuğu, başlık/şeritler, palet, olay satırları i18n; genişletilmiş İngilizce smoke; i18n belgesi).
 - [ ] 87. Masaüstü i18n: kalan dialoglar — görev formu, inceleme dialogu, ajan merkezi, proje ayarları, plan dialogu, depolama paneli; her biri ayrı commit olabilir. Smoke İngilizce denetimini açılan dialoglara genişlet.
 - [ ] 88. Masaüstü i18n: ajan çıktı satırları (describeOutputEntry: "Model turu başladı" vb.) için de `textEn`.
-- [ ] 89. `STATUS_LABEL` (desktop/status.ts) kalan kullanımlarını `t(locale, task.*)` ile değiştir; kullanılmıyorsa kaldır.
+- [x] 89. `STATUS_LABEL` (desktop/status.ts) kalan kullanımlarını `t(locale, task.*)` ile değiştir; kullanılmıyorsa kaldır.
 - [ ] 90. README (tr/en): arayüz dili tercihi (masaüstü tercihleri, CLI --lang) tek paragraf.
 
 ## Açık sorular
@@ -174,6 +174,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 08:27 — #89 STATUS_LABEL ve grup etiketleri kaldırıldı (kullanıcısı kalmamıştı; etiketler task.*/group.* anahtarlarında); 278/278, smoke yeşil.
 
 - 2026-12-12 08:24 — #86 CHANGELOG faz 2n.
 
@@ -326,7 +328,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T08:24:28+03:00
+Heartbeat: 2026-12-12T08:26:01+03:00
 
 ## Durum
 
