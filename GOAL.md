@@ -107,7 +107,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 - [x] 50. CHANGELOG: faz 2g (`tasks --status`, sözlük testi, görev listesi ok tuşları, `task show` bağımlılık durumu, README).
 - [x] 51. Completion: `--status` değerleri (virgülden sonra da) bash/pwsh/zsh; davranış testi (bash+pwsh).
 - [x] 52. CLI `task show`: engellenmiş (blocked) görevde nedeni — hangi bağımlılık başarısız/iptal — ve `task retry <dep>` ipucu (tr/en) + test.
-- [ ] 53. docs/architecture.md: CLI ile masaüstünün paylaştığı DesktopService eylemleri (retryFailed, plan dışa/içe aktarma, settings) ve `--json` hata sözleşmesi.
+- [x] 53. docs/architecture.md: CLI ile masaüstünün paylaştığı DesktopService eylemleri (retryFailed, plan dışa/içe aktarma, settings) ve `--json` hata sözleşmesi.
 
 ## Açık sorular
 
@@ -116,6 +116,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 07:30 — #53 docs/architecture.md: paylaşılan DesktopService eylemleri tablosu (koda karşı doğrulandı) + `--json` hata sözleşmesi. Not: kenar çubuğu bütçe ölçeri usage.ts'i kullanmıyor, ayrı hesap. Faz 2h bitti.
 
 - 2026-12-12 07:22 — #52 `task show` engellenmiş görevde kök neden (engelli zincir boyunca başarısız görev), ipucu `retry --failed` ya da kökün retry'ı; `--json` blockedBy; tr/en testli; 261/261.
 
@@ -195,7 +197,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T06:15:09+03:00
+Heartbeat: 2026-12-12T06:16:52+03:00
 
 ## Durum
 
