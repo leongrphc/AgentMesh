@@ -18,7 +18,7 @@ import { createWorkspaceEntry, listWorkspace, listAllWorkspaceFiles, readWorkspa
 import type { DesktopState, DesktopReview, StorageStats, StorageWorktreeInfo, TaskDraft } from "./contracts.js";
 import { Terminals } from "./terminals.js";
 import { sendProviderMessage, validateProviderMessage, type ProviderMessageInput, type ProviderMessageResult } from "../adapters/provider-message.js";
-import type { AgentAdapter, AgentUsage, CrossReviewRecord, MessageDraft } from "../core/contracts.js";
+import type { AgentAdapter, AgentUsage, CrossReviewRecord, MessageDraft, TaskRecord } from "../core/contracts.js";
 import { maintainJournal } from "../core/journal-maintenance.js";
 import { listCodexProfiles } from "../adapters/codex-profiles.js";
 import { CodexAppServerAdapter } from "../adapters/codex-app-server.js";
@@ -703,6 +703,10 @@ export class DesktopService {
       const maxRounds = settings.managerMaxRounds ?? DEFAULT_MANAGER_ROUNDS;
       const escalate = settings.managerEscalateAgentId && this.config.agents.some((agent) => agent.id === settings.managerEscalateAgentId)
         ? settings.managerEscalateAgentId : undefined;
+      type Verdict = { decision: "approve" | "changes"; feedback: string };
+      type Item = { task: TaskRecord; round: number; review: DesktopReview; verdict?: Verdict; byAgentmesh: boolean; ask: boolean };
+      const items: Item[] = [];
+      // 1. Failures and conflicts need no manager call.
       for (const task of this.state().snapshot.tasks) {
         if (this.running || !this.engine) return;
         if (task.status === "failed" && !this.managerStuck.has(task.id)) {
@@ -725,51 +729,40 @@ export class DesktopService {
           continue;
         }
         if (task.status !== "pending_review" || !task.review || task.mergeConflict || this.managerStuck.has(task.id)) continue;
-        const round = task.feedback?.round ?? 0;
-        let verdict: { decision: "approve" | "changes"; feedback: string } | undefined;
-        const testFeedback = failedTestFeedback(task.tests);
         const review = this.review(task.id);
-        if (testFeedback) verdict = { decision: "changes", feedback: testFeedback };
-        else if (review.inspection.violations.length) {
-          verdict = { decision: "changes", feedback: `Only change files inside the task scope (${task.allowedPaths.join(", ")}). Revert: ${review.inspection.violations.join(", ")}` };
-        } else {
-          this.managerTask = task.id; this.publish();
-          try {
-            const prompt = managerPrompt({ task, changedPaths: review.inspection.changedPaths, diff: review.inspection.trackedDiff,
-              newFiles: review.inspection.untrackedPreviews, tests: task.tests, round, maxRounds, previousFeedback: task.feedback?.text,
-              project: [projectOverview(this.config.repoPath), projectConventions(this.config.repoPath)].filter(Boolean).join("\n\n") });
-            // One more try when the call fails or the answer has no verdict line; then the user decides.
-            let answer = "";
-            for (let attempt = 0; attempt < 2 && !verdict; attempt++) {
-              const started = Date.now();
-              try {
-                const reply = await this.askManager(managerId, attempt ? `${prompt}\n\n${MANAGER_RETRY_NOTE}` : prompt, task);
-                this.engine.recordManagerUsage(task.id, Date.now() - started, reply.usage);
-                answer = reply.text;
-                verdict = parseVerdict(answer);
-              } catch (error) {
-                if (attempt) throw error;
-                this.managerNote(task.id, `Yönetici yanıt vermedi, yeniden soruluyor: ${String(error).slice(0, 200)}`);
-              }
-              if (this.running || !this.engine) return;
-            }
-            // Keep the manager's reasoning on the task, where the cross-review card shows it.
-            const reasoning = answer.replace(/\{[^{}]*"decision"[^{}]*\}\s*$/, "").trim();
-            if (reasoning || verdict) {
-              this.engine.recordCrossReview(task.id, { reviewerAgentId: managerId, digest: review.inspection.digest, at: new Date().toISOString(),
-                summary: safeLog(`${verdict ? `**${verdict.decision === "approve" ? "Kabul" : "Düzeltme istendi"}** · ` : ""}${reasoning || verdict!.feedback || "—"}`).slice(0, 8000) });
-            }
-          } catch (error) {
-            this.managerNote(task.id, `Yönetici incelemesi yapılamadı: ${String(error)}`, true);
-            this.managerStuck.add(task.id);
-            continue;
-          } finally { this.managerTask = undefined; this.publish(); }
+        const testFeedback = failedTestFeedback(task.tests);
+        const verdict = testFeedback ? { decision: "changes" as const, feedback: testFeedback }
+          : review.inspection.violations.length ? { decision: "changes" as const,
+            feedback: `Only change files inside the task scope (${task.allowedPaths.join(", ")}). Revert: ${review.inspection.violations.join(", ")}` }
+          : undefined;
+        items.push({ task, round: task.feedback?.round ?? 0, review, verdict, byAgentmesh: !!verdict, ask: !verdict });
+      }
+      // 2. Ask the manager about the rest, several at once (up to the parallel agent count).
+      const queue = items.filter((item) => item.ask);
+      const limit = Math.max(1, this.state().maxParallel);
+      const inFlight = new Set<string>();
+      const showing = () => { this.managerTask = inFlight.size ? [...inFlight].join(", ") : undefined; this.publish(); };
+      const worker = async () => {
+        for (let item = queue.shift(); item; item = queue.shift()) {
+          if (this.running || !this.engine) return;
+          inFlight.add(item.task.id); showing();
+          try { item.verdict = await this.judgeTask(managerId, item.task, item.review, item.round, maxRounds); }
+          catch (error) {
+            this.managerNote(item.task.id, `Yönetici incelemesi yapılamadı: ${String(error)}`, true);
+            this.managerStuck.add(item.task.id);
+            item.ask = false; item.verdict = undefined; item.round = -1;
+          } finally { inFlight.delete(item.task.id); showing(); }
         }
+      };
+      await Promise.all(Array.from({ length: Math.min(limit, queue.length) }, worker));
+      // 3. Apply the decisions in task order, so merges into the integration branch stay deterministic.
+      for (const { task, round, review, verdict, byAgentmesh } of items) {
         if (this.running || !this.engine) return;
+        if (round < 0) continue;
         const next = nextStep(verdict, task, round, maxRounds, escalate);
         if (next.action === "approve") {
           if (!review.canApprove) { this.managerStuck.add(task.id); this.managerNote(task.id, "Yönetici kabul etti ama inceleme onaylanabilir durumda değil; karar sizde", true); continue; }
-          try { this.engine.approveTask(task.id, task.review.digest); }
+          try { this.engine.approveTask(task.id, task.review!.digest); }
           catch (error) {
             // A conflict with work accepted earlier needs a person (the review dialog resolves it); keep going with the rest.
             this.managerStuck.add(task.id);
@@ -786,7 +779,7 @@ export class DesktopService {
           this.managerNote(task.id, `Yönetici kabul etti (${round} düzeltme turu)`);
         } else if (next.action === "changes") {
           this.engine.recordManagerReview(task.id, { at: new Date().toISOString(), decision: "changes", agentId: task.agentId, feedback: next.feedback,
-            by: testFeedback || review.inspection.violations.length ? "agentmesh" : managerId });
+            by: byAgentmesh ? "agentmesh" : managerId });
           this.engine.requestChanges(task.id, next.feedback);
           this.managerNote(task.id, `Yönetici düzeltme istedi (tur ${round + 1}/${maxRounds}): ${next.feedback.split("\n")[0]}`);
         } else if (next.action === "escalate") {
@@ -828,6 +821,37 @@ export class DesktopService {
         try { this.applyIntegration(); } catch (error) { this.managerNote(undefined, `Projeye uygulanamadı: ${String(error)}`, true); }
       }
     }
+  }
+
+  /**
+   * One manager review: asks (again once when the call fails or the answer has no verdict), records the
+   * cost and keeps the reasoning on the task. Undefined when there is still no verdict.
+   */
+  private async judgeTask(managerId: string, task: TaskRecord, review: DesktopReview, round: number, maxRounds: number) {
+    const prompt = managerPrompt({ task, changedPaths: review.inspection.changedPaths, diff: review.inspection.trackedDiff,
+      newFiles: review.inspection.untrackedPreviews, tests: task.tests, round, maxRounds, previousFeedback: task.feedback?.text,
+      project: [projectOverview(this.config!.repoPath), projectConventions(this.config!.repoPath)].filter(Boolean).join("\n\n") });
+    let answer = "";
+    let verdict: ReturnType<typeof parseVerdict>;
+    for (let attempt = 0; attempt < 2 && !verdict; attempt++) {
+      const started = Date.now();
+      try {
+        const reply = await this.askManager(managerId, attempt ? `${prompt}\n\n${MANAGER_RETRY_NOTE}` : prompt, task);
+        this.engine!.recordManagerUsage(task.id, Date.now() - started, reply.usage);
+        answer = reply.text;
+        verdict = parseVerdict(answer);
+      } catch (error) {
+        if (attempt) throw error;
+        this.managerNote(task.id, `Yönetici yanıt vermedi, yeniden soruluyor: ${String(error).slice(0, 200)}`);
+      }
+    }
+    // Keep the manager's reasoning on the task, where the cross-review card shows it.
+    const reasoning = answer.replace(/\{[^{}]*"decision"[^{}]*\}\s*$/, "").trim();
+    if (reasoning || verdict) {
+      this.engine!.recordCrossReview(task.id, { reviewerAgentId: managerId, digest: review.inspection.digest, at: new Date().toISOString(),
+        summary: safeLog(`${verdict ? `**${verdict.decision === "approve" ? "Kabul" : "Düzeltme istendi"}** · ` : ""}${reasoning || verdict!.feedback || "—"}`).slice(0, 8000) });
+    }
+    return verdict;
   }
 
   /**

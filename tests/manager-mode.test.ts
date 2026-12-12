@@ -254,3 +254,28 @@ test("a merge conflict on acceptance is left to the user and the pass goes on wi
     assert.ok(!notes(f.service).some((text) => /Yönetici durdu/.test(text)), "the pass did not stop");
   } finally { await f.cleanup(); }
 });
+
+test("the manager reviews several results at once, up to the parallel agent count, and accepts them in task order", async () => {
+  const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }];
+  const f = fixture(agents, (input) => {
+    writeFileSync(join(input.workspaceRoot, input.task.id === "feature" ? "feature.txt" : `${input.task.id}.txt`), "ok\n");
+    return { summary: `wrote ${input.task.id}` };
+  }, [{ id: "two", dependsOn: [] }, { id: "three", dependsOn: [] }]);
+  try {
+    let active = 0, peak = 0;
+    f.service.managerJudge = async (prompt) => {
+      if (prompt.includes("Final check")) return '{"decision": "done", "tasks": []}';
+      active++; peak = Math.max(peak, active);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      active--;
+      return '{"decision": "approve"}';
+    };
+    f.service.setParallelism(2);
+    f.service.updateSettings({ managerAgentId: "lead" });
+    f.service.start();
+    await until(f.service, () => f.service.state().snapshot.tasks.every((task) => task.status === "completed"), "all accepted");
+    assert.equal(peak, 2, "two reviews ran at the same time, never more");
+    const accepted = notes(f.service).filter((text) => /kabul etti \(/.test(text));
+    assert.equal(accepted.length, 3);
+  } finally { await f.cleanup(); }
+});
