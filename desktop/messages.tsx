@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { DesktopAPI, DesktopState } from "../src/desktop/contracts.js";
 import type { MessageDraft, HistoryPage, MessageHistoryEntry } from "../src/core/contracts.js";
+import { t } from "./i18n.js";
+import type { LocalePreference } from "./preferences.js";
 
-const deliveryLabels = { sending: "Gönderiliyor", accepted: "Kabul edildi", queued: "Sırada", uncertain: "Teslim belirsiz" };
-
-export function Messages({ state, api, taskId, selectedOnly }: {
-  state: DesktopState; api: DesktopAPI; taskId?: string; selectedOnly: boolean;
+export function Messages({ state, api, taskId, selectedOnly, locale = "tr" }: {
+  state: DesktopState; api: DesktopAPI; taskId?: string; selectedOnly: boolean; locale?: LocalePreference;
 }) {
   const [to, setTo] = useState("*");
   const [kind, setKind] = useState<MessageDraft["kind"]>("progress");
@@ -24,33 +24,32 @@ export function Messages({ state, api, taskId, selectedOnly }: {
       try {
         await api.sendMessage({ to, kind, body, idempotencyKey: submission.current.key });
         setBody(""); submission.current = undefined;
-        setNotice("Mesaj kaydedildi. Teslim durumu aşağıda görev bazında gösterilir.");
+        setNotice(t(locale, "msg.saved"));
       } catch (error) { setError(String(error)); }
       finally { setSending(false); }
     }}>
       <div className="message-fields">
-        <label>Alıcı<select aria-label="Mesaj alıcısı" value={to} disabled={sending} onChange={(event) => setTo(event.target.value)}>
-          <option value="*">Tüm ajanlar</option>{state.agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.id}</option>)}
+        <label>{t(locale, "msg.to")}<select aria-label={t(locale, "msg.toAria")} value={to} disabled={sending} onChange={(event) => setTo(event.target.value)}>
+          <option value="*">{t(locale, "msg.all")}</option>{state.agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.id}</option>)}
         </select></label>
-        <label>Tür<select aria-label="Mesaj türü" value={kind} disabled={sending} onChange={(event) => setKind(event.target.value as MessageDraft["kind"])}>
-          <option value="progress">Yönlendirme / ilerleme</option><option value="question">Soru</option>
+        <label>{t(locale, "msg.kind")}<select aria-label={t(locale, "msg.kindAria")} value={kind} disabled={sending} onChange={(event) => setKind(event.target.value as MessageDraft["kind"])}>
+          <option value="progress">{t(locale, "msg.progress")}</option><option value="question">{t(locale, "msg.question")}</option>
         </select></label>
       </div>
-      <label>Mesaj<textarea aria-label="Proje mesajı" rows={3} maxLength={16384} required value={body} disabled={sending}
+      <label>{t(locale, "msg.body")}<textarea aria-label={t(locale, "msg.bodyAria")} rows={3} maxLength={16384} required value={body} disabled={sending}
         onChange={(event) => setBody(event.target.value)} /></label>
-      <p>{agent ? agent.liveMessages ? "Aktif görevde canlı teslim desteklenir; görev yoksa sırada bekler." : "Bu bağlantıda mesaj sonraki görev veya açık yeniden denemede iletilir."
-        : "Canlı teslim destekleyen aktif görevlere iletilir; diğer görevler için sırada bekler."}</p>
-      <button type="submit" className="primary" disabled={sending || !body.trim()}>{sending ? "Kaydediliyor…" : "Mesajı kaydet ve ilet"}</button>
+      <p>{t(locale, agent ? agent.liveMessages ? "msg.live" : "msg.nextRun" : "msg.broadcast")}</p>
+      <button type="submit" className="primary" disabled={sending || !body.trim()}>{t(locale, sending ? "form.saving" : "msg.send")}</button>
       {error && <p className="file-error" role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
     </form>
-    {inbox && <p className="inbox-status">Seçili görev: {inbox.cursor} ardışık mesaj kabul edildi · {inbox.pending} bekleyen · {inbox.uncertain} belirsiz</p>}
-    <MessageHistory key={JSON.stringify([taskId, selectedOnly])} state={state} api={api} taskId={selectedOnly ? taskId : undefined} />
+    {inbox && <p className="inbox-status">{t(locale, "msg.inbox").replace("{cursor}", String(inbox.cursor)).replace("{pending}", String(inbox.pending)).replace("{uncertain}", String(inbox.uncertain))}</p>}
+    <MessageHistory key={JSON.stringify([taskId, selectedOnly])} locale={locale} state={state} api={api} taskId={selectedOnly ? taskId : undefined} />
   </div>;
 }
 
 
-function MessageHistory({ state, api, taskId }: { state: DesktopState; api: DesktopAPI; taskId?: string }) {
+function MessageHistory({ state, api, taskId, locale }: { state: DesktopState; api: DesktopAPI; taskId?: string; locale: LocalePreference }) {
   const [page, setPage] = useState<HistoryPage<MessageHistoryEntry>>();
   const [cursors, setCursors] = useState<number[]>([]);
   const [refresh, setRefresh] = useState(0);
@@ -66,22 +65,22 @@ function MessageHistory({ state, api, taskId }: { state: DesktopState; api: Desk
     }, reason => { if (!cancelled) setError(String(reason)); }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [id, workspaceRoot, taskId, before, refresh, state.historyCounts.messageRevision, api]);
-  return <section aria-label="Mesaj geçmişi" aria-busy={loading}>
-    <h3>Mesaj geçmişi{page ? ` · ${page.total}` : ""}</h3>
-    {loading && <p role="status">Mesajlar yükleniyor…</p>}
+  return <section aria-label={t(locale, "msg.history")} aria-busy={loading}>
+    <h3>{t(locale, "msg.history")}{page ? ` · ${page.total}` : ""}</h3>
+    {loading && <p role="status">{t(locale, "msg.loading")}</p>}
     {error && <p className="file-error" role="alert">{error}</p>}
-    {page && !page.entries.length && <p className="empty">Bu kapsamda mesaj yok.</p>}
+    {page && !page.entries.length && <p className="empty">{t(locale, "msg.none")}</p>}
     {page?.entries.map(({ message, deliveries, deliveryCount }) => <article className="context-item" key={message.id}>
-      <b>{message.from === "@user" ? "Sen" : message.from} → {message.to === "*" ? "Tüm ajanlar" : message.to}</b>
-      <p>{message.body}</p><small>{message.kind} · {message.taskId === "@user" ? "Kullanıcı mesajı" : message.taskId}</small>
+      <b>{message.from === "@user" ? t(locale, "msg.you") : message.from} → {message.to === "*" ? t(locale, "msg.all") : message.to}</b>
+      <p>{message.body}</p><small>{message.kind} · {message.taskId === "@user" ? t(locale, "msg.userMessage") : message.taskId}</small>
       <p className="message-deliveries">{deliveries.length ? deliveries.map(delivery =>
-        <span key={delivery.taskId}>{delivery.taskId}: {deliveryLabels[delivery.status]}{delivery.mode === "live" ? " · canlı" : " · görev istemi"}</span>) : "Teslim bekliyor"}</p>
-      {deliveryCount > deliveries.length && <p>{deliveryCount - deliveries.length} teslim kaydı daha var. İlgili görevi seçip Seçili görev filtresini açın.</p>}
+        <span key={delivery.taskId}>{delivery.taskId}: {t(locale, `msg.${delivery.status}`)}{t(locale, delivery.mode === "live" ? "msg.modeLive" : "msg.modePrompt")}</span>) : t(locale, "msg.waiting")}</p>
+      {deliveryCount > deliveries.length && <p>{t(locale, "msg.more").replace("{n}", String(deliveryCount - deliveries.length))}</p>}
     </article>)}
     <div className="context-actions">
-      <button disabled={loading || !cursors.length} onClick={() => setCursors(previous => previous.slice(0, -1))}>Daha yeni mesajlar</button>
-      <button disabled={loading || !page?.nextBefore} onClick={() => { if (page?.nextBefore) setCursors(previous => [...previous, page.nextBefore!]); }}>Daha eski mesajlar</button>
-      <button disabled={loading} onClick={() => { setCursors([]); setRefresh(value => value + 1); }}>En yeni mesajlar</button>
+      <button disabled={loading || !cursors.length} onClick={() => setCursors(previous => previous.slice(0, -1))}>{t(locale, "msg.newer")}</button>
+      <button disabled={loading || !page?.nextBefore} onClick={() => { if (page?.nextBefore) setCursors(previous => [...previous, page.nextBefore!]); }}>{t(locale, "msg.older")}</button>
+      <button disabled={loading} onClick={() => { setCursors([]); setRefresh(value => value + 1); }}>{t(locale, "msg.latest")}</button>
     </div>
   </section>;
 }

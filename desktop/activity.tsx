@@ -53,8 +53,8 @@ export function Activity({ state, api, taskId, tab, onTab, locale = "tr" }: {
           </div>
         </li>)}</ol>
         : <div className="empty"><b>{t(locale, "activity.emptyTitle")}</b><p>{t(locale, "activity.emptyBody")}</p></div>)}
-      {tab === "context" && <ContextPanel key={project.id + project.workspaceRoot} state={state} api={api} />}
-      {tab === "messages" && <Messages key={project.id + project.workspaceRoot} state={state} api={api} taskId={taskId} selectedOnly={selectedOnly} />}
+      {tab === "context" && <ContextPanel key={project.id + project.workspaceRoot} state={state} api={api} locale={locale} />}
+      {tab === "messages" && <Messages key={project.id + project.workspaceRoot} state={state} api={api} taskId={taskId} selectedOnly={selectedOnly} locale={locale} />}
     </div>
   </section>;
 }
