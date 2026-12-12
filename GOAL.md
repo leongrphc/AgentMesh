@@ -151,7 +151,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 ## Faz 2n backlog (2026-12-12 sabah)
 
-- [ ] 79. CHANGELOG: faz 2m (CSS değişkeni testi, görev ayrıntısı/harita i18n, İngilizce smoke).
+- [x] 79. CHANGELOG: faz 2m (CSS değişkeni testi, görev ayrıntısı/harita i18n, İngilizce smoke).
 - [ ] 80. Masaüstü i18n: kenar çubuğu (gezinme öğeleri, Filtrele, Tümü/Aktif/İnceleme/Hata, grup başlıkları, "N bağımlılık bekliyor", Paralel, arama yer tutucusu). desktop-task-en.png'de Türkçe kaldı.
 - [ ] 81. Masaüstü i18n: görev başlığı alanı (durum çipi, Genel/Kod/Akış sekmeleri) ve bildirim şeridi metinleri ("N görev yeniden sıraya alındı" vb.).
 - [ ] 82. Smoke İngilizce denetimini kenar çubuğu ve görev başlığına genişlet (80–81 bitince).
@@ -164,6 +164,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 08:07 — #79 CHANGELOG faz 2m.
 
 - 2026-12-12 08:06 — Faz 2n (79–83) eklendi.
 - 2026-12-12 08:06 — #78 smoke: tercihlerden dil en (izole smoke profili), görev ayrıntısı/özellikler/aksiyonlarda Türkçe harf yok denetimi (çekirdek etkinlik satırları ve ajan çıktısı hariç), dist/desktop-task-en.png denetlendi, sonra tr diline dönülüyor. Görüntüde kenar çubuğu, sekmeler, başlık çipi ve bildirim şeridi hâlâ Türkçe → #80–81. Faz 2m bitti.
