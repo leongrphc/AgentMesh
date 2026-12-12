@@ -5,7 +5,8 @@ import { t } from "./i18n.js";
 import type { LocalePreference } from "./preferences.js";
 
 /** Top of the main column: where you are, and the controls that run the whole project. */
-export function Toolbar({ state, api, task, pending, ready, blocked, act, onStart, onToggleSidebar, onSearch, locale = "tr" }: {
+export function Toolbar({ state, api, task, pending, ready, blocked, act, onStart, onToggleSidebar, onSearch, onManager, locale = "tr" }: {
+  onManager?: () => void;
   state: DesktopState;
   api: DesktopAPI;
   task?: TaskRecord;
@@ -32,6 +33,10 @@ export function Toolbar({ state, api, task, pending, ready, blocked, act, onStar
     {state.demo && <span className="tag">Demo</span>}
 
     <div className="toolbar-actions">
+      {state.snapshot.project.settings?.managerAgentId && <button type="button" className="manager-chip" data-testid="manager-chip"
+        title={t(locale, "manager.chipTitle")} onClick={onManager}>
+        {t(locale, "manager.chip").replace("{agent}", state.snapshot.project.settings.managerAgentId)}
+      </button>}
       <span className={`run-state ${state.busy || state.managerReviewing ? "live" : ""}`} role="status">
         <span className="run-dot" />
         {state.managerReviewing ? t(locale, "manager.reviewing").replace("{task}", state.managerReviewing)

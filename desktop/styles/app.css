@@ -442,3 +442,8 @@ button.dep-link:hover:not(:disabled) { background: var(--bg-hover); color: var(-
   .task-props { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
   .file-layout { grid-template-columns: 200px minmax(0, 1fr); }
 }
+
+/* Manager mode chip in the toolbar. */
+.manager-chip { height: 24px; padding: 0 9px; font-size: var(--fs-sm); color: var(--accent); background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 999px; }
+.manager-chip:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }

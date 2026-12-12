@@ -269,7 +269,8 @@ function App() {
 
     <div className="main">
       <Toolbar state={state} api={api} task={task} pending={pending} ready={ready} blocked={!!contextPending} locale={locale}
-        act={(action) => void act(action)} onStart={start} onToggleSidebar={() => setSidebar((value) => !value)} onSearch={() => setSearchOpen(true)} />
+        act={(action) => void act(action)} onStart={start} onToggleSidebar={() => setSidebar((value) => !value)} onSearch={() => setSearchOpen(true)}
+        onManager={() => setAgentCenter(true)} />
       <div className="banners">{banners}</div>
 
       {!task ? <Onboarding state={state} disabled={state.busy || pending} locale={locale}

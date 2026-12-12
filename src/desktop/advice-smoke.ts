@@ -36,6 +36,8 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
     for (const agent of agents) engine.registerAgent({ id: agent.id, provider: agent.provider, connection: "cli", async execute() {
       throw new Error("Claude AI usage limit reached. Your limit will reset at 5am.");
     } });
+    // Manager mode on (no run starts here): the toolbar chip and the plan note join the checks, in both languages.
+    engine.updateSettings("smoke-advice", { managerAgentId: "helper" });
     engine.addTask(task);
     engine.addTask(dependent);
     engine.addTask(stopped);
@@ -48,6 +50,11 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
   const config = join(root, "config.json");
   writeFileSync(config, JSON.stringify({ projectId: "smoke-advice", repoPath: repo, agents, tasks: [task, dependent, stopped] }));
   service.openConfig(config);
+  const chip = await window.webContents.executeJavaScript(`(async () => {
+    for (let i = 0; i < 200; i++) { const node = document.querySelector('[data-testid=manager-chip]'); if (node) return node.textContent; await new Promise(r => setTimeout(r, 50)); }
+    return '';
+  })()`) as string;
+  if (chip !== "Yönetici @helper") throw new Error(`Yönetici çipi görünmedi: "${chip}"`);
   // Dependency map: the failed root and the edge holding the blocked task back are marked, in real status colors.
   await window.webContents.executeJavaScript(`(async () => {
     const wait = async (find, label) => {
