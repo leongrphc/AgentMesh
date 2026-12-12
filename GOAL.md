@@ -135,7 +135,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 ## Faz 2l backlog (2026-12-12 sabah)
 
-- [ ] 69. CHANGELOG: faz 2k (kenar çubuğu kök, sonraki adım i18n, iptal/kesilmiş ipucu, `status --json blocked`).
+- [x] 69. CHANGELOG: faz 2k (kenar çubuğu kök, sonraki adım i18n, iptal/kesilmiş ipucu, `status --json blocked`).
 - [ ] 70. Masaüstü: iptal edilmiş / yarıda kesilmiş görevin "Ne yapmalı" notu (sınıflanmış hata yoksa) — yeniden sırala + devret odağı; i18n; smoke.
 - [ ] 71. Masaüstü: Bağımlılık haritası (dag-view) düğümünde engelli görev için kök vurgusu ya da kenar rengi; saf fonksiyon testi.
 - [ ] 72. README (tr/en): engel kökü / bekleyen bağımlılık özellikleri (masaüstü + CLI) kısa paragraf.
@@ -148,6 +148,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 07:47 — #69 CHANGELOG faz 2k.
 
 - 2026-12-12 07:46 — Faz 2l (69–73) eklendi.
 - 2026-12-12 07:46 — #68 `status --json` blocked: [{id, roots}]; docs + test; 271/271. Faz 2k bitti.
