@@ -59,6 +59,20 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
   if (!result.includes("Ne yapmalı") || !result.includes("kullanım limitine")) throw new Error(`Kota ipucu beklenen metni göstermedi: ${result}`);
   await new Promise((done) => setTimeout(done, 250));
   await saveShot(window, resolve("dist", "desktop-error-advice.png"));
+  // Same note and properties panel in the light theme (prefs are untouched: only the root attribute flips).
+  await window.webContents.executeJavaScript(`(async () => {
+    const root = document.documentElement;
+    root.dataset.smokeTheme = root.dataset.theme ?? "";
+    root.dataset.theme = "light";
+    await new Promise(resolve => { const timer = setTimeout(resolve, 500); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(); })); });
+  })()`);
+  await new Promise((done) => setTimeout(done, 250));
+  await saveShot(window, resolve("dist", "desktop-error-advice-light.png"));
+  await window.webContents.executeJavaScript(`(() => {
+    const root = document.documentElement;
+    if (root.dataset.smokeTheme) root.dataset.theme = root.dataset.smokeTheme; else delete root.dataset.theme;
+    delete root.dataset.smokeTheme;
+  })()`);
   await window.webContents.executeJavaScript(`(async () => {
     const wait = async (find, label) => {
       for (let i = 0; i < 200; i++) { const value = await find(); if (value) return value; await new Promise(r => setTimeout(r, 50)); }
