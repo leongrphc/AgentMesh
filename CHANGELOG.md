@@ -5,6 +5,14 @@ locally (unsigned Windows installer) and not published anywhere.
 
 ## Unreleased
 
+- Manager mode: a result that conflicts with already accepted work goes back to its worker with the conflicting
+  files (the accepted work merged in); once resolved it is reviewed and accepted like any other. Two tries, then
+  it is left to you as before.
+- Manager mode: a task that fails before any agent ran (e.g. a dirty repository) is no longer handed to the
+  escalation agent; the note says to fix the environment.
+- Project settings warn when a manager is chosen without an escalation agent. This change was written by Codex
+  and accepted by the Claude manager, running AgentMesh on its own repository.
+
 ## 0.2.0 — 2026-12-12
 
 Merged into `main` from `rework/usable-ide` (PR #1): the reworked desktop IDE, the `agentmesh` CLI harness and

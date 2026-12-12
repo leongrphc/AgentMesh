@@ -63,5 +63,6 @@ manager's own row. A stricter manager costs more rounds; the round limit caps it
 ## Limits
 
 - An answer without a readable verdict is asked again once; it never counts as an acceptance.
-- Merge conflicts are not resolved by the manager: when accepting a task collides with work accepted earlier, that task waits for you (resolve it in the review dialog) and the manager goes on with the others.
+- Merge conflicts go back to the worker: when accepting a task collides with work accepted earlier, the accepted work is merged into the task's workspace and the worker gets the conflicting files to resolve; the result is then reviewed like any other. After two tries without a clean resolution the task waits for you (resolve it in the review dialog) and the manager goes on with the others.
+- A task that fails before any agent ran (for example the repository has uncommitted changes, so the integration area cannot be created) is not handed to the escalation agent: it would fail the same way. Fix the environment and retry.
 - The manager judges what it is shown (diff clipped at about 40 KB per task, 60 KB for the final check).
