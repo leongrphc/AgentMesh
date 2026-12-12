@@ -256,7 +256,9 @@ const COMMANDS: Record<string, Handler> = {
       integrationBranch: state.integrationBranch, integrationPending: state.integrationPending, uncommittedChanges: state.uncommittedChanges,
       maxParallel: state.maxParallel, fullMode: !!state.snapshot.project.settings?.fullMode, agents: state.agents.map((agent) => ({ id: agent.id, provider: agent.provider, model: agent.model })),
       counts: Object.fromEntries(STATUSES.map((status) => [status, tasks.filter((task) => task.status === status).length])),
-      tasks: tasks.map(taskSummary), budget: usageReport(tasks, state.snapshot.project.settings).budget, next: nextHint(state) });
+      tasks: tasks.map(taskSummary), budget: usageReport(tasks, state.snapshot.project.settings).budget,
+      blocked: tasks.filter((task) => task.status === "blocked").map((task) => ({ id: task.id, roots: blockingRoots(task, tasks).map((root) => root.id) })),
+      next: nextHint(state) });
     ctx.out(`${c.accent("◆")} ${c.bold(state.snapshot.project.id)}  ${c.dim(state.snapshot.project.workspaceRoot)}`);
     const integration = state.integrationBranch ? `${state.integrationBranch}${state.integrationPending ? c.yellow(`  ${T.waitingCommits(state.integrationPending)}`) : c.dim(`  ${T.upToDate}`)}` : "—";
     ctx.out(table([

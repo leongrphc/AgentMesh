@@ -71,6 +71,8 @@ test("task show explains a blocked task through blocked dependencies to the fail
     assert.match(listed, /e2e .*← ui  ⊘ model/);
     assert.match(listed, /ui .*← model  ⊘ model/);
     assert.match((await cli("tr", ...base, "tasks")).out, /^\s+✕\s+model\s+Model\s+claude\s*$/m);
+    const statusJson = JSON.parse((await cli("tr", ...base, "--json", "status")).out) as { blocked: Array<{ id: string; roots: string[] }> };
+    assert.deepEqual(statusJson.blocked, [{ id: "ui", roots: ["model"] }, { id: "e2e", roots: ["model"] }]);
     // status names the root cause next to the bulk retry hint.
     assert.match((await cli("tr", ...base, "status")).out, /Kök neden: model\.  3 görev başarısız ya da engellendi\. Hepsini yeniden dene: agentmesh task retry --failed/);
     assert.match((await cli("en", ...base, "status")).out, /Root cause: model\.  3 tasks failed or are blocked\./);
