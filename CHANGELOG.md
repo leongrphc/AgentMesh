@@ -10,6 +10,8 @@ nothing here has been released yet (version `0.1.0`).
 
 ### CLI
 - `agentmesh status` suggests `agentmesh task retry --failed` when two or more tasks failed or are blocked.
+- `agentmesh status --json` carries `blocked`: each blocked task with the ids of its root causes.
+- `agentmesh task show` on a cancelled or interrupted task says how to restart it (retry or assign; `hint` in `--json`).
 - `agentmesh tasks` and `status` end a blocked row with `⊘ <root>`, also when the list is filtered.
 - `agentmesh status` names the root cause of blocked tasks in its hint; a cancelled or needs-review root, which `retry --failed` does not requeue, gets its own retry command.
 - `agentmesh tasks --status failed,blocked` keeps only the given statuses (also in `--json`).
@@ -30,6 +32,8 @@ nothing here has been released yet (version `0.1.0`).
 - `agentmesh task show` explains failed tasks: missing CLI, login, quota/rate limit, timeout or network, with the provider's login command.
 
 ### Desktop
+- A blocked task's row in the sidebar names its root (`⊘ <title>`) instead of counting dependencies.
+- The next-step line and the dependency notes follow the UI language.
 - Dependencies and dependents in the task properties panel are buttons that jump to that task.
 - The next-step line under a task title says when a queued task still waits on dependencies, and a blocked task no longer asks to read an error it does not have.
 - A blocked task's detail names the task behind it ("Blocked by", followed through blocked dependencies) and a queued one lists the dependencies it waits on ("Waiting to start"), each with a "Go to task" button.
