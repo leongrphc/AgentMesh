@@ -211,7 +211,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 
 ## Faz 3e backlog (2026-12-12 öğleden sonra)
 
-- [ ] 118. "Yöneticiye incelet" size bırakılmış (stuck) görevleri de yeniden incelesin (stuck işaretini temizle, sonra başlat); görev ayrıntısında da düğme; CLI `run` aynı; test.
+- [x] 118. "Yöneticiye incelet" size bırakılmış (stuck) görevleri de yeniden incelesin (stuck işaretini temizle, sonra başlat); görev ayrıntısında da düğme; CLI `run` aynı; test.
 - [ ] 119. Test: yönetici + Full Mode → final "tamam" sonrası projeye otomatik uygulama (dosyalar klasörde).
 - [ ] 120. Faz 3 kod incelemesi (/code-review, faz 3 farkı); bulguları düzelt.
 - [ ] 121. CI'ı kontrol et; CHANGELOG faz 3e; 15:50 kapanış (STATUS: DONE, özet).
@@ -223,6 +223,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 12:27 — #118 "Yöneticiye incelet" (palette + görev düğmesi) size bırakılmış görevleri de yeniden inceletir (managerReview); test; 311/311, smoke yeşil. Gerçek deneme 3 kritik hata buldu: yönetici kodlu ayrıntılı geri bildirim verince karar JSON'u iç içe parantez yüzünden okunamıyordu → görev boşuna kullanıcıya kalıyordu; dize-bilinçli JSON tarayıcıyla düzeltildi, gerçek yanıtla doğrulandı (karar: changes). Deneme 3 düzeltme turu gerçek ortamda sürüyor.
 
 - 2026-12-12 12:19 — #117 README "Yeni: yönetici modu" (tr/en), CHANGELOG faz 3d. Faz 3e (118–121) eklendi.
 
@@ -449,7 +451,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T12:19:35+03:00
+Heartbeat: 2026-12-12T12:27:39+03:00
 
 ## Durum
 
