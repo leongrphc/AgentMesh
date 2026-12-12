@@ -5,7 +5,11 @@ nothing here has been released yet (version `0.1.0`).
 
 ## Unreleased — phase 2 (2026-12-12)
 
+### Breaking
+- With `--json`, an error that stops a command is now written to **stderr** as `{"error": "…", "code": 1|2}` (code = exit code). It used to go to stdout without a code, and argument errors were plain text. Scripts that read `error` from stdout must read stderr.
+
 ### CLI
+- `agentmesh status` suggests `agentmesh task retry --failed` when two or more tasks failed or are blocked.
 - `agentmesh completion powershell|bash|zsh`: completion for commands, subcommands, flags and live task ids (hidden `agentmesh __ids`); `settings set` completes `key=` (and `true`/`false` for boolean settings), `settings get|unset` the keys, `import`/`--file`/`--output` file paths.
 - `agentmesh doctor` also shows which CLI build runs (tsx sources or `dist/cli.mjs`) and which desktop app `agentmesh ui` would open.
 - English output: `--lang tr|en`, `AGENTMESH_LANG`, then `LC_ALL`/`LANG` and the system locale. Every CLI string lives in `src/harness/messages.ts`.
@@ -27,6 +31,7 @@ nothing here has been released yet (version `0.1.0`).
 - `--open <folder>` argument opens that project instead of the last one; the app is single-instance, so a second launch focuses the window and opens the folder there.
 - "Export plan…" / "Import plan…" in the command palette.
 - The failed-task hint carries one action: hand off on quota, open the agent center otherwise. Hint and action follow the UI language.
+- "Requeue failed tasks" in the command palette and as a button under the "Error" task filter; the CLI's `task retry --failed` uses the same `DesktopService.retryFailed()`.
 - Task properties keep long branch, model and dependency names on one line with the full value in a tooltip.
 - Accessibility: muted text and light-theme status colors reach WCAG AA (4.5:1), guarded by a test; unlabeled inputs fixed; the desktop smoke fails on controls without an accessible name.
 
@@ -35,7 +40,7 @@ nothing here has been released yet (version `0.1.0`).
 
 ### Tooling
 - `npm run build:cli` bundles the CLI to `dist/cli.mjs` (also on `npm pack`); `bin/agentmesh.mjs` uses it when tsx is not installed.
-- `npm run desktop:smoke` also runs the welcome smoke: recent projects (a missing folder is marked and removed) and a local fixture task failing on a usage limit, checking the "What to do" note and its hand-off action; screenshots `dist/desktop-welcome-recent.png`, `dist/desktop-error-advice.png`.
+- `npm run desktop:smoke` also runs the welcome smoke: recent projects (a missing folder is marked and removed) and a local fixture task failing on a usage limit, checking the "What to do" note and its hand-off action; screenshots `dist/desktop-welcome-recent.png`, `dist/desktop-error-advice.png` and its light-theme twin `dist/desktop-error-advice-light.png`; it also requeues the failed task from the error filter and the palette.
 - GitHub Actions CI on Windows and Ubuntu: typecheck, tests and the mock demo (no real providers, no Electron download).
 
 ### Docs
