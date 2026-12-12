@@ -135,6 +135,7 @@ function clip(text: string, max = 400): string {
 }
 
 /** Hint appended when a provider cannot reach its model endpoint at all. */
+const REFUSED_HINT_EN = " — Could not reach the model server. Check the address in the provider's own settings (for Codex: openai_base_url in ~/.codex/config.toml) and that the proxy/bridge app is running.";
 const REFUSED_HINT = " — Model sunucusuna bağlanılamadı. Sağlayıcının kendi ayarındaki adresi (Codex için ~/.codex/config.toml içindeki openai_base_url) ve proxy/köprü uygulamasının çalıştığını kontrol edin.";
 
 /** Provider adapters wrap each JSON line as `{ text: "<json>" }`; recover the structured message. */
@@ -172,7 +173,31 @@ export function describeOutput(output: AgentOutput): string | undefined {
   return describeOutputEntry(output)?.text;
 }
 
+/** English for the fixed labels AgentMesh puts in front of agent output; the provider's own text stays as it is. */
+const OUTPUT_LABELS_EN: Array<[RegExp, string]> = [
+  [/^Model turu başladı$/, "Model turn started"], [/^Model turu bitti$/, "Model turn finished"],
+  [/^Dosya değişikliği yapıldı$/, "Files changed"], [/^Uyarı: /, "Warning: "], [/^Sağlayıcı hatası: /, "Provider error: "],
+  [/^Ajan mesajı/, "Agent message"], [/^Ajan: /, "Agent: "], [/^Komut çalıştı: /, "Command ran: "], [/^Dosya değişti: /, "Files changed: "],
+  [/^Okuyor(?=:|$)/, "Reading"], [/^Düzenliyor(?=:|$)/, "Editing"], [/^Yazıyor(?=:|$)/, "Writing"],
+  [/^Dosya arıyor(?=:|$)/, "Finding files"], [/^İçerik arıyor(?=:|$)/, "Searching content"], [/^Komut(?=:|$)/, "Command"],
+];
+
+/** English twin of an output line (each " · " part relabelled); undefined when nothing changes. */
+export function englishOutputText(text: string): string | undefined {
+  const english = text.split(" · ").map((part) => {
+    const rule = OUTPUT_LABELS_EN.find(([pattern]) => pattern.test(part));
+    return rule ? part.replace(rule[0], rule[1]) : part;
+  }).join(" · ").replace(REFUSED_HINT, REFUSED_HINT_EN);
+  return english === text ? undefined : english;
+}
+
 export function describeOutputEntry(output: AgentOutput): StructuredActivity | undefined {
+  const entry = describeOutputParts(output);
+  const textEn = entry && englishOutputText(entry.text);
+  return entry && textEn ? { ...entry, textEn } : entry;
+}
+
+function describeOutputParts(output: AgentOutput): StructuredActivity | undefined {
   if (output.channel === "stderr") {
     const raw = String(output.data);
     return { text: clip(raw), kind: "error", tool: "ERR", ...(raw.length > 160 ? { detail: raw.slice(0, 1200) } : {}) };

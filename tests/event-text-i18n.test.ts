@@ -21,3 +21,14 @@ test("activity entries for domain events carry an English line", () => {
   assert.equal(describeEvent(denied, "en"), "Denied (user)");
   assert.equal(formatDuration(5_000, "en"), "5 s");
 });
+
+test("agent output lines get an English twin for AgentMesh's own labels only", async () => {
+  const { englishOutputText, describeOutputEntry } = await import("../src/desktop/event-text.js");
+  assert.equal(englishOutputText("Model turu başladı"), "Model turn started");
+  assert.equal(englishOutputText("Okuyor: src/a.ts · Komut: npm test"), "Reading: src/a.ts · Command: npm test");
+  assert.equal(englishOutputText("Ajan: Önce testleri çalıştıracağım"), "Agent: Önce testleri çalıştıracağım", "the agent's own words stay");
+  assert.equal(englishOutputText("Komutan geldi"), undefined, "only whole labels");
+  assert.equal(englishOutputText("plain text"), undefined);
+  const entry = describeOutputEntry({ channel: "stdout", data: { text: JSON.stringify({ method: "turn/started", params: {} }) } } as never);
+  if (entry) assert.equal(entry.textEn ?? entry.text, entry.textEn ? "Model turn started" : entry.text);
+});

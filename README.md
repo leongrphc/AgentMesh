@@ -39,6 +39,7 @@ Her görev kendi **Git dalında ve worktree’sinde** yürür. Bağımsız göre
 - **Yerel kayıt:** Görevler, olaylar ve proje bağlamı SQLite günlüğünde saklanır.
 - **İsteğe bağlı Full Mode:** Desteklenen izinleri ve değişiklik onaylarını otomatikleştirin.
 - **Klavye öncelikli:** `Ctrl K` komut paleti, `?` tüm kısayollar; pencere arka plandayken izin, inceleme, hata ve "çalışma bitti" bildirimleri.
+- **Türkçe ya da İngilizce:** Masaüstü arayüzü (bildirimler ve etkinlik satırları dahil) tercihlerdeki dil seçimine uyar; CLI `--lang tr|en`, `AGENTMESH_LANG` ya da sistem dilini kullanır. Ajanların kendi yazdıkları metin olduğu gibi kalır.
 
 ### Gereksinimler ve kurulum
 
@@ -189,6 +190,7 @@ Each task runs in its own **Git branch and worktree**. Independent tasks run in 
 - **Local persistence:** Tasks, events, and project context are stored in a SQLite journal.
 - **Optional Full Mode:** Automate supported permission requests and change approvals.
 - **Keyboard first:** `Ctrl K` command palette, `?` for every shortcut; notifications for permissions, reviews, failures and finished runs while the window is in the background.
+- **Turkish or English:** The desktop UI (notifications and activity lines included) follows the language in Preferences; the CLI uses `--lang tr|en`, `AGENTMESH_LANG` or the system language. What the agents write themselves stays as written.
 
 ### Requirements and installation
 
