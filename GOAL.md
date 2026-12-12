@@ -213,7 +213,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 
 - [x] 118. "Yöneticiye incelet" size bırakılmış (stuck) görevleri de yeniden incelesin (stuck işaretini temizle, sonra başlat); görev ayrıntısında da düğme; CLI `run` aynı; test.
 - [x] 119. Test: yönetici + Full Mode → final "tamam" sonrası projeye otomatik uygulama (dosyalar klasörde).
-- [ ] 120. Faz 3 kod incelemesi (/code-review, faz 3 farkı); bulguları düzelt.
+- [x] 120. Faz 3 kod incelemesi (/code-review, faz 3 farkı); bulguları düzelt.
 - [ ] 121. CI'ı kontrol et; CHANGELOG faz 3e; 15:50 kapanış (STATUS: DONE, özet).
 
 ## Açık sorular
@@ -223,6 +223,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 12:35 — #120 faz 3 kod incelemesi: 6 bulgu, hepsi düzeltildi ve testli: Durdur yönetici geçişini durdurmuyordu (kabul/başlatma sürüyordu), karar JSON'u "decision" ile başlamazsa okunmuyordu, okunamayan tek sonuç tüm geçişi durduruyordu, final kontrol sayacı masaüstünde hiç sıfırlanmıyordu, açık terminal kabulleri "size kaldı"ya çeviriyordu, düğme geçiş sırasında açıktı; 315/315, smoke yeşil.
 
 - 2026-12-12 12:28 — #119 test: yönetici + Full Mode → final sonrası projeye otomatik uygulanıyor, klasör temiz.
 
@@ -455,7 +457,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T12:28:27+03:00
+Heartbeat: 2026-12-12T12:35:47+03:00
 
 ## Durum
 
