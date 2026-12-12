@@ -222,7 +222,14 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 - [x] 123. docs/cli.md sorun giderme: yönetici modu (desteklenmeyen model → --model / task edit --model; "size bırakıldı" → task show + Yöneticiye incelet; Durdur; maliyet).
 - [x] 124. Kullanılmayan kod/ihracat taraması (tsc --noUnusedLocals --noUnusedParameters) ve temizlik.
 - [x] 125. Masaüstü paketleme kontrolü: `desktop:package` ağ indirmeden çalışıyorsa paketleme + `desktop:package:smoke`; değilse not.
-- [ ] 126. CHANGELOG faz 3e/3f.
+- [x] 126. CHANGELOG faz 3e/3f.
+
+## Faz 3g backlog (2026-12-12 öğleden sonra)
+
+- [ ] 127. Yönetici notları (MGR etkinlik satırları) İngilizce eşli (textEn): İngilizce arayüzde ve `--lang en` CLI\u0027de Türkçe kalıyordu; test.
+- [ ] 128. `agentmesh plan`: yönetici modu açıksa planlayıcı varsayılanı yönetici (masaüstü plan dialoguyla tutarlı); test.
+- [ ] 129. Proje ayarları: yönetici seçili ama yedek ajan yoksa tek satır öneri ("limit/hata durumunda iş durur; yedek ajan önerilir").
+- [ ] 130. CHANGELOG faz 3g; 15:50 kapanış.
 
 ## Açık sorular
 
@@ -231,6 +238,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 12:40 — #126 CHANGELOG faz 3e/3f. Faz 3g (127–130) eklendi.
 
 - 2026-12-12 12:40 — #125 `desktop:package` ağ indirmeden çalıştı (dist/releases/AgentMesh-0.1.0-win-x64-YHloRL), `desktop:package:smoke` paketlenmiş exe ile geçti (masaüstü, editör, context, birleştirme smoke). Kurulum dosyası (installer) denenmedi.
 
