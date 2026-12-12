@@ -281,3 +281,23 @@ test("the manager reviews several results at once, up to the parallel agent coun
     assert.equal(accepted.length, 3);
   } finally { await f.cleanup(); }
 });
+
+test("asking the manager again reviews a task it had left to the user", async () => {
+  const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }];
+  const f = fixture(agents, writes("v2"));
+  try {
+    let answer = "I am not sure.";
+    f.service.managerJudge = async (prompt) => prompt.includes("Final check") ? '{"decision": "done", "tasks": []}' : answer;
+    f.service.updateSettings({ managerAgentId: "lead" });
+    f.service.start();
+    await until(f.service, () => notes(f.service).some((text) => /incelemenizde bekliyor/.test(text)), "left to the user");
+    // A plain start skips it: it stays the user's.
+    f.service.start();
+    await until(f.service, () => true, "idle");
+    assert.equal(status(f.service).status, "pending_review");
+    answer = '{"decision": "approve"}';
+    assert.throws(() => f.service.managerReview("ghost"), /Geçersiz görev/);
+    f.service.managerReview("feature");
+    await until(f.service, () => status(f.service).status === "completed", "accepted when asked again");
+  } finally { await f.cleanup(); }
+});

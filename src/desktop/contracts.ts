@@ -126,6 +126,8 @@ export interface DesktopAPI {
   cancel(taskId?: string): Promise<void>;
   retry(taskId: string): Promise<void>;
   retryFailed(): Promise<string[]>;
+  /** Manager mode: review waiting results again, including tasks it left to the user (one task, or all). */
+  managerReview(taskId?: string): Promise<void>;
   reassign(taskId: string, agentId: string): Promise<void>;
   requestChanges(taskId: string, feedback: string): Promise<void>;
   reviewFile(taskId: string, path: string): Promise<{ path: string; original: string | null; modified: string | null; skipped?: "binary" | "large" }>;

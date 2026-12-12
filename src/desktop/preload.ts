@@ -36,6 +36,7 @@ const api: DesktopAPI = {
   cancel: (taskId) => ipcRenderer.invoke("mesh:cancel", taskId),
   retry: (taskId) => ipcRenderer.invoke("mesh:retry", taskId),
   retryFailed: () => ipcRenderer.invoke("mesh:retry-failed"),
+  managerReview: (taskId) => ipcRenderer.invoke("mesh:manager-review", taskId),
   reassign: (taskId, agentId) => ipcRenderer.invoke("mesh:reassign", taskId, agentId),
   requestChanges: (taskId, feedback) => ipcRenderer.invoke("mesh:request-changes", taskId, feedback),
   reviewFile: (taskId, path) => ipcRenderer.invoke("mesh:review-file", taskId, path),
