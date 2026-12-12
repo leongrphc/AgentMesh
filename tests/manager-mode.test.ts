@@ -230,3 +230,27 @@ test("a failed or unreadable manager answer is asked again once before the task 
     assert.equal(reviews, 2);
   } finally { await g.cleanup(); }
 });
+
+test("a merge conflict on acceptance is left to the user and the pass goes on with the other tasks", async () => {
+  const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }];
+  const f = fixture(agents, (input) => {
+    // "feature" and "clash" both write feature.txt differently; "other" writes its own file.
+    const file = input.task.id === "other" ? "other.txt" : "feature.txt";
+    writeFileSync(join(input.workspaceRoot, file), `${input.task.id}\n`);
+    return { summary: `wrote ${input.task.id}` };
+  }, [{ id: "clash", dependsOn: [] }, { id: "other", dependsOn: [] }]);
+  try {
+    // The fixture gives extra tasks their own file scope; widen "clash" to feature.txt so it can collide.
+    const clash = f.service.state().snapshot.tasks.find((task) => task.id === "clash")!;
+    f.service.updateTask({ ...clash, allowedPaths: ["feature.txt"] });
+    f.service.managerJudge = async (prompt) => prompt.includes("Final check") ? '{"decision": "done", "tasks": []}' : '{"decision": "approve"}';
+    f.service.updateSettings({ managerAgentId: "lead" });
+    f.service.start();
+    await until(f.service, () => notes(f.service).some((text) => /çakışıyor/.test(text))
+      && f.service.state().snapshot.tasks.filter((task) => task.status === "completed").length === 2, "conflict left, others accepted");
+    const states = Object.fromEntries(f.service.state().snapshot.tasks.map((task) => [task.id, task.status]));
+    assert.equal(Object.values(states).filter((value) => value === "pending_review").length, 1);
+    assert.equal(states.other, "completed");
+    assert.ok(!notes(f.service).some((text) => /Yönetici durdu/.test(text)), "the pass did not stop");
+  } finally { await f.cleanup(); }
+});

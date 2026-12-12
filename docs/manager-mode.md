@@ -63,5 +63,5 @@ manager's own row. A stricter manager costs more rounds; the round limit caps it
 ## Limits
 
 - An answer without a readable verdict is asked again once; it never counts as an acceptance.
-- Merge conflicts are not resolved by the manager; such a task waits for you.
+- Merge conflicts are not resolved by the manager: when accepting a task collides with work accepted earlier, that task waits for you (resolve it in the review dialog) and the manager goes on with the others.
 - The manager judges what it is shown (diff clipped at about 40 KB per task, 60 KB for the final check).

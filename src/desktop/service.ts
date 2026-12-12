@@ -719,6 +719,11 @@ export class DesktopService {
           }
           continue;
         }
+        if (task.status === "pending_review" && task.mergeConflict && !this.managerStuck.has(task.id)) {
+          this.managerStuck.add(task.id);
+          this.managerNote(task.id, `Yönetici: görev kabul edilmiş işle çakışıyor (${task.mergeConflict.paths.join(", ")}); çözüm incelemenizde bekliyor`, true);
+          continue;
+        }
         if (task.status !== "pending_review" || !task.review || task.mergeConflict || this.managerStuck.has(task.id)) continue;
         const round = task.feedback?.round ?? 0;
         let verdict: { decision: "approve" | "changes"; feedback: string } | undefined;
@@ -764,7 +769,18 @@ export class DesktopService {
         const next = nextStep(verdict, task, round, maxRounds, escalate);
         if (next.action === "approve") {
           if (!review.canApprove) { this.managerStuck.add(task.id); this.managerNote(task.id, "Yönetici kabul etti ama inceleme onaylanabilir durumda değil; karar sizde", true); continue; }
-          this.engine.approveTask(task.id, task.review.digest);
+          try { this.engine.approveTask(task.id, task.review.digest); }
+          catch (error) {
+            // A conflict with work accepted earlier needs a person (the review dialog resolves it); keep going with the rest.
+            this.managerStuck.add(task.id);
+            const conflict = this.state().snapshot.tasks.find((item) => item.id === task.id)?.mergeConflict;
+            this.engine.recordManagerReview(task.id, { at: new Date().toISOString(), decision: "stuck", agentId: task.agentId, by: managerId,
+              feedback: conflict ? `merge conflict: ${conflict.paths.join(", ")}` : String(error) });
+            this.managerNote(task.id, conflict
+              ? `Yönetici kabul etti ama kabul edilmiş işle çakışıyor (${conflict.paths.join(", ")}); çözüm incelemenizde bekliyor`
+              : `Yönetici kabul etti ama birleştirilemedi: ${String(error)}`, true);
+            continue;
+          }
           this.engine.recordManagerReview(task.id, { at: new Date().toISOString(), decision: "approve", agentId: task.agentId, by: managerId });
           this.refreshIntegration();
           this.managerNote(task.id, `Yönetici kabul etti (${round} düzeltme turu)`);
