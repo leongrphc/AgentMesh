@@ -28,7 +28,7 @@ import { listProviderModels, type ModelOption } from "../adapters/model-catalog.
 import { buildPlanPrompt, parsePlan, projectConventions, projectOverview } from "./planner.js";
 import { describeEventEntry, describeOutputEntry, eventTaskId, type StructuredActivity } from "./event-text.js";
 import { exportPlan, planImport, type ImportPlan, type PlanFile } from "./plan-file.js";
-import { DEFAULT_MANAGER_ROUNDS, MAX_FINAL_ROUNDS, failedTestFeedback, finalPrompt, managerPrompt, nextStep, parseFinal, parseVerdict } from "../core/manager.js";
+import { DEFAULT_MANAGER_ROUNDS, MANAGER_RETRY_NOTE, MAX_FINAL_ROUNDS, failedTestFeedback, finalPrompt, managerPrompt, nextStep, parseFinal, parseVerdict } from "../core/manager.js";
 import { classifyProviderError } from "../core/provider-errors.js";
 import { blockingRoots } from "../core/task-deps.js";
 import { type RecentProject, forgetRecent, DEFAULT_ALLOWED_PATHS, folderConfig, commitWorkingChanges, hasUncommittedChanges, readRecent, rememberRecent, prepareRepository, repositoryKey } from "./folder-project.js";
@@ -733,10 +733,21 @@ export class DesktopService {
             const prompt = managerPrompt({ task, changedPaths: review.inspection.changedPaths, diff: review.inspection.trackedDiff,
               newFiles: review.inspection.untrackedPreviews, tests: task.tests, round, maxRounds, previousFeedback: task.feedback?.text,
               project: [projectOverview(this.config.repoPath), projectConventions(this.config.repoPath)].filter(Boolean).join("\n\n") });
-            const started = Date.now();
-            const { text: answer, usage } = await this.askManager(managerId, prompt, task);
-            this.engine.recordManagerUsage(task.id, Date.now() - started, usage);
-            verdict = parseVerdict(answer);
+            // One more try when the call fails or the answer has no verdict line; then the user decides.
+            let answer = "";
+            for (let attempt = 0; attempt < 2 && !verdict; attempt++) {
+              const started = Date.now();
+              try {
+                const reply = await this.askManager(managerId, attempt ? `${prompt}\n\n${MANAGER_RETRY_NOTE}` : prompt, task);
+                this.engine.recordManagerUsage(task.id, Date.now() - started, reply.usage);
+                answer = reply.text;
+                verdict = parseVerdict(answer);
+              } catch (error) {
+                if (attempt) throw error;
+                this.managerNote(task.id, `Yönetici yanıt vermedi, yeniden soruluyor: ${String(error).slice(0, 200)}`);
+              }
+              if (this.running || !this.engine) return;
+            }
             // Keep the manager's reasoning on the task, where the cross-review card shows it.
             const reasoning = answer.replace(/\{[^{}]*"decision"[^{}]*\}\s*$/, "").trim();
             if (reasoning || verdict) {

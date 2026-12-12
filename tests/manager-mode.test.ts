@@ -197,3 +197,36 @@ test("results left in review (e.g. an interrupted run) are reviewed by the next 
     assert.deepEqual(f.calls, ["worker:feature"], "the worker did not run again");
   } finally { await f.cleanup(); }
 });
+
+test("a failed or unreadable manager answer is asked again once before the task is left to the user", async () => {
+  const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }];
+  const f = fixture(agents, writes("v2"));
+  try {
+    const answers = [() => { throw new Error("socket hang up"); }, () => "Looks fine to me.", () => '{"decision": "approve"}'];
+    let reviews = 0;
+    f.service.managerJudge = async (prompt) => {
+      if (prompt.includes("Final check")) return '{"decision": "done", "tasks": []}';
+      return answers[Math.min(reviews++, answers.length - 1)]!();
+    };
+    f.service.updateSettings({ managerAgentId: "lead" });
+    f.service.start();
+    // Attempt 1 throws, attempt 2 has no JSON → left to the user; the next start asks again and gets a verdict.
+    await until(f.service, () => notes(f.service).some((text) => /incelemenizde bekliyor/.test(text)), "left after two tries");
+    assert.equal(reviews, 2);
+    assert.ok(notes(f.service).some((text) => /yeniden soruluyor: Error: socket hang up/.test(text)));
+  } finally { await f.cleanup(); }
+
+  const g = fixture(agents, writes("v2"));
+  try {
+    let reviews = 0;
+    g.service.managerJudge = async (prompt) => {
+      if (prompt.includes("Final check")) return '{"decision": "done", "tasks": []}';
+      reviews++;
+      return prompt.includes("did not end with the required JSON line") ? '{"decision": "approve"}' : "Seems right.";
+    };
+    g.service.updateSettings({ managerAgentId: "lead" });
+    g.service.start();
+    await until(g.service, () => status(g.service).status === "completed", "accepted on the reminder");
+    assert.equal(reviews, 2);
+  } finally { await g.cleanup(); }
+});

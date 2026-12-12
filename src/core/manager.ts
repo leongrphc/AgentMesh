@@ -7,6 +7,9 @@ import type { TaskRecord, TestReport } from "./contracts.js";
 
 export const DEFAULT_MANAGER_ROUNDS = 3;
 
+/** Added when asking again after an answer without a verdict line. */
+export const MANAGER_RETRY_NOTE = "Your previous answer did not end with the required JSON line. Answer again and end with exactly one line: {\"decision\": \"approve\" | \"changes\", \"feedback\": \"...\"}";
+
 export interface ManagerVerdict {
   decision: "approve" | "changes";
   feedback: string;
