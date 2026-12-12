@@ -3,6 +3,8 @@ import type * as monaco from "monaco-editor/editor/editor.api.js";
 import type { WorkspaceEntry, WorkspaceFile } from "../src/core/workspace-files.js";
 import type { DesktopAPI } from "../src/desktop/contracts.js";
 import { maxEditorTabs, readDrafts, writeDrafts } from "./editor-drafts.js";
+import { t } from "./i18n.js";
+import type { LocalePreference } from "./preferences.js";
 
 function language(path: string) {
   const extension = path.split(".").pop()?.toLowerCase();
@@ -13,7 +15,8 @@ type Tab = { file: WorkspaceFile; model: monaco.editor.ITextModel; view?: monaco
 
 export type EditorOpenTarget = { path: string; line?: number; column?: number; seq: number };
 
-export function FileEditor({ taskId, scope, api, busy, onDirty, openTarget }: {
+export function FileEditor({ taskId, scope, api, busy, onDirty, openTarget, locale = "tr" }: {
+  locale?: LocalePreference;
   taskId: string; scope: string; api: DesktopAPI; busy: boolean; onDirty: (dirty: boolean) => void; openTarget?: EditorOpenTarget;
 }) {
   const [directory, setDirectory] = useState("");
@@ -53,7 +56,7 @@ export function FileEditor({ taskId, scope, api, busy, onDirty, openTarget }: {
     if (!enginePromise.current) {
       setEngineLoading(true);
       enginePromise.current = import("./monaco-runtime.js").then((module) => {
-        if (disposed.current || !host.current) throw new Error("Editör alanı kapandı");
+        if (disposed.current || !host.current) throw new Error(t(locale, "ed.closed"));
         runtime.current = module;
         editor.current = module.createEditor(host.current);
       }).finally(() => {
@@ -71,15 +74,15 @@ export function FileEditor({ taskId, scope, api, busy, onDirty, openTarget }: {
       writeDrafts(localStorage, scope, [...tabs.current.values()].filter((tab) => tab.model.getValue() !== tab.file.content)
         .map((tab) => ({ path: tab.file.path, content: tab.model.getValue(), baseContent: tab.file.content, baseDigest: tab.file.digest })));
       if (!disposed.current) setDraftError("");
-    } catch (e) { if (!disposed.current) setDraftError(`Taslak kurtarma kaydı yazılamadı: ${String(e)}. Değişikliklerinizi diske kaydedin.`); }
+    } catch (e) { if (!disposed.current) setDraftError(t(locale, "ed.draftWriteFailed").replace("{error}", String(e))); }
   }
   function publish() {
     if (disposed.current) return;
     const tab = tabs.current.get(selected.current ?? "");
     setFile(tab?.file); setDirty(!!tab && tab.model.getValue() !== tab.file.content);
     setTabPaths([...tabs.current.keys()]);
-    setDiskWarning(tab?.missing ? "Dosya okunamıyor veya silinmiş. Taslak korunuyor; dosyayı diskte geri getirip yeniden kontrol edin."
-      : tab?.changed ? "Dosya diskte değişti. Taslak korunuyor; eski içerik üzerine kaydetme engellenir. Disk sürümünü almak için Yeniden aç kullanın." : "");
+    setDiskWarning(tab?.missing ? t(locale, "ed.missing")
+      : tab?.changed ? t(locale, "ed.changed") : "");
     onDirty([...tabs.current.values()].some((entry) => entry.model.getValue() !== entry.file.content));
   }
   function selectTab(path: string) {
@@ -120,9 +123,9 @@ export function FileEditor({ taskId, scope, api, busy, onDirty, openTarget }: {
           else tab.changed = !!disk && disk.digest !== draft.baseDigest;
           tab.missing = !disk;
         }
-        if (tabs.current.size) { selectTab(tabs.current.keys().next().value!); setNotice("Yerel taslaklar kurtarıldı. Disk dosyaları değiştirilmedi."); }
+        if (tabs.current.size) { selectTab(tabs.current.keys().next().value!); setNotice(t(locale, "ed.recovered")); }
         restoring.current = false;
-      } catch (e) { setDraftError(`Taslak kaydı okunamadı; korunması için yeni kurtarma kaydı kapatıldı: ${String(e)}`); }
+      } catch (e) { setDraftError(t(locale, "ed.draftReadFailed").replace("{error}", String(e))); }
       finally { if (!disposed.current) setRecovering(false); }
     })();
     const flush = () => persistDrafts();
@@ -192,8 +195,8 @@ export function FileEditor({ taskId, scope, api, busy, onDirty, openTarget }: {
     if (saving || creating || recovering) return false;
     const existing = tabs.current.get(path);
     if (existing && !reload) { selectTab(path); return true; }
-    if (existing && existing.model.getValue() !== existing.file.content && !window.confirm("Bu dosyanın taslağı silinip disk sürümü açılsın mı?")) return false;
-    if (!existing && tabs.current.size >= maxEditorTabs) { setError("En fazla 20 dosya açılabilir; önce bir sekmeyi kapatın."); return false; }
+    if (existing && existing.model.getValue() !== existing.file.content && !window.confirm(t(locale, "ed.discardDraft"))) return false;
+    if (!existing && tabs.current.size >= maxEditorTabs) { setError(t(locale, "ed.tooMany")); return false; }
     const id = ++request.current;
     setError("");
     try {
@@ -212,7 +215,7 @@ export function FileEditor({ taskId, scope, api, busy, onDirty, openTarget }: {
   function closeTab(path: string) {
     if (saving) return;
     const tab = tabs.current.get(path)!;
-    if (tab.model.getValue() !== tab.file.content && !window.confirm("Bu sekmenin kaydedilmemiş taslağı silinsin mi?")) return;
+    if (tab.model.getValue() !== tab.file.content && !window.confirm(t(locale, "ed.discardTab"))) return;
     ++request.current; tabs.current.delete(path);
     if (selected.current === path) {
       const next = tabs.current.keys().next().value;
@@ -230,7 +233,7 @@ export function FileEditor({ taskId, scope, api, busy, onDirty, openTarget }: {
       const path = directory ? `${directory}/${newName}` : newName;
       const entry = await api.createEntry(taskId, path, newKind === "directory");
       setNewName(""); setRevision((value) => value + 1);
-      setNotice(`${entry.path} oluşturuldu. Dosya ağacından açabilirsiniz.`);
+      setNotice(t(locale, "ed.created").replace("{path}", entry.path));
     } catch (e) { setError(String(e)); }
     finally { setCreating(false); }
   }
@@ -250,37 +253,37 @@ export function FileEditor({ taskId, scope, api, busy, onDirty, openTarget }: {
     finally { setSaving(false); }
   }
 
-  return <section className="file-workspace" aria-label="Görev dosyaları">
-    <div className="file-heading"><h2>Dosyalar</h2><code title={root}>{root || "Çalışma alanı açılıyor…"}</code><span>{writable && !busy ? "Görev worktree’si" : "Salt okunur"}</span></div>
+  return <section className="file-workspace" aria-label={t(locale, "ed.label")}>
+    <div className="file-heading"><h2>{t(locale, "ed.files")}</h2><code title={root}>{root || t(locale, "ed.opening")}</code><span>{t(locale, writable && !busy ? "ed.writable" : "ed.readOnly")}</span></div>
     {error && <p className="file-error" role="alert">{error}</p>}
     {draftError && <p className="file-error" role="alert">{draftError}</p>}
-    {recovering && <p role="status">Yerel taslaklar kontrol ediliyor…</p>}
-    {engineLoading && <p className="editor-hint" role="status">Editör yükleniyor…</p>}
+    {recovering && <p role="status">{t(locale, "ed.recovering")}</p>}
+    {engineLoading && <p className="editor-hint" role="status">{t(locale, "ed.loading")}</p>}
     {diskWarning && <p className="file-error" role="status">{diskWarning}</p>}
-    <div className="file-layout"><nav className="file-tree" aria-label="Dosya ağacı">
-      <div className="directory-label"><code>{directory || "/"}</code>{directory && <button disabled={creating} aria-label="Üst klasör" onClick={() => setDirectory(directory.split("/").slice(0, -1).join("/"))}>↑</button>}<button disabled={loading || creating} onClick={() => setRevision((value) => value + 1)}>Yenile</button></div>
-      <form className="create-entry" onSubmit={createEntry} aria-label="Yeni dosya veya klasör">
-        <label>Yeni öğe<select aria-label="Yeni öğe türü" value={newKind} disabled={!writable || busy || creating} onChange={(event) => setNewKind(event.target.value as "file" | "directory")}>
-          <option value="file">Dosya</option><option value="directory">Klasör</option>
+    <div className="file-layout"><nav className="file-tree" aria-label={t(locale, "ed.tree")}>
+      <div className="directory-label"><code>{directory || "/"}</code>{directory && <button disabled={creating} aria-label={t(locale, "ed.up")} onClick={() => setDirectory(directory.split("/").slice(0, -1).join("/"))}>↑</button>}<button disabled={loading || creating} onClick={() => setRevision((value) => value + 1)}>{t(locale, "ed.refresh")}</button></div>
+      <form className="create-entry" onSubmit={createEntry} aria-label={t(locale, "ed.newEntry")}>
+        <label>{t(locale, "ed.newItem")}<select aria-label={t(locale, "ed.newKind")} value={newKind} disabled={!writable || busy || creating} onChange={(event) => setNewKind(event.target.value as "file" | "directory")}>
+          <option value="file">{t(locale, "ed.file")}</option><option value="directory">{t(locale, "ed.folder")}</option>
         </select></label>
-        <label>Ad<input aria-label="Yeni öğe adı" value={newName} maxLength={255} required disabled={!writable || busy || creating}
+        <label>{t(locale, "ed.name")}<input aria-label={t(locale, "ed.newName")} value={newName} maxLength={255} required disabled={!writable || busy || creating}
           onChange={(event) => setNewName(event.target.value)} pattern={'[^/\\\\]+'} /></label>
-        <button type="submit" disabled={!writable || busy || creating || !newName.trim()}>{creating ? "Oluşturuluyor…" : "Oluştur"}</button>
-        {!writable && <p>Durdurulmuş görev worktree’sinde oluşturabilirsiniz.</p>}
+        <button type="submit" disabled={!writable || busy || creating || !newName.trim()}>{t(locale, creating ? "ed.creating" : "ed.create")}</button>
+        {!writable && <p>{t(locale, "ed.createHint")}</p>}
         {notice && <p role="status">{notice}</p>}
       </form>
-      {loading ? <p className="empty">Açılıyor…</p> : entries.map((entry) => <button className={file?.path === entry.path ? "current-file" : ""} key={entry.path}
+      {loading ? <p className="empty">{t(locale, "ed.openingList")}</p> : entries.map((entry) => <button className={file?.path === entry.path ? "current-file" : ""} key={entry.path}
         disabled={creating || saving} onClick={() => entry.directory ? setDirectory(entry.path) : void openFile(entry.path)}><span>{entry.directory ? "▸" : "·"}</span>{entry.name}</button>)}
-      {!loading && entries.length === 0 && <p className="empty">Klasör boş.</p>}
+      {!loading && entries.length === 0 && <p className="empty">{t(locale, "ed.empty")}</p>}
     </nav><div className="file-editor">
-      <div className="file-tabs" role="tablist" aria-label="Açık dosyalar">{tabPaths.map((path) => {
+      <div className="file-tabs" role="tablist" aria-label={t(locale, "ed.tabs")}>{tabPaths.map((path) => {
         const tab = tabs.current.get(path)!;
         return <div key={path}><button role="tab" aria-selected={file?.path === path} onClick={() => selectTab(path)} title={path}>
-          {path}{tab.model.getValue() !== tab.file.content ? " ●" : ""}</button><button disabled={saving} aria-label={`${path} dosyasını kapat`} onClick={() => closeTab(path)}>×</button></div>;
+          {path}{tab.model.getValue() !== tab.file.content ? " ●" : ""}</button><button disabled={saving} aria-label={t(locale, "ed.closeTab").replace("{path}", path)} onClick={() => closeTab(path)}>×</button></div>;
       })}</div>
-      <div className="editor-toolbar"><code>{file ? `${file.path}${dirty ? " ●" : ""}` : "Dosya seçin"}</code><div>
-      {file && <button disabled={saving} onClick={() => openFile(file.path, true)}>Yeniden aç</button>}
-      <button disabled={!file?.writable || !dirty || saving || busy} onClick={save}>{saving ? "Kaydediliyor…" : "Kaydet"}</button>
-    </div></div><div className="monaco-host" ref={host} />{!file && <p className="editor-hint">Soldan bir dosya seçin. Kaydetme yalnızca durdurulmuş görev worktree’sinde ve görev kapsamındaki dosyalarda kullanılabilir.</p>}</div></div>
+      <div className="editor-toolbar"><code>{file ? `${file.path}${dirty ? " ●" : ""}` : t(locale, "ed.pick")}</code><div>
+      {file && <button disabled={saving} onClick={() => openFile(file.path, true)}>{t(locale, "ed.reopen")}</button>}
+      <button disabled={!file?.writable || !dirty || saving || busy} onClick={save}>{t(locale, saving ? "form.saving" : "ed.save")}</button>
+    </div></div><div className="monaco-host" ref={host} />{!file && <p className="editor-hint">{t(locale, "ed.hint")}</p>}</div></div>
   </section>;
 }

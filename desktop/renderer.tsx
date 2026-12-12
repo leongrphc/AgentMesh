@@ -306,7 +306,7 @@ function App() {
             <div className={`view-panel code-view ${terminal ? "" : "terminal-closed"}`} role="tabpanel" hidden={view !== "code"}>
               <main className="editor-pane" aria-label={t(locale, "view.code")}>
                 <Suspense fallback={<p className="empty">{t(locale, "app.editorLoading")}</p>}>
-                  <FileEditor key={`${project.id}:${project.workspaceRoot}:${task.id}:${task.worktree?.path ?? "repo"}`} taskId={task.id}
+                  <FileEditor locale={locale} key={`${project.id}:${project.workspaceRoot}:${task.id}:${task.worktree?.path ?? "repo"}`} taskId={task.id}
                     scope={JSON.stringify([project.id, project.workspaceRoot, task.id, task.worktree?.path ?? "repo"])}
                     api={api} busy={state.busy} onDirty={setEditorDirty}
                     openTarget={openTarget?.taskId === task.id ? openTarget : undefined} />
@@ -320,7 +320,7 @@ function App() {
                 }} />
               <section className="terminal-dock" aria-label="Terminal">
                 <Suspense fallback={<p className="empty">{t(locale, "app.terminalLoading")}</p>}>
-                  <TerminalPanel key={`${project.id}:${project.workspaceRoot}`} api={api} taskId={task.id} busy={state.busy} available={terminalAvailable}
+                  <TerminalPanel locale={locale} key={`${project.id}:${project.workspaceRoot}`} api={api} taskId={task.id} busy={state.busy} available={terminalAvailable}
                     onToggle={() => setTerminal((value) => !value)} open={terminal} />
                 </Suspense>
               </section>

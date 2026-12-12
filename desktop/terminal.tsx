@@ -3,7 +3,8 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import type { DesktopAPI } from "../src/desktop/contracts.js";
 import type { TerminalInfo } from "../src/desktop/terminals.js";
-import { clampFontSize, isLightThemeActive } from "./preferences.js";
+import { clampFontSize, isLightThemeActive, type LocalePreference } from "./preferences.js";
+import { t as tr } from "./i18n.js";
 import "@xterm/xterm/css/xterm.css";
 
 const DARK_TERM_THEME = {
@@ -54,7 +55,7 @@ const LIGHT_TERM_THEME = {
   brightWhite: "#18181d",
 };
 
-export function TerminalView({ info, api, visible, autoFocus = false }: { info: TerminalInfo; api: DesktopAPI; visible: boolean; autoFocus?: boolean }) {
+export function TerminalView({ info, api, visible, autoFocus = false, locale = "tr" }: { info: TerminalInfo; api: DesktopAPI; visible: boolean; autoFocus?: boolean; locale?: LocalePreference }) {
   const host = useRef<HTMLDivElement>(null);
   const fitRef = useRef<FitAddon>(undefined);
   const [error, setError] = useState("");
@@ -100,13 +101,13 @@ export function TerminalView({ info, api, visible, autoFocus = false }: { info: 
       try {
         const result = await api.terminalRead(info.id, offset);
         if (!live) return;
-        if (result.truncated) terminal.write("\r\n[Eski çıktı tampon sınırını aştı]\r\n");
+        if (result.truncated) terminal.write(`\r\n${tr(locale, "term.truncated")}\r\n`);
         if (result.data) await new Promise<void>((resolve) => terminal.write(result.data, resolve));
         offset = result.offset;
         if (host.current) host.current.dataset.outputOffset = String(offset);
         if (!live) return;
         if (result.exitCode !== undefined) {
-          terminal.write(`\r\n[Süreç sonlandı: ${result.exitCode}]\r\n`);
+          terminal.write(`\r\n${tr(locale, "term.exited").replace("{code}", String(result.exitCode))}\r\n`);
           terminal.options.disableStdin = true;
         } else timer = setTimeout(() => { void poll(); }, 100);
       } catch (e) { fail(e); }
@@ -118,7 +119,8 @@ export function TerminalView({ info, api, visible, autoFocus = false }: { info: 
   return <div hidden={!visible}><div className="terminal-screen" ref={host} />{error && <p role="alert" className="task-error">{error}</p>}</div>;
 }
 
-export function TerminalPanel({ api, taskId, available, busy, open: expanded = true, onToggle }: {
+export function TerminalPanel({ api, taskId, available, busy, open: expanded = true, onToggle, locale = "tr" }: {
+  locale?: LocalePreference;
   api: DesktopAPI; taskId?: string; available: boolean; busy: boolean; open?: boolean; onToggle?: () => void;
 }) {
   const [tabs, setTabs] = useState<TerminalInfo[]>([]);
@@ -136,22 +138,22 @@ export function TerminalPanel({ api, taskId, available, busy, open: expanded = t
     catch (e) { setError(String(e)); }
   }
   const active = tabs.some((t) => t.id === selected) ? selected : tabs[0]?.id;
-  return <section className="terminal-panel" aria-label="Görev terminalleri">
+  return <section className="terminal-panel" aria-label={tr(locale, "term.label")}>
     <div className="section-heading">
-      {onToggle && <button type="button" className="icon-button" aria-expanded={expanded} aria-label={expanded ? "Terminali daralt" : "Terminali genişlet"} title="Terminal (Ctrl+J)" onClick={onToggle}>
+      {onToggle && <button type="button" className="icon-button" aria-expanded={expanded} aria-label={tr(locale, expanded ? "term.collapse" : "term.expand")} title="Terminal (Ctrl+J)" onClick={onToggle}>
         <svg viewBox="0 0 24 24" aria-hidden className="icon small-icon" style={{ transform: expanded ? "none" : "rotate(180deg)" }}><path d="m8 10 4 4 4-4" /></svg>
       </button>}
       <h2>Terminal</h2>
-      <div className="terminal-tabs" role="tablist" aria-label="Açık terminaller">{tabs.map((info) => <div key={info.id} data-terminal-id={info.id} className={active === info.id ? "on" : ""}><button role="tab" aria-selected={active === info.id} onClick={() => setSelected(info.id)} title={info.cwd}>{info.taskId}</button><button aria-label={`${info.taskId} terminalini kapat`} data-testid="terminal-close" onClick={() => void close(info.id)}>×</button></div>)}</div>
+      <div className="terminal-tabs" role="tablist" aria-label={tr(locale, "term.tabs")}>{tabs.map((info) => <div key={info.id} data-terminal-id={info.id} className={active === info.id ? "on" : ""}><button role="tab" aria-selected={active === info.id} onClick={() => setSelected(info.id)} title={info.cwd}>{info.taskId}</button><button aria-label={tr(locale, "term.close").replace("{task}", info.taskId)} data-testid="terminal-close" onClick={() => void close(info.id)}>×</button></div>)}</div>
       <span className="terminal-count">{tabs.length} / 4</span>
       <button type="button" className="small" data-testid="terminal-open" disabled={!taskId || !available || busy || pending || tabs.length >= 4}
-        title={available ? "Seçili görevin çalışma alanında kabuk aç" : "Terminal için durdurulmuş bir görev worktree'si seçin"}
-        onClick={() => { if (!expanded) onToggle?.(); void open(); }}>+ Yeni terminal</button>
+        title={tr(locale, available ? "term.openTitle" : "term.needWorktree")}
+        onClick={() => { if (!expanded) onToggle?.(); void open(); }}>{tr(locale, "term.new")}</button>
     </div>
     <div className="terminal-body" hidden={!expanded}>
       {error && <p className="task-error" role="alert">{error}</p>}
-      {tabs.map((info) => <TerminalView key={info.id} info={info} api={api} visible={active === info.id} />)}
-      {!tabs.length && <div className="empty"><b>Terminal kapalı</b><p>{available ? "Seçili görevin çalışma alanında kabuk açın. Komutlar hesabınızın yetkileriyle çalışır; dosya kapsamı sınırı uygulanmaz." : "Terminal açmak için durdurulmuş bir görev worktree’si seçin."}</p></div>}
+      {tabs.map((info) => <TerminalView key={info.id} info={info} api={api} visible={active === info.id} locale={locale} />)}
+      {!tabs.length && <div className="empty"><b>{tr(locale, "term.off")}</b><p>{tr(locale, available ? "term.offHint" : "term.offNeed")}</p></div>}
       {tabs.find((t) => t.id === active) && <code className="terminal-cwd">{tabs.find((t) => t.id === active)!.cwd}</code>}
     </div>
   </section>;

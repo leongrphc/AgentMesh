@@ -220,6 +220,12 @@ export async function adviceSmoke(window: BrowserWindow, service: DesktopService
       dialog.querySelector('.icon-button').click();
       await wait(() => !document.querySelector(item.selector), item.name + ' kapandı');
     }
+    // Code view: file tree, editor toolbar and terminal panel.
+    document.querySelector('[data-testid=view-code]').click();
+    const workspace = await wait(() => document.querySelector('.file-workspace'), 'kod görünümü');
+    await wait(() => !workspace.textContent.includes('Opening…'), 'dosya ağacı');
+    for (const node of [workspace, document.querySelector('.terminal-panel')].filter(Boolean)) found.push(...turkish(node).map(word => 'code view: ' + word));
+    document.querySelector('[data-testid=view-overview]').click();
     return found.join(', ');
   })()`) as string;
   await setLocale("tr");
