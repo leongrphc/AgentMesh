@@ -212,7 +212,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## Faz 3e backlog (2026-12-12 öğleden sonra)
 
 - [x] 118. "Yöneticiye incelet" size bırakılmış (stuck) görevleri de yeniden incelesin (stuck işaretini temizle, sonra başlat); görev ayrıntısında da düğme; CLI `run` aynı; test.
-- [ ] 119. Test: yönetici + Full Mode → final "tamam" sonrası projeye otomatik uygulama (dosyalar klasörde).
+- [x] 119. Test: yönetici + Full Mode → final "tamam" sonrası projeye otomatik uygulama (dosyalar klasörde).
 - [ ] 120. Faz 3 kod incelemesi (/code-review, faz 3 farkı); bulguları düzelt.
 - [ ] 121. CI'ı kontrol et; CHANGELOG faz 3e; 15:50 kapanış (STATUS: DONE, özet).
 
@@ -223,6 +223,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 12:28 — #119 test: yönetici + Full Mode → final sonrası projeye otomatik uygulanıyor, klasör temiz.
 
 - 2026-12-12 12:28 — #115 gerçek deneme 3 (cachekit, Codex gpt-5.6-luna): ilk koşu ayrıştırıcı hatası yüzünden kullanıcıya kaldı (düzeltildi); `agentmesh run` ile sürdürüldü: yönetici gerçek bir yeniden-giriş hatası buldu (onEvict içinden set kapasiteyi aşıyordu), satır numaralı geri bildirimle geri gönderdi, Codex düzeltti, testler geçti, yönetici kabul etti (1 tur), final rapor yazdı. 20/20 test ve davranış elle doğrulandı.
 
@@ -453,7 +455,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T12:28:01+03:00
+Heartbeat: 2026-12-12T12:28:27+03:00
 
 ## Durum
 
