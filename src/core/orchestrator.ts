@@ -317,6 +317,16 @@ export class Orchestrator {
     if (autoReviewAgentId && (autoReviewAgentId.length > 200 || /[\0\r\n]/.test(autoReviewAgentId))) {
       throw new Error("Geçersiz çapraz inceleme ajanı kimliği");
     }
+    const agentIdSetting = (value: unknown, label: string) => {
+      if (value === undefined) return undefined;
+      if (typeof value !== "string" || value.trim().length > 200 || /[\0\r\n]/.test(value)) throw new Error(`Geçersiz ${label} kimliği`);
+      return value.trim() || undefined;
+    };
+    const managerAgentId = agentIdSetting(settings.managerAgentId, "yönetici ajan");
+    const managerEscalateAgentId = agentIdSetting(settings.managerEscalateAgentId, "yedek ajan");
+    if (settings.managerMaxRounds !== undefined && (!Number.isInteger(settings.managerMaxRounds) || settings.managerMaxRounds < 1 || settings.managerMaxRounds > 10)) {
+      throw new Error("Yönetici tur sınırı 1 ile 10 arasında olmalı");
+    }
     this.emit({ type: "project.settings.updated", projectId, settings: {
       ...(testCommand ? { testCommand } : {}), ...(settings.autoContinue ? { autoContinue: true } : {}),
       ...(settings.fullMode ? { fullMode: true } : {}),
@@ -325,6 +335,9 @@ export class Orchestrator {
       ...(settings.maxTokens !== undefined ? { maxTokens: settings.maxTokens } : {}),
       ...(settings.taskTimeoutSec !== undefined ? { taskTimeoutSec: settings.taskTimeoutSec } : {}),
       ...(autoReviewAgentId ? { autoReviewAgentId } : {}),
+      ...(managerAgentId ? { managerAgentId } : {}),
+      ...(managerAgentId && settings.managerMaxRounds !== undefined ? { managerMaxRounds: settings.managerMaxRounds } : {}),
+      ...(managerAgentId && managerEscalateAgentId ? { managerEscalateAgentId } : {}),
     } });
   }
 
@@ -697,7 +710,9 @@ export class Orchestrator {
         if (signal?.aborted) break;
         if ([...this.contextConflicts.get(projectId)?.values() ?? []].some((conflict) => conflict.status === "pending")) break;
         const tasks = this.snapshot(projectId, false).tasks;
-        if (this.projects.get(projectId)?.settings?.fullMode) {
+        // With a manager, the manager decides what is merged; Full Mode only covers permissions then.
+        const projectSettings = this.projects.get(projectId)?.settings;
+        if (projectSettings?.fullMode && !projectSettings.managerAgentId) {
           if (tasks.some((task) => ["failed", "blocked", "needs_review", "cancelled"].includes(task.status))) break;
           let stopped = false;
           for (const task of tasks.filter((item) => item.status === "pending_review")) {
@@ -839,7 +854,7 @@ export class Orchestrator {
           const rule = matchPermissionRule(proposal, settings?.permissionRules);
           const mode = rule
             ? (rule.action === "deny" ? "deny_rule" : rule.action === "allow" ? "allow_rule" : "prompt")
-            : (settings?.fullMode ? "allow_full_mode" : "prompt");
+            : (settings?.fullMode || settings?.managerAgentId ? "allow_full_mode" : "prompt");
           return this.permissions.request({ projectId: task.projectId, taskId: task.id, executionId }, proposal,
             signal ? AbortSignal.any([controller.signal, signal]) : controller.signal, mode);
         },

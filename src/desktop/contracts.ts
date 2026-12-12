@@ -77,6 +77,8 @@ export interface DesktopState {
   testingProvider?: string;
   maxParallel: number;
   crossReviewing?: string;
+  /** Task the manager agent is reviewing right now (manager mode). */
+  managerReviewing?: string;
   events: ActivityEvent[];
 }
 

@@ -18,7 +18,7 @@ import { createWorkspaceEntry, listWorkspace, listAllWorkspaceFiles, readWorkspa
 import type { DesktopState, DesktopReview, StorageStats, StorageWorktreeInfo, TaskDraft } from "./contracts.js";
 import { Terminals } from "./terminals.js";
 import { sendProviderMessage, validateProviderMessage, type ProviderMessageInput, type ProviderMessageResult } from "../adapters/provider-message.js";
-import type { CrossReviewRecord, MessageDraft } from "../core/contracts.js";
+import type { AgentAdapter, CrossReviewRecord, MessageDraft } from "../core/contracts.js";
 import { maintainJournal } from "../core/journal-maintenance.js";
 import { listCodexProfiles } from "../adapters/codex-profiles.js";
 import { CodexAppServerAdapter } from "../adapters/codex-app-server.js";
@@ -28,6 +28,8 @@ import { listProviderModels, type ModelOption } from "../adapters/model-catalog.
 import { buildPlanPrompt, parsePlan, projectOverview } from "./planner.js";
 import { describeEventEntry, describeOutputEntry, eventTaskId, type StructuredActivity } from "./event-text.js";
 import { exportPlan, planImport, type ImportPlan, type PlanFile } from "./plan-file.js";
+import { DEFAULT_MANAGER_ROUNDS, failedTestFeedback, managerPrompt, nextStep, parseVerdict } from "../core/manager.js";
+import { classifyProviderError } from "../core/provider-errors.js";
 import { type RecentProject, forgetRecent, DEFAULT_ALLOWED_PATHS, folderConfig, commitWorkingChanges, hasUncommittedChanges, readRecent, rememberRecent, prepareRepository, repositoryKey } from "./folder-project.js";
 
 export class DesktopService {
@@ -90,9 +92,21 @@ export class DesktopService {
   private messageRun?: Promise<ProviderMessageResult>;
   private testingProvider?: string;
   private crossReviewingTask?: string;
+  /** Manager mode: the task under review, whether a manager pass is running, and tasks left to the user. */
+  private managerTask?: string;
+  private managing = false;
+  private readonly managerStuck = new Set<string>();
+  /**
+   * Produces the manager's raw answer for a prompt. Real agents by default; tests and the demo
+   * replace it so no model is called.
+   */
+  managerJudge?: (prompt: string, task: { id: string; title: string }) => Promise<string>;
   private readonly listeners = new Set<(state: DesktopState) => void>();
 
-  constructor(private readonly dataRoot: string) {}
+  /**
+   * `adapters` replaces how agents are built (tests run real worktrees with scripted workers, no provider).
+   */
+  constructor(private readonly dataRoot: string, private readonly options: { adapters?: (agent: AgentConfig) => AgentAdapter } = {}) {}
 
   subscribe(listener: (state: DesktopState) => void) {
     this.listeners.add(listener);
@@ -114,6 +128,7 @@ export class DesktopService {
       permissions: this.engine.pendingPermissions(this.config.projectId), events: this.events,
       health: this.health, checkingAgents: !!this.healthAbort, testingProvider: this.testingProvider,
       crossReviewing: this.crossReviewingTask,
+      ...(this.managerTask ? { managerReviewing: this.managerTask } : {}),
       maxParallel: snapshot.project.maxParallel ?? this.config.maxParallel ?? 2 });
   }
 
@@ -277,7 +292,8 @@ export class DesktopService {
         this.running = undefined; this.abort = undefined;
         this.maintainJournal(); this.refreshIntegration();
         const snapshot = this.engine!.snapshot(this.config!.projectId, false);
-        if (!cancelled && snapshot.project.settings?.fullMode && !this.demo && this.integrationPending > 0
+        if (!cancelled && snapshot.project.settings?.managerAgentId) void this.managerPass();
+        else if (!cancelled && snapshot.project.settings?.fullMode && !this.demo && this.integrationPending > 0
           && snapshot.tasks.every((task) => task.status === "completed")
           && !snapshot.contextConflicts.some((conflict) => conflict.status === "pending")) {
           try { this.applyIntegration(); }
@@ -500,6 +516,7 @@ export class DesktopService {
   }
 
   private makeAdapter(agent: AgentConfig, demo: boolean) {
+    if (this.options.adapters) return this.options.adapters(agent);
     if (!demo) return configuredAdapter(agent);
     return new MockAgent(agent.id, async (input) => {
       const stop = input.subscribeInbox?.(async (message) => {
@@ -621,6 +638,118 @@ export class DesktopService {
     this.autoContinue();
   }
 
+  /**
+   * Manager mode, one pass after a run: the manager reviews every task waiting for review and accepts
+   * it or sends it back; failed tasks hit by limits or login go to the escalation agent. When something
+   * changed, the next run starts by itself, and its end triggers the next pass. The user is only
+   * needed for tasks the manager could not get accepted (they stay in review, with a note).
+   */
+  async managerPass(): Promise<void> {
+    if (this.managing || this.running || !this.engine || !this.config) return;
+    const settings = this.state().snapshot.project.settings;
+    const managerId = settings?.managerAgentId;
+    if (!managerId) return;
+    this.managing = true;
+    let changed = false;
+    try {
+      const maxRounds = settings.managerMaxRounds ?? DEFAULT_MANAGER_ROUNDS;
+      const escalate = settings.managerEscalateAgentId && this.config.agents.some((agent) => agent.id === settings.managerEscalateAgentId)
+        ? settings.managerEscalateAgentId : undefined;
+      for (const task of this.state().snapshot.tasks) {
+        if (this.running || !this.engine) return;
+        if (task.status === "failed" && escalate && task.agentId !== escalate && !this.managerStuck.has(task.id)) {
+          const kind = classifyProviderError(task.error, this.config.agents.find((agent) => agent.id === task.agentId)?.provider)?.kind;
+          if (kind === "quota" || kind === "auth" || kind === "missing_cli") {
+            this.managerNote(task.id, `Yönetici: ${task.agentId} çalışamıyor (${kind}); görev ${escalate} ajanına devredildi`);
+            this.engine.reassignTask(task.id, escalate);
+            changed = true;
+          }
+          continue;
+        }
+        if (task.status !== "pending_review" || !task.review || task.mergeConflict || this.managerStuck.has(task.id)) continue;
+        const round = task.feedback?.round ?? 0;
+        let verdict: { decision: "approve" | "changes"; feedback: string } | undefined;
+        const testFeedback = failedTestFeedback(task.tests);
+        const review = this.review(task.id);
+        if (testFeedback) verdict = { decision: "changes", feedback: testFeedback };
+        else if (review.inspection.violations.length) {
+          verdict = { decision: "changes", feedback: `Only change files inside the task scope (${task.allowedPaths.join(", ")}). Revert: ${review.inspection.violations.join(", ")}` };
+        } else {
+          this.managerTask = task.id; this.publish();
+          try {
+            const prompt = managerPrompt({ task, changedPaths: review.inspection.changedPaths, diff: review.inspection.trackedDiff,
+              newFiles: review.inspection.untrackedPreviews, tests: task.tests, round, maxRounds, previousFeedback: task.feedback?.text });
+            verdict = parseVerdict(await this.askManager(managerId, prompt, task));
+          } catch (error) {
+            this.managerNote(task.id, `Yönetici incelemesi yapılamadı: ${String(error)}`, true);
+            this.managerStuck.add(task.id);
+            continue;
+          } finally { this.managerTask = undefined; this.publish(); }
+        }
+        if (this.running || !this.engine) return;
+        const next = nextStep(verdict, task, round, maxRounds, escalate);
+        if (next.action === "approve") {
+          if (!review.canApprove) { this.managerStuck.add(task.id); this.managerNote(task.id, "Yönetici kabul etti ama inceleme onaylanabilir durumda değil; karar sizde", true); continue; }
+          this.engine.approveTask(task.id, task.review.digest);
+          this.refreshIntegration();
+          this.managerNote(task.id, `Yönetici kabul etti (${round} düzeltme turu)`);
+        } else if (next.action === "changes") {
+          this.engine.requestChanges(task.id, next.feedback);
+          this.managerNote(task.id, `Yönetici düzeltme istedi (tur ${round + 1}/${maxRounds}): ${next.feedback.split("\n")[0]}`);
+        } else if (next.action === "escalate") {
+          this.engine.requestChanges(task.id, next.feedback);
+          this.engine.reassignTask(task.id, next.agentId);
+          this.managerNote(task.id, `Yönetici: ${maxRounds} turda kabul edilmedi; görev ${next.agentId} ajanına devredildi`);
+        } else {
+          this.managerStuck.add(task.id);
+          this.managerNote(task.id, `Yönetici karar veremedi (${next.reason}); görev incelemenizde bekliyor`, true);
+          continue;
+        }
+        changed = true;
+      }
+    } catch (error) {
+      this.managerNote(undefined, `Yönetici durdu: ${String(error)}`, true);
+    } finally {
+      this.managing = false;
+      this.publish();
+    }
+    const snapshot = this.state().snapshot;
+    const runnable = snapshot.tasks.some((task) => task.status === "pending"
+      && task.dependsOn.every((id) => snapshot.tasks.find((other) => other.id === id)?.status === "completed"));
+    if (changed && runnable && !this.running) {
+      try { this.start(); } catch (error) { this.managerNote(undefined, `Yönetici sonraki turu başlatamadı: ${String(error)}`, true); }
+      return;
+    }
+    if (snapshot.tasks.length && snapshot.tasks.every((task) => task.status === "completed")) {
+      this.managerNote(undefined, "Yönetici: tüm görevler kabul edildi. Sonuç entegrasyon dalında; projeye uygulamak size kalmış.");
+      if (settings.fullMode && !this.demo && this.integrationPending > 0) {
+        try { this.applyIntegration(); } catch (error) { this.managerNote(undefined, `Projeye uygulanamadı: ${String(error)}`, true); }
+      }
+    }
+  }
+
+  private managerNote(taskId: string | undefined, text: string, error = false) {
+    this.events.push({ at: new Date().toISOString(), ...(taskId ? { taskId } : {}), kind: error ? "error" : "event", tool: "MGR", text: safeLog(text) });
+    this.events = this.events.slice(-200);
+    this.publish();
+  }
+
+  /** The manager's raw answer: the injected judge, a stub in the demo, otherwise the agent read-only. */
+  private async askManager(managerId: string, prompt: string, task: { id: string; title: string }): Promise<string> {
+    if (this.managerJudge) return this.managerJudge(prompt, task);
+    if (this.demo) return '{"decision": "approve", "feedback": ""}';
+    const agent = this.config!.agents.find((item) => item.id === managerId);
+    if (!agent) throw new Error(`Yönetici ajan bu projede yok: ${managerId}`);
+    const adapter = conversationAdapter(agent);
+    if (!adapter) throw new Error("Yönetici Claude, Codex, Copilot ya da Antigravity ajanı olmalı");
+    const result = await adapter.execute({
+      workspaceRoot: this.config!.repoPath, context: {}, inbox: [], signal: AbortSignal.timeout(5 * 60 * 1000),
+      task: { id: `${task.id}-manager-review`, projectId: this.config!.projectId, agentId: agent.id, title: "Yönetici incelemesi",
+        instruction: prompt, dependsOn: [], allowedPaths: [] },
+    });
+    return result.summary ?? "";
+  }
+
   async runCrossReview(taskId: string, reviewerAgentId?: string): Promise<CrossReviewRecord> {
     if (!this.config || !this.engine) throw new Error("Önce proje açın");
     if (this.running || this.planAbort || this.crossReviewingTask) throw new Error("Önce aktif işlemin bitmesini bekleyin");
@@ -653,13 +782,7 @@ export class DesktopService {
       const inspection = manager.inspectTask(this.config.repoPath, lease, task.allowedPaths);
       if (!inspection.changedPaths.length) throw new Error("İncelenecek dosya değişikliği yok");
 
-      const adapter = reviewer.provider === "codex"
-        ? new CodexAppServerAdapter(reviewer.id, { model: reviewer.model, codexHome: reviewer.codexHome, conversationOnly: true })
-        : reviewer.provider === "copilot"
-          ? new CopilotSdkAdapter(reviewer.id, { model: reviewer.model, conversationOnly: true, readOnlyTools: true })
-          : reviewer.provider === "claude" || reviewer.provider === "antigravity"
-            ? new HeadlessCliAdapter(reviewer.id, reviewer.provider, { model: reviewer.model, conversationOnly: true, readOnlyTools: true })
-            : undefined;
+      const adapter = conversationAdapter(reviewer);
       if (!adapter) throw new Error("Çapraz inceleme Claude, Codex, Copilot ve Antigravity ajanlarıyla yapılabilir.");
 
       const prompt = [
@@ -943,4 +1066,15 @@ function dirSize(path: string): number {
     }
   } catch { /* Directory inaccessible or removed mid-scan. */ }
   return total;
+}
+
+/** A read-only, conversation-only adapter for reviews (cross review, manager); undefined for providers without one. */
+function conversationAdapter(agent: AgentConfig) {
+  return agent.provider === "codex"
+    ? new CodexAppServerAdapter(agent.id, { model: agent.model, codexHome: agent.codexHome, conversationOnly: true })
+    : agent.provider === "copilot"
+      ? new CopilotSdkAdapter(agent.id, { model: agent.model, conversationOnly: true, readOnlyTools: true })
+      : agent.provider === "claude" || agent.provider === "antigravity"
+        ? new HeadlessCliAdapter(agent.id, agent.provider, { model: agent.model, conversationOnly: true, readOnlyTools: true })
+        : undefined;
 }

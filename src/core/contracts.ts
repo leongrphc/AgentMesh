@@ -165,6 +165,15 @@ export interface ProjectSettings {
   taskTimeoutSec?: number;
   /** Optional secondary agent ID to automatically review pending_review diffs read-only. */
   autoReviewAgentId?: string;
+  /**
+   * Manager mode: this agent reviews every finished task and accepts it or sends it back with
+   * feedback, without the user. Permissions are allowed like Full Mode; applying stays with the user.
+   */
+  managerAgentId?: string;
+  /** Change requests per task before escalation (default 3). */
+  managerMaxRounds?: number;
+  /** Agent that takes over a task the worker could not get accepted within the rounds. */
+  managerEscalateAgentId?: string;
 }
 
 export interface CrossReviewRecord {

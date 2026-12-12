@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { DesktopService } from "../src/desktop/service.js";
+import type { AgentAdapter, AgentExecution, AgentResult } from "../src/core/contracts.js";
+import type { AgentConfig } from "../src/core/config.js";
+
+type Worker = (input: AgentExecution, agent: AgentConfig) => AgentResult | Promise<AgentResult>;
+
+/** A Git repo with one config project; workers are scripted, the manager is a judge function. No provider runs. */
+function fixture(agents: AgentConfig[], worker: Worker) {
+  const root = mkdtempSync(join(tmpdir(), "mesh-manager-"));
+  const repo = join(root, "repo");
+  const git = (...args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
+  execFileSync("git", ["init", "-b", "main", repo]);
+  git("config", "user.name", "Test"); git("config", "user.email", "test@example.invalid");
+  writeFileSync(join(repo, "initial.txt"), "initial\n"); git("add", "."); git("commit", "-m", "initial");
+  const calls: string[] = [];
+  const adapters = (agent: AgentConfig): AgentAdapter => ({ id: agent.id, provider: "test", connection: "cli",
+    async execute(input) { calls.push(`${agent.id}:${input.task.id}`); return worker(input, agent); } });
+  const service = new DesktopService(join(root, "data"), { adapters });
+  const config = join(root, "config.json");
+  const task = { id: "feature", projectId: "p", agentId: agents[0]!.id, title: "Feature", instruction: "Write v2 into feature.txt", dependsOn: [], allowedPaths: ["feature.txt"] };
+  writeFileSync(config, JSON.stringify({ projectId: "p", repoPath: repo, agents, tasks: [task] }));
+  service.openConfig(config);
+  return { root, repo, git, service, calls, cleanup: async () => { await service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } };
+}
+
+async function until(service: DesktopService, done: () => boolean, label: string) {
+  for (let i = 0; i < 400; i++) {
+    const state = service.state();
+    if (!state.busy && !state.managerReviewing && done()) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`timeout: ${label}`);
+}
+
+const writes = (text: string): Worker => (input) => { writeFileSync(join(input.workspaceRoot, "feature.txt"), `${text}\n`); return { summary: `wrote ${text}` }; };
+const status = (service: DesktopService) => service.state().snapshot.tasks[0]!;
+const notes = (service: DesktopService) => service.state().events.filter((event) => event.tool === "MGR").map((event) => event.text);
+
+test("manager sends a weak result back with feedback and accepts the fix, without the user", async () => {
+  const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }];
+  const f = fixture(agents, (input) => writes(input.task.instruction.includes("Use v2") ? "v2" : "v1")(input, agents[0]!));
+  try {
+    const seen: string[] = [];
+    f.service.managerJudge = async (prompt) => {
+      seen.push(prompt);
+      return prompt.includes("wrote v2") ? 'ok\n{"decision": "approve", "feedback": ""}' : '{"decision": "changes", "feedback": "Use v2, not v1"}';
+    };
+    f.service.updateSettings({ managerAgentId: "lead" });
+    f.service.start();
+    await until(f.service, () => status(f.service).status === "completed", "accepted");
+    assert.deepEqual(f.calls, ["worker:feature", "worker:feature"]);
+    assert.equal(seen.length, 2);
+    assert.match(seen[1]!, /Your previous feedback to the worker:\nUse v2, not v1/);
+    assert.ok(f.service.state().integrationPending > 0, "accepted work waits on the integration branch for the user");
+    assert.equal(readFileSync(join(f.repo, "initial.txt"), "utf8").replace(/\r\n/g, "\n"), "initial\n");
+    assert.ok(notes(f.service).some((text) => /düzeltme istedi \(tur 1\/3\): Use v2/.test(text)));
+    assert.ok(notes(f.service).some((text) => /tüm görevler kabul edildi/.test(text)));
+  } finally { await f.cleanup(); }
+});
+
+test("after the rounds the task moves to the escalation agent; without one it waits for the user", async () => {
+  const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }, { id: "senior", provider: "claude" }];
+  const f = fixture(agents, (input, agent) => writes(agent.id === "senior" ? "v2" : "v1")(input, agent));
+  try {
+    f.service.managerJudge = async (prompt) => prompt.includes("wrote v2") ? '{"decision": "approve"}' : '{"decision": "changes", "feedback": "Still v1"}';
+    f.service.updateSettings({ managerAgentId: "lead", managerMaxRounds: 1, managerEscalateAgentId: "senior" });
+    f.service.start();
+    await until(f.service, () => status(f.service).status === "completed", "escalated and accepted");
+    assert.deepEqual(f.calls, ["worker:feature", "worker:feature", "senior:feature"]);
+    assert.equal(status(f.service).agentId, "senior");
+  } finally { await f.cleanup(); }
+
+  const g = fixture(agents.slice(0, 2), writes("v1"));
+  try {
+    g.service.managerJudge = async () => '{"decision": "changes", "feedback": "Still v1"}';
+    g.service.updateSettings({ managerAgentId: "lead", managerMaxRounds: 1 });
+    g.service.start();
+    await until(g.service, () => notes(g.service).some((text) => /incelemenizde bekliyor/.test(text)), "left to the user");
+    assert.equal(status(g.service).status, "pending_review");
+    assert.deepEqual(g.calls, ["worker:feature", "worker:feature"]);
+  } finally { await g.cleanup(); }
+});
+
+test("failed project tests go back to the worker without asking the manager; a limit hit moves the task", async () => {
+  const agents: AgentConfig[] = [{ id: "worker", provider: "codex" }, { id: "lead", provider: "claude" }, { id: "senior", provider: "claude" }];
+  let attempt = 0;
+  const f = fixture(agents, (input, agent) => {
+    if (agent.id === "worker" && attempt++ === 0) throw new Error("Codex usage limit reached. Try again later.");
+    return writes(input.task.instruction.includes("tests fail") ? "fixed" : "broken")(input, agent);
+  });
+  try {
+    let asked = 0;
+    f.service.managerJudge = async () => { asked++; return '{"decision": "approve"}'; };
+    f.service.updateSettings({ managerAgentId: "lead", managerEscalateAgentId: "senior",
+      testCommand: `node -e "process.exit(require('fs').readFileSync('feature.txt','utf8').includes('fixed') ? 0 : 1)"` });
+    f.service.start();
+    await until(f.service, () => status(f.service).status === "completed", "recovered");
+    assert.deepEqual(f.calls, ["worker:feature", "senior:feature", "senior:feature"]);
+    assert.equal(asked, 1, "the manager only saw the version whose tests pass");
+    assert.ok(notes(f.service).some((text) => /çalışamıyor \(quota\)/.test(text)));
+  } finally { await f.cleanup(); }
+});
