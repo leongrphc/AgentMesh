@@ -103,8 +103,11 @@ export class Orchestrator {
   private readonly packageCounts = new Map<string, number>();
   private readonly resolvedCounts = new Map<string, number>();
   private lastAppliedId: string | null = null;
+  /** Replays the journal without the restart recovery and refuses every write (read-only viewers). */
+  private readonly replayOnly: boolean;
 
-  constructor(private readonly journal: EventStore, private readonly worktrees?: WorktreeManager) {
+  constructor(private readonly journal: EventStore, private readonly worktrees?: WorktreeManager, options: { replayOnly?: boolean } = {}) {
+    this.replayOnly = !!options.replayOnly;
     this.diskHistory = !!(journal.scan && journal.contextHistoryPage && journal.contextPackagesPage && journal.resolvedContextPage);
     this.diskDeliveries = !!(journal.readDelivery && journal.scanDeliveries);
     this.diskMessages = !!(journal.readEvent && journal.scanMessageReferences && journal.messageReferencePage && journal.messageCount && journal.findMessageReference);
@@ -120,6 +123,8 @@ export class Orchestrator {
       if (payload.type === "permission.requested") unresolved.set(payload.requestId, payload);
       if (payload.type === "permission.resolved") unresolved.delete(payload.requestId);
     }
+    // A viewer next to a live writer: running tasks and open requests are the truth, not leftovers of a crash.
+    if (this.replayOnly) return;
     for (const delivery of this.deliveries.values()) if (delivery.status === "sending") {
       const task = this.requireTask(delivery.taskId);
       this.emit({ type: "message.delivery", projectId: task.projectId, delivery: { ...delivery, status: "uncertain" } });
@@ -972,6 +977,7 @@ export class Orchestrator {
   }
 
   private emitBatch(payloads: readonly DomainEvent[]): void {
+    if (this.replayOnly) throw new Error("Salt-okunur orkestratör olay yazamaz");
     const entries = this.journal.appendBatch(payloads);
     for (const event of entries) this.apply(event.payload, event.id);
     if (entries.length) this.lastAppliedId = entries.at(-1)!.id;
