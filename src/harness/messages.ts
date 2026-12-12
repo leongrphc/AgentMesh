@@ -25,6 +25,7 @@ const tr = {
 
   needsValue: (name: string) => `${name} bir değer bekliyor`,
   badLang: "--lang tr veya en olmalı",
+  badStatus: (value: string, allowed: string) => `Bilinmeyen durum: ${value}. Geçerli: ${allowed}`,
   error: "Hata:",
   unknownCommand: (name: string) => `Bilinmeyen komut: ${name}. Komutlar için: agentmesh help`,
   folderNotFound: (dir: string) => `Klasör bulunamadı: ${dir}`,
@@ -169,7 +170,7 @@ ${c.bold("Proje")}
 ${c.bold("Görevler")}
   task add <başlık>             Görev ekle  [-m talimat | --file talimat.md] [-a ajan] [--after id,id] [--paths glob,glob] [--id id] [--model m]
   task edit <id>                Sıradaki görevi düzenle  [--title] [-m | --file] [-a] [--after] [--paths] [--model]
-  task list | tasks             Görevleri duruma göre grupla
+  task list | tasks             Görevleri duruma göre grupla  [--status failed,pending]
   task show <id>                Görev ayrıntısı, rapor ve hata
   task retry <id>|--failed      Başarısız/iptal görevi (ya da tüm başarısız/engellenmişleri) yeniden sıraya al
   task assign <id> <ajan>       Görevi başka ajana devret (aynı worktree'de sürer)
@@ -225,6 +226,7 @@ const en: Messages = {
 
   needsValue: (name) => `${name} expects a value`,
   badLang: "--lang must be tr or en",
+  badStatus: (value, allowed) => `Unknown status: ${value}. Valid: ${allowed}`,
   error: "Error:",
   unknownCommand: (name) => `Unknown command: ${name}. For commands: agentmesh help`,
   folderNotFound: (dir) => `Folder not found: ${dir}`,
@@ -378,7 +380,7 @@ ${c.bold("Project")}
 ${c.bold("Tasks")}
   task add <title>              Add a task  [-m instruction | --file instruction.md] [-a agent] [--after id,id] [--paths glob,glob] [--id id] [--model m]
   task edit <id>                Edit a queued task  [--title] [-m | --file] [-a] [--after] [--paths] [--model]
-  task list | tasks             Tasks grouped by status
+  task list | tasks             Tasks grouped by status  [--status failed,pending]
   task show <id>                Task details, report and error
   task retry <id>|--failed      Queue a failed/cancelled task (or every failed/blocked one) again
   task assign <id> <agent>      Hand the task to another agent (continues in the same worktree)

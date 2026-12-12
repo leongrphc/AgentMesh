@@ -43,7 +43,7 @@ The app and the CLI see the same tasks. Do not run agents from both at the same 
 | --- | --- |
 | `init [dir]` | Opens the folder as a project. A plain folder becomes a Git repository with a first commit (dependencies, build output and `.env` files excluded). Every other command refuses folders without a commit. |
 | `status` | Project, integration branch, pending integration commits, agents, tasks grouped by state and the suggested next command. |
-| `tasks`, `task list` | Tasks grouped the way the app's sidebar groups them. |
+| `tasks`, `task list` `[--status failed,blocked]` | Tasks grouped the way the app's sidebar groups them. `--status` keeps only the given statuses (`pending`, `running`, `completed`, `failed`, `blocked`, `pending_review`, `cancelled`, `needs_review`), also in `--json`. |
 | `task add <title> [-m text \| --file brief.md] [-a agent] [--after a,b] [--paths glob,glob] [--id id] [--model m]` | Adds a task. The id defaults to a slug of the title; the instruction defaults to the title (or comes from a Markdown/text file with `--file`); paths default to the whole project. |
 | `task show <id>` | Instruction, report, error, feedback, cross review and usage. A failed task gets a "what to do" hint (`errorKind`, `errorHint` in `--json`). |
 | `task edit <id> [--title t] [-m text \| --file f] [-a agent] [--after a,b] [--paths p] [--model m]` | Changes only the given fields of a queued task. `--after ""` clears dependencies; `--model ""` returns to the agent's default. `--json` lists what changed. |

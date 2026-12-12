@@ -58,7 +58,7 @@ interface Options {
 }
 
 const VALUE_FLAGS = new Set(["-C", "--dir", "--data", "--agent", "-a", "--after", "--paths", "--id", "-m", "--message", "--model",
-  "-n", "--parallel", "--task", "--reviewer", "--timeout", "--lang", "--title", "--file", "--output"]);
+  "-n", "--parallel", "--task", "--reviewer", "--timeout", "--lang", "--title", "--file", "--output", "--status"]);
 const ALIASES: Record<string, string> = { "-o": "--output", "-C": "--dir", "-a": "--agent", "-m": "--message", "-n": "--limit", "-y": "--yes", "-h": "--help", "-v": "--version", "-f": "--follow" };
 
 export function parseArgs(argv: readonly string[]): Options {
@@ -270,8 +270,12 @@ const COMMANDS: Record<string, Handler> = {
     };
     switch (sub) {
       case "list": case "ls": {
-        if (ctx.json) return emit(ctx, state.snapshot.tasks.map(taskSummary));
-        printTasks(ctx, state.snapshot.tasks);
+        const wanted = list(str(ctx.options, "--status"));
+        const unknown = wanted.filter((status) => !(STATUSES as string[]).includes(status));
+        if (unknown.length) throw new UsageError(T.badStatus(unknown.join(", "), STATUSES.join(", ")));
+        const tasks = wanted.length ? state.snapshot.tasks.filter((item) => wanted.includes(item.status)) : state.snapshot.tasks;
+        if (ctx.json) return emit(ctx, tasks.map(taskSummary));
+        printTasks(ctx, tasks);
         return;
       }
       case "add": case "new": {

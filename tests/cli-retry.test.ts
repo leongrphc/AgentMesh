@@ -40,6 +40,14 @@ test("task retry --failed queues every failed or blocked task and nothing else",
     assert.match(status.out, /2 görev başarısız ya da engellendi\. Hepsini yeniden dene: agentmesh task retry --failed/);
     const statusEn = await cliIn("en", ...base, "status");
     assert.match(statusEn.out, /2 tasks failed or are blocked\. Retry them all: agentmesh task retry --failed/);
+    const failedOnly = JSON.parse((await cli(...base, "--json", "tasks", "--status", "failed,blocked")).out) as Array<{ id: string }>;
+    assert.deepEqual(failedOnly.map((task) => task.id), ["bir", "uc"]);
+    const pendingText = await cli(...base, "tasks", "--status=pending");
+    assert.match(pendingText.out, /iki/);
+    assert.doesNotMatch(pendingText.out, /\bbir\b|\buc\b/);
+    const bad = await cli(...base, "tasks", "--status", "failed,nope");
+    assert.equal(bad.code, 2);
+    assert.match(bad.err, /Bilinmeyen durum: nope/);
     assert.equal((await cli(...base, "task", "retry", "bir", "--failed")).code, 2, "--failed takes no id");
     const retried = await cli(...base, "--json", "task", "retry", "--failed");
     assert.equal(retried.code, 0, retried.err);
