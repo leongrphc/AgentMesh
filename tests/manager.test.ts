@@ -52,7 +52,10 @@ test("final verdict: report before the JSON line, at most three follow-ups, 'mor
   assert.deepEqual(more?.tasks[1]?.allowedPaths, ["**"]);
   assert.equal(parseFinal('{"decision": "more", "tasks": []}')?.decision, "done");
   assert.equal(parseFinal("no json here"), undefined);
-  assert.match(finalPrompt({ goal: "Ship X", tasks: [{ id: "a", title: "A", instruction: "do a" }], stat: "a.txt | 1 +", diff: "+a", round: 0 }), /Goal:\nShip X[\s\S]*Final check 1 of 2/);
+  const prompt = finalPrompt({ goal: "Ship X", tasks: [{ id: "a", title: "A", instruction: `do a ${"x".repeat(900)} END`,
+    tests: [{ name: "npm test", status: "passed", source: "agentmesh" }] }], stat: "a.txt | 1 +", diff: "+a", round: 0 });
+  assert.match(prompt, /Goal:\nShip X[\s\S]*Final check 1 of 2/);
+  assert.match(prompt, /x END\n  Tests: npm test: passed \(run by AgentMesh\)/, "whole instructions and test results reach the final check");
 });
 
 test("project conventions come from AGENTS.md, CLAUDE.md and CONTRIBUTING.md when present", async () => {

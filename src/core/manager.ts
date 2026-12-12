@@ -113,12 +113,15 @@ export interface FinalVerdict {
 }
 
 /** Prompt for the final check: the whole accepted work against the goal. */
-export function finalPrompt(input: { goal?: string; tasks: ReadonlyArray<Pick<TaskRecord, "id" | "title" | "instruction">>; stat: string; diff: string; round: number }): string {
+export function finalPrompt(input: { goal?: string; tasks: ReadonlyArray<Pick<TaskRecord, "id" | "title" | "instruction" | "tests">>; stat: string; diff: string; round: number }): string {
+  const tests = (task: Pick<TaskRecord, "tests">) => task.tests?.length
+    ? task.tests.map((report) => `${report.name}: ${report.status}${report.source === "agentmesh" ? " (run by AgentMesh)" : ""}`).join("; ") : "no test results";
   return [
     "You are the lead engineer (manager). Every task of this job has been reviewed and accepted one by one.",
     "Now check the whole result read-only (do not edit files): does it fully achieve the goal, and do the parts fit together?",
     input.goal ? `Goal:\n${input.goal.slice(0, 4000)}` : "",
-    `Accepted tasks:\n${input.tasks.map((task) => `- ${task.id}: ${task.title} — ${task.instruction.replace(/\s+/g, " ").slice(0, 300)}`).join("\n")}`,
+    // Full instructions (each up to 2000 characters) and each task's test results, so the check does not work from fragments.
+    `Accepted tasks:\n${input.tasks.map((task) => `- ${task.id}: ${task.title}\n  Instruction: ${task.instruction.replace(/\s+/g, " ").slice(0, 2000)}\n  Tests: ${tests(task)}`).join("\n")}`,
     `Changed files (stat):\n${input.stat.slice(0, 4000) || "(none)"}`,
     input.diff ? `Combined diff:\n${input.diff.slice(0, 60000)}` : "",
     `Final check ${input.round + 1} of ${MAX_FINAL_ROUNDS}. Only ask for more work that is clearly missing or broken, at most ${MAX_FOLLOW_UPS} small tasks.`,
