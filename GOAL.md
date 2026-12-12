@@ -97,7 +97,7 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 - [x] 44. CHANGELOG: faz 2f (masaüstü/palet yeniden sıraya alma, status çoklu hata ipucu, açık tema smoke, `--json` hata sözleşmesi — kırıcı değişiklik notu).
 - [x] 45. CLI: `agentmesh tasks --status failed,pending` (virgüllü durum filtresi, bilinmeyen durum kullanım hatası, `--json` aynı filtre) + completion + docs.
-- [ ] 46. Test: messages.ts tr/en sözlük denetimi — İngilizce metinlerde Türkçe karakter (ğüşıöçİ) kalmamış, boş metin yok; bulunanları düzelt.
+- [x] 46. Test: messages.ts tr/en sözlük denetimi — İngilizce metinlerde Türkçe karakter (ğüşıöçİ) kalmamış, boş metin yok; bulunanları düzelt.
 - [ ] 47. Masaüstü: görev listesinde klavye gezinmesi — odak listedeyken ↑/↓ seçimi değiştirir (yazı alanında değil); kısayol tablosu + `?` penceresi; saf fonksiyon testi.
 - [ ] 48. CLI: `agentmesh task show <id>` için `--json` çıktısına `dependsOnStatus` (bağımlılıkların durumu) ve metin çıktısında bekleyen bağımlılık satırı + test.
 - [ ] 49. README: `--json` hata sözleşmesi ve çıkış kodları (tr/en), docs/cli.md ile tutarlı.
@@ -109,6 +109,8 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 06:40 — #46 sözlük testi (en'de Türkçe harf yok, boş metin yok, anahtarlar eşit; fonksiyonlar örnek argümanla çağrılıyor); bulgu çıkmadı; 258/258.
 
 - 2026-12-12 06:35 — #45 `tasks --status a,b` (metin + `--json`, bilinmeyen durum kullanım hatası; completion yalnız bayrak adı, değerler değil); docs + test.
 
@@ -173,7 +175,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T05:59:57+03:00
+Heartbeat: 2026-12-12T06:02:38+03:00
 
 ## Durum
 
