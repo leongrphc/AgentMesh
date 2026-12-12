@@ -181,6 +181,8 @@ test("goal: the manager plans, workers build, the manager accepts — from one c
     assert.ok(service.state().snapshot.tasks.every((task) => task.status === "completed"));
     const report = service.state().events.find((event) => /final raporu/.test(event.text));
     assert.match(report!.detail!, /API, UI and docs are in/);
+    assert.deepEqual([service.state().managerReport?.agentId, service.state().managerReport?.text], ["claude", "## Done\nAPI, UI and docs are in."],
+      "the report is kept for the app's report banner");
   } finally { await service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
 });
 

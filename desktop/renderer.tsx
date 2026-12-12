@@ -25,6 +25,7 @@ const PlanDialog = lazy(() => import("./plan-dialog.js").then((module) => ({ def
 const ReviewDialog = lazy(() => import("./review-dialog.js").then((module) => ({ default: module.ReviewDialog })));
 const TaskForm = lazy(() => import("./task-form.js").then((module) => ({ default: module.TaskForm })));
 const ShortcutHelp = lazy(() => import("./shortcut-help.js").then((module) => ({ default: module.ShortcutHelp })));
+const ManagerReport = lazy(() => import("./manager-report.js").then((module) => ({ default: module.ManagerReport })));
 const PreferencesDialog = lazy(() => import("./preferences-dialog.js").then((module) => ({ default: module.PreferencesDialog })));
 const CommandPalette = lazy(() => import("./command-palette.js").then((module) => ({ default: module.CommandPalette })));
 const SearchPanel = lazy(() => import("./search-panel.js").then((module) => ({ default: module.SearchPanel })));
@@ -127,6 +128,8 @@ function App() {
   const [planning, setPlanning] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportSeen, setReportSeen] = useState("");
   const [paletteMode, setPaletteMode] = useState<"commands" | "files">();
   const [searchOpen, setSearchOpen] = useState(false);
   const [openTarget, setOpenTarget] = useState<{ taskId: string; path: string; line?: number; column?: number; seq: number }>();
@@ -254,6 +257,11 @@ function App() {
       })}>{t(locale, "banner.apply")}</button>
     </div>}
     {state.openNotice && <div className="banner info" role="status"><p>{state.openNotice}</p></div>}
+    {state.managerReport && reportSeen !== state.managerReport.at && <div className="banner ok" role="status" data-testid="manager-report-banner">
+      <p><b>{t(locale, "report.banner")}</b> {t(locale, "report.bannerBody")}</p>
+      <button className="small" onClick={() => setReportOpen(true)}>{t(locale, "report.open")}</button>
+      <button className="icon-button" aria-label={t(locale, "banner.closeNotice")} onClick={() => setReportSeen(state.managerReport!.at)}><Icon.Close /></button>
+    </div>}
     {notice && <div className="banner ok" role="status"><p>{notice}</p><button className="icon-button" aria-label={t(locale, "banner.closeNotice")} onClick={() => setNotice("")}><Icon.Close /></button></div>}
     <PermissionPanel locale={locale} state={state} api={api} pending={pending} act={(action) => void act(action)} />
   </>;
@@ -367,6 +375,8 @@ function App() {
         onChanged={async () => setState(await api.state())} onClose={() => setStorageOpen(false)} />}
       {dagOpen && <DagView state={state} selectedId={task?.id} onSelect={select} onClose={() => setDagOpen(false)} locale={locale} />}
       {helpOpen && <ShortcutHelp locale={locale} onClose={() => setHelpOpen(false)} />}
+      {reportOpen && state.managerReport && <ManagerReport locale={locale} report={state.managerReport}
+        onClose={() => { setReportOpen(false); setReportSeen(state.managerReport!.at); }} />}
       {prefsOpen && <PreferencesDialog prefs={prefs} onChange={updatePrefs} onClose={() => setPrefsOpen(false)} />}
       {paletteMode && <CommandPalette state={state} api={api} taskId={task?.id} initialMode={paletteMode} locale={locale}
         onClose={() => setPaletteMode(undefined)}
@@ -390,6 +400,7 @@ function App() {
           { id: "view-code", label: t(locale, "cmd.view-code"), run: () => setView("code") },
           { id: "view-activity", label: t(locale, "cmd.view-activity"), run: () => setView("activity") },
           { id: "integration-pr", label: t(locale, "cmd.integration-pr"), run: () => setIntegrationOpen(true) },
+          { id: "manager-report", label: t(locale, "cmd.manager-report"), disabled: !state.managerReport, run: () => setReportOpen(true) },
           { id: "export-plan", label: t(locale, "cmd.export-plan"), hint: t(locale, "cmdHint.export-plan"), disabled: !tasks.length || pending, run: () => void act(async () => {
             const result = await api.exportPlan();
             if (result) setNotice(t(locale, "notice.exported").replace("{n}", String(result.tasks)).replace("{path}", result.path));

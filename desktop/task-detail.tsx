@@ -150,7 +150,8 @@ export function TaskDetail({ task, state, api, onOpenAgents, onSelectTask, local
     {task.summary && <article className="block result"><h4>{t(locale, "detail.report")}</h4><div className="block-body"><SafeMarkdown text={task.summary} /></div></article>}
     {task.crossReview && <article className="block cross-review-card">
       <div className="cross-review-head">
-        <h4>{t(locale, "detail.crossReview")} · @{task.crossReview.reviewerAgentId}</h4>
+        <h4>{t(locale, task.managerHistory?.length && task.crossReview.reviewerAgentId === state.snapshot.project.settings?.managerAgentId
+          ? "detail.managerReview" : "detail.crossReview")} · @{task.crossReview.reviewerAgentId}</h4>
         <small>{new Date(task.crossReview.at).toLocaleTimeString(dateLocale)}</small>
       </div>
       {task.review && task.crossReview.digest !== task.review.digest && <small className="cross-stale">{t(locale, "detail.crossStale")}</small>}
