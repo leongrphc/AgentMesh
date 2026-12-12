@@ -21,13 +21,15 @@ export interface ManagerReviewInput {
   round: number;
   maxRounds: number;
   previousFeedback?: string;
+  /** File list, README and the project's rules for agents, so the review judges against the project's conventions. */
+  project?: string;
 }
 
 /** Prompt for the manager: read-only review that ends in one JSON verdict line. */
 export function managerPrompt(input: ManagerReviewInput): string {
   const { task } = input;
   const tests = input.tests?.length
-    ? input.tests.map((report) => `- ${report.name}: ${report.status}${report.source === "agentmesh" ? " (AgentMesh ran it)" : " (reported by the worker)"}${report.details ? ` — ${report.details.slice(0, 600)}` : ""}`).join("\n")
+    ? input.tests.map((report) => `- ${report.name}: ${report.status}${report.source === "agentmesh" ? " (AgentMesh ran it)" : " (reported by the worker)"}${report.command ? ` [${report.command}]` : ""}${report.details ? ` — ${report.details.slice(0, 1500)}` : ""}`).join("\n")
     : "No test results.";
   return [
     "You are the lead engineer (manager) of a multi-agent team. A worker agent finished the task below.",
@@ -36,6 +38,7 @@ export function managerPrompt(input: ManagerReviewInput): string {
     "only ask for changes that matter, and say exactly what to change.",
     `Review round ${input.round + 1} of ${input.maxRounds}.`,
     `Task: ${task.title} (${task.id}, worker: ${task.agentId})`,
+    input.project ? `Project:\n${input.project.slice(0, 12000)}` : "",
     `Instruction:\n${task.instruction.slice(0, 6000)}`,
     input.previousFeedback ? `Your previous feedback to the worker:\n${input.previousFeedback.slice(0, 3000)}` : "",
     task.summary ? `Worker report:\n${task.summary.slice(0, 4000)}` : "",

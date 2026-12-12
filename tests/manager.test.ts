@@ -35,8 +35,8 @@ test("failed AgentMesh tests become feedback without a manager call; worker clai
 test("manager prompt carries instruction, diff, tests, round and the JSON contract", () => {
   const prompt = managerPrompt({ task: { id: "api", title: "API", instruction: "Add GET /items", agentId: "codex", summary: "done" },
     changedPaths: ["src/api.ts"], diff: "+app.get('/items')", tests: [{ name: "npm test", status: "passed", source: "agentmesh" }],
-    round: 1, maxRounds: 3, previousFeedback: "Add pagination" });
-  for (const part of ["Add GET /items", "src/api.ts", "+app.get('/items')", "npm test: passed", "round 2 of 3", "Add pagination", '"decision"']) {
+    round: 1, maxRounds: 3, previousFeedback: "Add pagination", project: "AGENTS.md:\nUse tabs" });
+  for (const part of ["Project:\nAGENTS.md:\nUse tabs", "Add GET /items", "src/api.ts", "+app.get('/items')", "npm test: passed", "round 2 of 3", "Add pagination", '"decision"']) {
     assert.ok(prompt.includes(part), part);
   }
 });
@@ -53,4 +53,18 @@ test("final verdict: report before the JSON line, at most three follow-ups, 'mor
   assert.equal(parseFinal('{"decision": "more", "tasks": []}')?.decision, "done");
   assert.equal(parseFinal("no json here"), undefined);
   assert.match(finalPrompt({ goal: "Ship X", tasks: [{ id: "a", title: "A", instruction: "do a" }], stat: "a.txt | 1 +", diff: "+a", round: 0 }), /Goal:\nShip X[\s\S]*Final check 1 of 2/);
+});
+
+test("project conventions come from AGENTS.md, CLAUDE.md and CONTRIBUTING.md when present", async () => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { projectConventions } = await import("../src/desktop/planner.js");
+  const root = mkdtempSync(join(tmpdir(), "mesh-conventions-"));
+  try {
+    assert.equal(projectConventions(root), "");
+    writeFileSync(join(root, "AGENTS.md"), "Use tabs.\n");
+    writeFileSync(join(root, "CONTRIBUTING.md"), "Write tests.\n");
+    assert.equal(projectConventions(root), "AGENTS.md:\nUse tabs.\n\n\nCONTRIBUTING.md:\nWrite tests.\n");
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

@@ -25,7 +25,7 @@ import { CodexAppServerAdapter } from "../adapters/codex-app-server.js";
 import { HeadlessCliAdapter } from "../adapters/headless-cli.js";
 import { CopilotSdkAdapter } from "../adapters/copilot-sdk.js";
 import { listProviderModels, type ModelOption } from "../adapters/model-catalog.js";
-import { buildPlanPrompt, parsePlan, projectOverview } from "./planner.js";
+import { buildPlanPrompt, parsePlan, projectConventions, projectOverview } from "./planner.js";
 import { describeEventEntry, describeOutputEntry, eventTaskId, type StructuredActivity } from "./event-text.js";
 import { exportPlan, planImport, type ImportPlan, type PlanFile } from "./plan-file.js";
 import { DEFAULT_MANAGER_ROUNDS, MAX_FINAL_ROUNDS, failedTestFeedback, finalPrompt, managerPrompt, nextStep, parseFinal, parseVerdict } from "../core/manager.js";
@@ -731,7 +731,8 @@ export class DesktopService {
           this.managerTask = task.id; this.publish();
           try {
             const prompt = managerPrompt({ task, changedPaths: review.inspection.changedPaths, diff: review.inspection.trackedDiff,
-              newFiles: review.inspection.untrackedPreviews, tests: task.tests, round, maxRounds, previousFeedback: task.feedback?.text });
+              newFiles: review.inspection.untrackedPreviews, tests: task.tests, round, maxRounds, previousFeedback: task.feedback?.text,
+              project: [projectOverview(this.config.repoPath), projectConventions(this.config.repoPath)].filter(Boolean).join("\n\n") });
             const started = Date.now();
             const { text: answer, usage } = await this.askManager(managerId, prompt, task);
             this.engine.recordManagerUsage(task.id, Date.now() - started, usage);
