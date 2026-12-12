@@ -187,7 +187,7 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 - [x] 100. Sağlamlık: yönetici modu açıkken inceleme bekleyen görev kaldıysa (süreç kesildi vb.) `agentmesh run`/`goal` ve masaüstü "başlat" çalıştırılabilir görev olmasa da yönetici geçişini yapsın; palette "Yöneticiye incelet"; test.
 - [x] 101. Yönetici istemine proje bağlamı: README/AGENTS.md/CLAUDE.md özeti ve dosya listesi (planlayıcıdaki projectOverview), başarısız test çıktısı; test.
 - [x] 102. Yönetici çağrısı zaman aşımı/hatası: bir kez yeniden dene, sonra "karar sizde"; test.
-- [ ] 103. `agentmesh usage` ve masaüstü kullanım: yönetici maliyetini ayrı göster (managerReviews); test.
+- [x] 103. `agentmesh usage` ve masaüstü kullanım: yönetici maliyetini ayrı göster (managerReviews); test.
 - [ ] 104. `agentmesh watch`: yönetici modu satırı (yönetici kim, şu an neyi inceliyor), son yönetici notları; test.
 - [ ] 105. Araç çubuğunda yönetici modu çipi ("Yönetici: @claude"), tıklayınca proje ayarları; smoke.
 - [ ] 106. docs/manager-mode.md: kullanıcı rehberi (akış, ayarlar, model seçimi önerisi, maliyet, sınırlar); README bağlantısı.
@@ -200,6 +200,8 @@ Kullanıcı kararı: yönetici ajanı kullanıcı seçer (varsayılan yok); tur 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 11:44 — #103 yönetici payı görevde ayrı (usage.manager); `agentmesh usage` yönetici ajanına ayrı satır "(yönetici)"; toplam değişmez; test; 303/303.
 
 - 2026-12-12 11:41 — #102 yönetici çağrısı hata verirse ya da kararsız yanıt dönerse bir kez daha soruluyor (hatırlatmalı), sonra kullanıcıya kalıyor; test; 302/302.
 
@@ -398,7 +400,7 @@ Aktif bir oturum çalışırken bu satırı en geç 15 dakikada bir günceller
 (`sed -i "s/^Heartbeat: .*/Heartbeat: $(date -Iseconds)/" GOAL.md`). Zamanlanmış görev, satır
 40 dakikadan yeniyse **hiçbir şey yapmadan çıkar** (çakışmayı önler).
 
-Heartbeat: 2026-12-12T11:41:57+03:00
+Heartbeat: 2026-12-12T11:44:19+03:00
 
 ## Durum
 
