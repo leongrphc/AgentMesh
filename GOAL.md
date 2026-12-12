@@ -170,11 +170,13 @@ işe buradan başlar, bitirdiği maddeyi işaretler, günlüğe bir satır ekler
 
 ## Açık sorular
 
-- `agentmesh watch` (madde 15) çekirdekte salt-okunur journal + `replayOnly` orkestratör gerektiriyor (docs/watch-design.md). Gece kuralı "büyük riskli değişiklik yok" nedeniyle uygulanmadı; onaylarsanız tasarıma göre yapılır.
+- (yok) — `agentmesh watch` kullanıcı onayıyla 2026-12-12 yapıldı.
 
 ## İlerleme günlüğü
 
 (En yeni en üstte. Her oturum kısa bir satır ekler.)
+
+- 2026-12-12 09:38 — Kullanıcı onayıyla `agentmesh watch` (madde 15): SqliteJournal.openReadOnly (kilitsiz, yazma hata), Orchestrator replayOnly (kurtarma yok, emit hata), watch komutu (--interval/--once/--json), completion, docs, CHANGELOG; 6 yeni test.
 
 - 2026-12-12 09:09 — Kullanıcı isteğiyle hedef kapatıldı (STATUS: DONE). #88 ve #90 açık kaldı; sonraki adımlar kullanıcının onayına bırakıldı.
 
